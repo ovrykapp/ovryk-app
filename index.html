@@ -1962,6 +1962,7 @@
   }
   .routine-row-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 8px;
   }
@@ -7199,6 +7200,22 @@
       this.saveRoutines(list);
       return true;
     },
+    /* ordre des routines : échange la routine avec sa voisine (direction -1
+       = monter, +1 = descendre). Relit les routines au moment d'écrire
+       (règle 14), ne change aucun champ (ni updatedAt ni jours), une seule
+       écriture. Renvoie true si l'ordre voulu est en place, false si la
+       routine est introuvable, déjà en bout de liste ou si l'écriture
+       échoue (rien n'est alors modifié). */
+    moveRoutine: function (id, direction) {
+      var list = this.getRoutines();
+      var from = list.findIndex(function (r) { return r.id === id; });
+      var to = from + direction;
+      if (from === -1 || to < 0 || to >= list.length) return false;
+      var moved = list[from];
+      list[from] = list[to];
+      list[to] = moved;
+      return this.saveRoutines(list) !== false;
+    },
     /* renvoie true si l'écriture a réussi ; les appelants historiques
        ignorent ce résultat */
     deleteRoutine: function (id) {
@@ -10913,13 +10930,13 @@
       return;
     }
 
-    routines.forEach(function (routine) {
-      listEl.appendChild(buildRoutineRow(routine));
+    routines.forEach(function (routine, index) {
+      listEl.appendChild(buildRoutineRow(routine, index, routines.length));
     });
     section.hidden = false;
   }
 
-  function buildRoutineRow(routine) {
+  function buildRoutineRow(routine, index, total) {
     var row = document.createElement('div');
     row.className = 'routine-row';
 
@@ -10994,6 +11011,28 @@
       }, null, 'Supprimer', 'Annuler', details);
     });
 
+    /* ordre de la liste : Monter absent sur la première ligne, Descendre
+       absent sur la dernière. Le défilement de l'écran est remis tel quel
+       après le redessin. */
+    function addMoveButton(label, direction) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'routine-action-btn';
+      btn.textContent = label;
+      btn.addEventListener('click', function () {
+        var scrollTop = mainScrollEl.scrollTop;
+        var ok = OvrykDB.moveRoutine(routine.id, direction);
+        renderProgrammeWeek();
+        mainScrollEl.scrollTop = scrollTop;
+        if (!ok) {
+          showConfirmModal('L\'ordre n\'a pas pu être modifié (stockage plein ou indisponible). ' +
+            'Tes routines sont restées comme avant.', null, null, 'Compris', false);
+        }
+      });
+      actions.appendChild(btn);
+    }
+    if (index > 0) addMoveButton('Monter', -1);
+    if (index < total - 1) addMoveButton('Descendre', 1);
     actions.appendChild(dupBtn);
     actions.appendChild(delBtn);
     row.appendChild(actions);
@@ -21149,7 +21188,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v170';
+  var APP_VERSION = 'v171';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
