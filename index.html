@@ -7271,8 +7271,12 @@
     moveRoutine: function (id, direction) {
       var list = this.getRoutines();
       var from = list.findIndex(function (r) { return r.id === id; });
+      if (from === -1) return false;
+      /* v174 : les routines masquées (Lifting seul) sont sautées, pour que
+         le tap déplace la ligne visible d'un cran */
       var to = from + direction;
-      if (from === -1 || to < 0 || to >= list.length) return false;
+      while (to >= 0 && to < list.length && !isRoutineVisible(list[to])) to += direction;
+      if (to < 0 || to >= list.length) return false;
       var moved = list[from];
       list[from] = list[to];
       list[to] = moved;
@@ -9339,7 +9343,7 @@
       }
     });
 
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var plannedCache = {};
     for (var day = todayNum; day <= 7; day++) {
       routines.forEach(function (r) {
@@ -11022,7 +11026,7 @@
      (la section de la semaine a été retirée, hors lot, voir LOT-02.md).
      Démarrer/Dupliquer/Supprimer intacts (voir buildRoutineRow). */
   function renderRoutineList() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var section = document.getElementById('programme-no-day-section');
     var listEl = document.getElementById('routine-list');
     listEl.innerHTML = '';
@@ -11046,7 +11050,7 @@
     main.type = 'button';
     main.className = 'routine-row-main';
     main.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-      '<span class="routine-row-count mono">' + routine.exercises.length + ' ex.</span>';
+      '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
     main.addEventListener('click', function () { openRoutineEditor(routine.id, false); });
     row.appendChild(main);
 
@@ -11176,7 +11180,7 @@
      apparaître ensemble sur la même routine. */
   function getRoutineCycleBadges(routine) {
     var halterophile = false, muscu = false;
-    routine.exercises.forEach(function (rex) {
+    getVisibleRexList(routine).forEach(function (rex) {
       var exercise = OvrykDB.getExerciseById(rex.exerciseId);
       var isCycleMovement = !!(exercise && exercise.category === 'Lifting' && OvrykDB.getForceCycle(rex.exerciseId));
       if (isCycleMovement) halterophile = true; else muscu = true;
@@ -11306,7 +11310,7 @@
     var top = document.createElement('div');
     top.className = 'programme-day-panel-top';
     top.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-      '<span class="routine-row-count mono">' + routine.exercises.length + ' ex.</span>';
+      '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
     card.appendChild(top);
 
     /* lot 12 : accès au détail du cycle de chaque mouvement piloté par un
@@ -11366,7 +11370,7 @@
       return;
     }
 
-    var routines = OvrykDB.getRoutines().filter(function (r) {
+    var routines = getVisibleRoutines().filter(function (r) {
       return r.weekdays && r.weekdays.indexOf(programmeSelectedDay) !== -1;
     });
     panel.innerHTML = '';
@@ -11390,7 +11394,7 @@
      (renderRoutineList). L'ancienne liste verticale de la semaine
      (7 lignes Lun à Dim) a été retirée hors lot, voir LOT-02.md. */
   function renderProgrammeWeek() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var emptyState = document.getElementById('programme-empty-state');
 
     if (routines.length === 0) {
@@ -11696,6 +11700,33 @@
   }
 
   /* ---- superset / circuit grouping — shared by Routine and Séance ---- */
+  /* v174 : Lifting seul. Une ligne de routine dont l'exercice n'est pas
+     Lifting (ou n'existe plus) est masquée à l'écran, jamais retirée de la
+     routine : routine.exercises garde tout, seuls l'affichage, la
+     construction de séance et les comptes passent par ces fonctions. */
+  function isLiftingRex(rex) {
+    var exercise = rex && OvrykDB.getExerciseById(rex.exerciseId);
+    return !!(exercise && isVisibleCategory(exercise.category));
+  }
+  function getVisibleRexList(routine) { return routine.exercises.filter(isLiftingRex); }
+  /* une routine sans exercice (en cours de création) reste visible ; une
+     routine dont aucune ligne n'est Lifting est masquée, pas supprimée */
+  function isRoutineVisible(routine) {
+    return routine.exercises.length === 0 || routine.exercises.some(isLiftingRex);
+  }
+  function getVisibleRoutines() { return OvrykDB.getRoutines().filter(isRoutineVisible); }
+  function neighbourVisibleIndex(list, index, dir) {
+    for (var i = index + dir; i >= 0 && i < list.length; i += dir) {
+      if (isLiftingRex(list[i])) return i;
+    }
+    return -1;
+  }
+  function visibleSegments(list) {
+    return findConsecutiveGroups(list).filter(function (seg) {
+      return seg.type === 'single' ? isLiftingRex(seg.item) : seg.members.some(isLiftingRex);
+    });
+  }
+
   function findConsecutiveGroups(list) {
     var segments = [];
     var i = 0;
@@ -11844,19 +11875,19 @@
 
     var nameInput = document.getElementById('routine-name-input');
     if (document.activeElement !== nameInput) nameInput.value = routine.name;
-    updateRoutineSaveState(nameInput.value, routine.exercises.length);
+    updateRoutineSaveState(nameInput.value, getVisibleRexList(routine).length);
     renderRoutineWeekdayBtn(routine);
 
     var listEl = document.getElementById('routine-exercise-list');
     listEl.innerHTML = '';
 
-    if (routine.exercises.length === 0) {
+    if (getVisibleRexList(routine).length === 0) {
       listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
         '<h2>Aucun exercice</h2><p>Ajoute un exercice pour programmer ses séries.</p></div>';
       return;
     }
 
-    findConsecutiveGroups(routine.exercises).forEach(function (seg) {
+    visibleSegments(routine.exercises).forEach(function (seg) {
       if (seg.type === 'group') {
         listEl.appendChild(buildRoutineExerciseGroupWrapper(routine, seg.members, seg.startIndex));
       } else {
@@ -11882,9 +11913,10 @@
       }
     ));
 
-    members.forEach(function (member, i) {
-      var isLast = i === members.length - 1;
-      wrapper.appendChild(buildRoutineExerciseBlock(routine, member, startIndex + i, routine.exercises.length, !isLast));
+    var shown = members.filter(isLiftingRex);
+    shown.forEach(function (member, i) {
+      var isLast = i === shown.length - 1;
+      wrapper.appendChild(buildRoutineExerciseBlock(routine, member, startIndex + members.indexOf(member), routine.exercises.length, !isLast));
       if (!isLast) wrapper.appendChild(buildGroupLink());
     });
 
@@ -11892,8 +11924,8 @@
   }
 
   function moveExercise(routine, index, dir) {
-    var target = index + dir;
-    if (target < 0 || target >= routine.exercises.length) return;
+    var target = neighbourVisibleIndex(routine.exercises, index, dir);
+    if (target === -1) return;
     var tmp = routine.exercises[index];
     routine.exercises[index] = routine.exercises[target];
     routine.exercises[target] = tmp;
@@ -12072,7 +12104,7 @@
     var listEl = document.getElementById('routine-exercise-list');
     if (!editorBody || !listEl) return;
 
-    var segments = findConsecutiveGroups(routine.exercises);
+    var segments = visibleSegments(routine.exercises);
     var draggedSegmentPos = -1;
     segments.forEach(function (seg, i) {
       if (seg.type === 'single' && seg.item === rex) draggedSegmentPos = i;
@@ -12215,7 +12247,7 @@
     upBtn.className = 'rex-move-btn';
     upBtn.setAttribute('aria-label', 'Monter');
     upBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="5,15 12,8 19,15"/></svg>';
-    upBtn.disabled = index === 0 || !!rex.groupId;
+    upBtn.disabled = neighbourVisibleIndex(routine.exercises, index, -1) === -1 || !!rex.groupId;
     upBtn.addEventListener('click', function () { moveExercise(routine, index, -1); });
 
     var downBtn = document.createElement('button');
@@ -12223,7 +12255,7 @@
     downBtn.className = 'rex-move-btn';
     downBtn.setAttribute('aria-label', 'Descendre');
     downBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="5,9 12,16 19,9"/></svg>';
-    downBtn.disabled = index === total - 1 || !!rex.groupId;
+    downBtn.disabled = neighbourVisibleIndex(routine.exercises, index, 1) === -1 || !!rex.groupId;
     downBtn.addEventListener('click', function () { moveExercise(routine, index, 1); });
 
     var removeBtn = document.createElement('button');
@@ -12281,7 +12313,7 @@
       groupBtn.className = 'rex-move-btn';
       groupBtn.setAttribute('aria-label', 'Grouper avec le suivant');
       groupBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 12h8"/><rect x="2" y="8" width="8" height="8" rx="4"/><rect x="14" y="8" width="8" height="8" rx="4"/></svg>';
-      groupBtn.disabled = index === total - 1;
+      groupBtn.disabled = !nextRex || !isLiftingRex(nextRex);
       groupBtn.addEventListener('click', function () {
         groupWithNext(routine.exercises, index, function () { OvrykDB.updateRoutine(routine); }, renderRoutineEditor);
       });
@@ -13937,7 +13969,7 @@
       durationSeconds: null,
       notes: '',
       gym: gym,
-      exercises: routine.exercises.map(function (rex) {
+      exercises: routine.exercises.filter(isLiftingRex).map(function (rex) {
         return buildSessionExerciseFromRex(routine, rex, gym, now, lastSession);
       })
     };
@@ -13973,7 +14005,7 @@
 
   /* ---- start screen ---- */
   function renderSeanceRoutineList() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var listEl = document.getElementById('seance-routine-list');
     listEl.innerHTML = '';
 
@@ -13997,7 +14029,7 @@
       main.type = 'button';
       main.className = 'routine-row-main';
       main.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-        '<span class="routine-row-count mono">' + routine.exercises.length + ' ex.</span>';
+        '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
       main.addEventListener('click', function () { launchRoutineSession(routine, null, getSeanceStartGym()); });
       wrap.appendChild(main);
 
@@ -18751,7 +18783,7 @@
 
   function estimateRoutineDurationMinutes(routine) {
     var totalSeconds = 0;
-    routine.exercises.forEach(function (rex) {
+    getVisibleRexList(routine).forEach(function (rex) {
       var restSeconds = rex.restSeconds || 90;
       totalSeconds += rex.sets.length * (restSeconds + 40);
     });
@@ -18788,7 +18820,7 @@
      once every routine in the rotation has a session, this naturally cycles
      through them instead of ever repeating today's routine tomorrow. */
   function computeNextRoutine() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     if (routines.length === 0) return null;
     var scored = routines.map(function (r) {
       var last = getLastCompletedSessionForRoutine(r.id);
@@ -19036,7 +19068,7 @@
      7 jours à venir. Masquée si aucune routine n'a de jour. */
   function renderDashNextSession() {
     var card = document.getElementById('dash-next-session');
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var todayNum = currentWeekdayNum();
     var found = null;
     for (var offset = 1; offset <= 7 && !found; offset++) {
@@ -19145,7 +19177,7 @@
     var emptyEl = document.getElementById('dash-hero');
     var cardEl = document.getElementById('dash-session-card');
     var panelEl = document.getElementById('dash-day-panel');
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     /* "Au programme", "Prochaine séance" et le volume n'existent qu'avec la
        carte du jour (renderDashboardSessionCardPlan les réaffiche) */
     document.getElementById('dash-programme').hidden = true;
@@ -19200,7 +19232,7 @@
   function renderDashboardDayPanel(day) {
     var panel = document.getElementById('dash-day-panel');
     var todayNum = currentWeekdayNum();
-    var routines = OvrykDB.getRoutines().filter(function (r) {
+    var routines = getVisibleRoutines().filter(function (r) {
       return r.weekdays && r.weekdays.indexOf(day) !== -1;
     });
     panel.innerHTML = '';
@@ -19227,7 +19259,7 @@
      faites, sans "/N". */
   function renderDashboardWeekSummary() {
     var tilesEl = document.getElementById('dash-week-tiles');
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     if (routines.length === 0) { tilesEl.hidden = true; return; }
 
     var weekStart = startOfWeek(new Date());
@@ -19259,7 +19291,7 @@
   function renderDashboardWeekStrip(containerId, selectedDay) {
     var el = document.getElementById(containerId);
     el.innerHTML = '';
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var sessions = OvrykDB.getSessions();
     var monday = startOfWeek(new Date());
     var today = new Date();
@@ -21348,7 +21380,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v173';
+  var APP_VERSION = 'v174';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
