@@ -73,9 +73,10 @@ with sync_playwright() as p:
     st0 = pg.evaluate(STATE)
     validate_js(pg)
     s1 = pg.evaluate(STATE)
-    # constat : à 390 x 844 la série 1 est à 824 px au lancement (sous le pli, anneau 240 px + en-tête de carte) ;
-    # la série 2 n'entre dans l'écran qu'après 470 px, l'anneau sort donc forcément (documenté, pas un échec)
-    print('       constat : série 1 à %d px au lancement, anneau visible après la série 1 : %s (scrollTop %d)' % (st0['rowTop'], s1['ringVisible'], s1['scrollTop']))
+    # 5f (mise en page compacte) : à 390 x 844 l'anneau et les 2 premières séries tiennent à l'écran, même pendant un repos
+    check(st0['rowTop'] is not None and st0['rowBottom'] <= 752 and st0['rowFullyVisible'], 'compact : série 1 visible sans défilement au lancement (haut %s)' % st0['rowTop'])
+    check(s1['scrollTop'] == 0 and s1['ringVisible'] and not s1['barShown'] and s1['rowFullyVisible'],
+          'compact : après la validation de la série 1, aucun défilement, anneau visible (%s), barre masquée (%s), série 2 entièrement visible (bas %s)' % (s1['ringVisible'], not s1['barShown'], s1['rowBottom']))
     check(not pg.errors, 'aucune erreur JavaScript %s' % pg.errors[:2])
     ctx.close(); b.close()
 print('\n%d contrôle(s) sur %d en échec' % (res.count(False), len(res)))

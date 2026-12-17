@@ -5699,6 +5699,57 @@
   .live-card .cycle-test-field-row { gap: 10px; }
   .live-card .cycle-test-field-row .load-input { font-family: var(--font-num); font-size: 22px; min-height: 52px; }
   .live-card .live-test-sets-label { font-family: var(--font-session); font-size: 13px; letter-spacing: 0.14em; color: var(--text-2); margin-top: 18px; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5f : mise en page de séance compacte (390 x 844).
+     Objectif mesuré : l'anneau et les 2 premières séries visibles sans
+     défilement, même pendant un repos. CSS seulement, aucune logique.
+  ============================================================ */
+  .rest-ring-wrap { margin-top: 8px; }
+  .rest-ring { width: 176px; height: 176px; }
+  .rest-ring svg { width: 176px; height: 176px; }
+  .rest-ring-kg { font-size: 38px; line-height: 40px; }
+  .rest-ring-sub { font-size: 15px; min-height: 18px; }
+  .rest-ring-pill { margin-top: 4px; padding: 3px 12px; font-size: 13px; }
+  .rest-ring-actions { margin-top: 8px; }
+  .rest-ring-btn { min-height: 40px; font-size: 15px; border-radius: 14px; }
+  .live-progress { margin: 10px 2px 8px; }
+  .live-progress-label { font-size: 16px; line-height: 20px; margin-bottom: 6px; }
+  .live-card.is-open .live-card-header { padding: 14px 18px 0; }
+  .live-card.is-open .live-card-name { font-size: clamp(30px, 9.5vw, 38px); }
+  .live-card-meta { margin-top: 6px; gap: 8px; font-size: 15px; line-height: 20px; }
+  .live-card-tag, .live-card-tag.is-cycle { padding: 4px 12px; font-size: 13px; }
+  .live-card-count { font-size: 20px; }
+  .live-card-body { padding: 0 18px 12px; }
+  .live-card-toolbar { margin-top: 8px; }
+  .live-card .live-session-kicker, .live-card .live-session-kicker.is-cycle { font-size: 16px; }
+  .live-card .live-session-remove-btn { width: 38px; height: 38px; border-radius: 12px; font-size: 20px; }
+  .live-card .live-cycle-reminder { margin: 6px 0 0; font-size: 15px; line-height: 20px; }
+  /* indices : « Dernière fois » et « Meilleur » côte à côte, une seule ligne de contenu */
+  .live-card .session-hints {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 16px;
+    margin: 10px 0 0;
+    padding: 8px 14px;
+    border-radius: 18px;
+  }
+  .live-card .session-hint-row { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+  .live-card .session-hint-row:first-child { flex: 1 1 auto; }
+  .live-card .session-hint-row.is-best { flex: none; }
+  .live-card .session-hint-label { font-size: 11px; letter-spacing: 0.1em; }
+  .live-card .session-hint-value {
+    font-size: 16px;
+    line-height: 22px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .live-card .haltero-sets-table { margin: 8px 0 8px; gap: 2px; }
+  .live-card .haltero-set-row { min-height: 60px; }
+  .live-card .haltero-set-row.is-current { min-height: 72px; }
 </style>
 </head>
 <body>
@@ -21489,7 +21540,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v190';
+  var APP_VERSION = 'v191';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

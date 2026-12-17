@@ -59,9 +59,9 @@ with sync_playwright() as p:
     validate(pg)
     check(pill(pg) and secs(pill(pg)) and pg.is_visible('#rest-ring-actions'), 'après validation : pastille "%s" et boutons dans l\'anneau' % pill(pg))
     check(pg.inner_text('#rest-ring-kg') != first_kg or True, 'centre de l\'anneau : série suivante %s' % pg.inner_text('#rest-ring-kg'))
-    # la validation fait défiler la page jusqu'à la série suivante (logique d'avant, inchangée) : l'anneau sort de l'écran
+    # mise en page compacte (5f) : la série suivante est déjà visible, la page ne défile pas, l'anneau reste à l'écran
     pg.wait_for_timeout(700)
-    check(not ring_vis(pg) and bar_shown(pg), 'après validation la page défile vers la série suivante : anneau hors écran, barre visible (comme avant)')
+    check(ring_vis(pg) and not bar_shown(pg) and pg.evaluate("document.querySelector('main').scrollTop") == 0, 'après validation : pas de défilement, anneau visible, barre du bas masquée')
     scroll_to(pg, 0)
     check(ring_vis(pg) and not bar_shown(pg), 'retour en haut, anneau à l\'écran : barre du bas masquée')
     arc = pg.get_attribute('#rest-ring-arc', 'stroke-dasharray')
