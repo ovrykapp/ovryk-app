@@ -5420,6 +5420,83 @@
   }
   .live-card .session-hint-value { font-family: var(--font-session); font-size: 18px; font-weight: 600; color: var(--text); }
   .live-card .session-hint-row.is-best .session-hint-value { color: var(--accent-text); }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5b : lignes de séries et cercles de validation
+     (maquette Anneaux-Seance). Rendu seulement : mêmes éléments, mêmes
+     classes, mêmes gestionnaires. La ligne en cours est encadrée.
+  ============================================================ */
+  .live-card .haltero-sets-table { gap: 6px; margin: 16px 0 var(--space-4); }
+  .live-card .haltero-set-row {
+    min-height: 72px;
+    padding: 0 10px 0 12px;
+    gap: 10px;
+    border: 1.5px solid transparent;
+    border-radius: 26px;
+    background: transparent;
+  }
+  .live-card .haltero-set-row.is-current {
+    min-height: 84px;
+    border-color: var(--accent-text);
+    background: var(--glass-faint);
+  }
+  .live-card .haltero-set-row.is-upcoming { opacity: 1; }
+  .live-card .haltero-set-row.is-upcoming .haltero-set-name,
+  .live-card .haltero-set-row.is-upcoming .haltero-set-kg { color: var(--text-2); }
+  .live-card .haltero-set-label { gap: 0; }
+  .live-card .haltero-set-name {
+    font-family: var(--font-session);
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .live-card .haltero-set-kg {
+    font-family: var(--font-session);
+    font-size: 15px;
+    line-height: 20px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .live-card .haltero-rep-dots { gap: 4px; }
+  .live-card .haltero-rep-dot { width: 24px; height: 24px; }
+  .live-card .haltero-rep-dot svg { width: 14px; height: 14px; stroke-width: 3; }
+  .live-card .haltero-rep-dot.is-ok { background: var(--accent-soft); color: var(--on-accent); }
+  .live-card .haltero-rep-dot.is-fail { background: var(--accent-fill-2); border-color: var(--accent); color: var(--accent-text); }
+  .live-card .haltero-rep-dot.is-pending { border: 2px dashed rgba(255, 255, 255, 0.22); }
+  .live-card .haltero-set-row.is-current .haltero-rep-dot.is-pending { border-color: rgba(255, 255, 255, 0.40); }
+  .live-card .haltero-rep-dot.is-skipped { border-color: rgba(255, 255, 255, 0.22); background: var(--glass-faint); }
+  .live-card .haltero-set-counter-summary { font-family: var(--font-session); font-size: 18px; font-weight: 600; color: var(--text-2); }
+  .live-card .haltero-set-counter-summary.is-ok { color: var(--accent-soft); }
+  .live-card .haltero-set-counter-summary.is-fail { color: var(--accent-text); }
+  .live-card .haltero-set-actions { gap: 8px; }
+  .live-card .haltero-row-fail-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1.5px solid var(--accent);
+    border-radius: 16px;
+    background: transparent;
+    color: var(--accent-text);
+    font-family: var(--font-session);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .live-card .live-set-circle { width: 42px; height: 42px; }
+  .live-card .live-set-circle-dot {
+    width: 34px;
+    height: 34px;
+    border: 2px solid var(--accent-text);
+  }
+  .live-card .live-set-circle.is-cycle .live-set-circle-dot { border-color: var(--accent-text); }
+  .live-card .live-set-circle-dot svg { width: 18px; height: 18px; stroke: var(--on-accent); }
+  .live-card .live-set-circle.is-done .live-set-circle-dot,
+  .live-card .live-set-circle.is-done.is-cycle .live-set-circle-dot { background: var(--accent-soft); border-color: var(--accent-soft); }
+  .live-card .live-set-circle.is-upcoming .live-set-circle-dot { border-color: rgba(255, 255, 255, 0.22); }
+  .live-card .live-set-circle.is-done.is-fail .live-set-circle-dot { background: var(--accent-fill-2); border-color: var(--accent); }
+  .live-card .live-set-circle.is-done.is-fail .live-set-circle-dot svg { stroke: var(--accent-text); }
 </style>
 </head>
 <body>
@@ -21078,7 +21155,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v185';
+  var APP_VERSION = 'v186';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

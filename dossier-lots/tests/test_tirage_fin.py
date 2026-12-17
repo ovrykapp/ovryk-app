@@ -6,13 +6,18 @@ Couvre : probabilités des cas A et B, deux cycles qui se chevauchent, pool vide
 un seul mouvement éligible, "Retirer" qui épuise le pool et ne repropose jamais,
 liste de secours après 3 "Retirer", validation (remplace_par, historique, routines
 intouchées), export puis import, reprise d'un mouvement remplacé, échec d'écriture.
-Usage : python3 test_tirage_fin.py <index.html>   (fichier local, pas de serveur)"""
-import sys, json, random, tempfile
+Usage : python3 test_tirage_fin.py <index.html> [graine]   (fichier local, pas de serveur)
+Le hasard de l'app (Math.random) est remplacé par un générateur à graine : la graine est affichée
+au début et rappelée en cas d'échec, pour rejouer exactement la même série de tirages."""
+import sys, json, os, random, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else 'index.html').resolve()
 TMP = Path(tempfile.mkdtemp(prefix='ovryk-tirage-'))
+SEED = int(sys.argv[2]) if len(sys.argv) > 2 else int(os.environ.get('OVRYK_SEED', random.SystemRandom().randrange(1, 2**31)))
+print('Graine : %d' % SEED)
+SEED_JS = "(() => { let a = %d >>> 0; Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();" % SEED
 res = []
 def check(c, m): res.append(bool(c)); print(('ok     ' if c else 'ECHEC  ') + m)
 def approx(a, b, tol=1e-9): return abs(a - b) < tol
@@ -47,6 +52,7 @@ def cycle_entry(ex_id, cycle='C6', week=2, pending=False, rm=100):
 def fresh(b, rms, cycles, routines=None):
     """app neuve (catalogue par défaut), 1RM et cycles posés, puis rechargement"""
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, accept_downloads=True)
+    ctx.add_init_script(SEED_JS)
     pg = ctx.new_page()
     pg.errors = []
     pg.on('pageerror', lambda e: pg.errors.append(str(e)))
@@ -344,4 +350,5 @@ with sync_playwright() as p:
     b.close()
 
 print('\n%d contrôle(s) sur %d en échec' % (res.count(False), len(res)))
+if res.count(False): print('Pour rejouer : python3 test_tirage_fin.py %s %d' % (sys.argv[1] if len(sys.argv) > 1 else 'index.html', SEED))
 sys.exit(1 if res.count(False) else 0)
