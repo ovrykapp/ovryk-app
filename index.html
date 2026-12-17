@@ -5301,6 +5301,11 @@
   .cycles-test-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
   .cycles-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   .new-cycle-row { margin-bottom: 8px; min-height: 56px; justify-content: center; }
+  .new-cycle-row.is-muted { opacity: 0.6; }
+  .new-cycle-quick-form { display: flex; gap: 8px; margin: -2px 0 8px; align-items: stretch; }
+  .new-cycle-quick-form[hidden] { display: none; }
+  .new-cycle-quick-form .load-input { flex: 1; min-width: 0; height: 48px; }
+  .new-cycle-quick-go { flex: 0 0 auto; width: auto; padding: 0 20px; height: 48px; border-radius: 24px; }
 </style>
 </head>
 <body>
@@ -11321,7 +11326,7 @@
     OvrykDB.getExercises().forEach(function (ex) {
       if (ex.category !== 'Lifting') return;
       if (OvrykDB.getForceCycle(ex.id)) return;
-      if (!(toFiniteNumberOrNaN(ex.oneRepMax) > 0)) { blocked.push({ exercise: ex, reason: 'pas de 1RM' }); return; }
+      if (!(toFiniteNumberOrNaN(ex.oneRepMax) > 0)) { blocked.push({ exercise: ex, reason: 'pas de 1RM', noRM: true }); return; }
       if (isBeforeForceCycleStart(ex)) {
         var startText = formatForceCycleStartDateFr(ex);
         blocked.push({ exercise: ex, reason: 'départ' + (startText ? ' le ' + startText : ' à venir') });
@@ -11354,10 +11359,67 @@
       row.addEventListener('click', function () { startNewCycleFor(ex.id); });
       listEl.appendChild(row);
     });
-    noteEl.hidden = choices.blocked.length === 0;
-    if (choices.blocked.length) {
-      noteEl.textContent = 'Pas proposés : ' + choices.blocked.map(function (b) { return b.exercise.name + ' (' + b.reason + ')'; }).join(', ') + '.';
+    /* sans 1RM : lignes grisées, la saisie rapide s'ouvre au toucher */
+    choices.blocked.filter(function (b) { return b.noRM; }).forEach(function (b) {
+      listEl.appendChild(buildNewCycleQuickEntryRow(b.exercise));
+    });
+    var others = choices.blocked.filter(function (b) { return !b.noRM; });
+    noteEl.hidden = others.length === 0;
+    if (others.length) {
+      noteEl.textContent = 'Pas proposés : ' + others.map(function (b) { return b.exercise.name + ' (' + b.reason + ')'; }).join(', ') + '.';
     }
+  }
+
+  /* ligne grisée "pas de 1RM" : un champ pour saisir le 1RM, puis le flux
+     habituel (aperçu, Valider, Coordination). Le 1RM n'est écrit sur
+     l'exercice qu'à "Valider" (handleValidateCyclesDrawn) : annuler
+     l'aperçu ne laisse aucune trace. */
+  function buildNewCycleQuickEntryRow(ex) {
+    var wrap = document.createElement('div');
+    wrap.className = 'new-cycle-quick';
+    var row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'movement-row new-cycle-row is-muted';
+    row.setAttribute('aria-expanded', 'false');
+    row.innerHTML = '<span class="movement-row-top"><span class="movement-row-name">' + escapeHTML(ex.name) + '</span>' +
+      '<span class="movement-row-meta">pas de 1RM</span></span>';
+    wrap.appendChild(row);
+
+    var form = document.createElement('div');
+    form.className = 'new-cycle-quick-form';
+    form.hidden = true;
+    var input = document.createElement('input');
+    input.type = 'number';
+    input.inputMode = 'decimal';
+    input.step = '0.5';
+    input.min = '0';
+    input.placeholder = '1RM en kg';
+    input.className = 'load-input';
+    input.setAttribute('aria-label', '1RM de ' + ex.name + ' en kg');
+    var go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn-primary new-cycle-quick-go';
+    go.textContent = 'Continuer';
+    go.disabled = true;
+    function value() {
+      var v = parseFloat(input.value);
+      return isFinite(v) && v > 0 ? v : null;
+    }
+    input.addEventListener('input', function () { go.disabled = value() === null; });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && value() !== null) { e.preventDefault(); startNewCycleFor(ex.id, value()); }
+    });
+    go.addEventListener('click', function () { if (value() !== null) startNewCycleFor(ex.id, value()); });
+    form.appendChild(input);
+    form.appendChild(go);
+    wrap.appendChild(form);
+
+    row.addEventListener('click', function () {
+      form.hidden = !form.hidden;
+      row.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
+      if (!form.hidden) input.focus();
+    });
+    return wrap;
   }
 
   function openNewCyclePage() {
@@ -11373,13 +11435,15 @@
   /* tire le cycle puis passe par la même page d'aperçu, de validation et de
      coordination qu'avant (cyclesDrawnBatch, handleValidateCyclesDrawn).
      Rien n'est écrit avant "Valider". */
-  function startNewCycleFor(exerciseId) {
+  function startNewCycleFor(exerciseId, typedOneRM) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
-    if (!exercise || OvrykDB.getForceCycle(exerciseId) || !(toFiniteNumberOrNaN(exercise.oneRepMax) > 0)) return;
+    if (!exercise || exercise.category !== 'Lifting' || OvrykDB.getForceCycle(exerciseId) || isBeforeForceCycleStart(exercise)) return;
+    var oneRM = typedOneRM != null ? typedOneRM : toFiniteNumberOrNaN(exercise.oneRepMax);
+    if (!(oneRM > 0)) return;
     cyclesDrawnBatch = [{
       exerciseId: exerciseId,
       exercise: exercise,
-      oneRM: exercise.oneRepMax,
+      oneRM: oneRM,
       cycleId: tirerProchainCycle(null, [])
     }];
     cyclesSelectedId = exerciseId;
@@ -20701,7 +20765,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v181';
+  var APP_VERSION = 'v182';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
