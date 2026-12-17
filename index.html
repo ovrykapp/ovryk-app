@@ -5750,6 +5750,102 @@
   .live-card .haltero-sets-table { margin: 8px 0 8px; gap: 2px; }
   .live-card .haltero-set-row { min-height: 60px; }
   .live-card .haltero-set-row.is-current { min-height: 72px; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 6 : écran Progrès (maquette Progres.dc.html).
+     Cartes de 1RM, graphique par cycle, dernières séances. Les marques
+     « terminé » et « remplacé par » des cycles terminés sont conservées.
+  ============================================================ */
+  #view-progression .view-header h1 { font-size: 34px; }
+  .progress-rm-cards {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 16px) / 3);
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 4px;
+    margin-bottom: 14px;
+    scrollbar-width: none;
+  }
+  .progress-rm-cards::-webkit-scrollbar { display: none; }
+  .progress-rm-cards[hidden] { display: none; }
+  .progress-rm-card {
+    scroll-snap-align: start;
+    box-sizing: border-box;
+    min-height: 84px;
+    padding: 12px;
+    border-radius: 20px;
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border-2);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    text-align: left;
+    font-family: var(--font-ui);
+    cursor: pointer;
+  }
+  .progress-rm-card.is-active { background: var(--accent-fill); border-color: var(--accent-line); }
+  .progress-rm-name { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress-rm-card.is-active .progress-rm-name { color: var(--accent-soft); }
+  .progress-rm-tag { font-size: 11px; font-weight: 600; color: var(--accent-text); }
+  .progress-rm-value { font-family: var(--font-num); font-size: 24px; font-weight: 700; line-height: 1.1; }
+  .progress-chart-card {
+    box-sizing: border-box;
+    padding: 18px;
+    border-radius: var(--r-hero);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .progress-chart-card h2, .progress-section-head h2 { margin: 0; font-size: 17px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .progress-chart-status { margin: 0; font-size: 13px; color: var(--accent-soft); }
+  .progress-chart-svg { display: block; width: 100%; height: auto; max-width: 100%; }
+  .progress-grid { stroke: var(--glass-border-2); stroke-width: 1; }
+  .progress-axis { fill: var(--text-2); font-size: 11px; font-family: var(--font-ui); }
+  .progress-line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .progress-dot { fill: var(--bg); stroke: var(--accent); stroke-width: 3; }
+  .progress-dot.is-last { fill: var(--accent); }
+  .progress-value { fill: var(--accent-text); font-size: 12px; font-weight: 700; font-family: var(--font-ui); }
+  .progress-empty { margin: 0; font-size: 14px; color: var(--text-2); }
+  .progress-link-btn {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding: 6px 0;
+    color: var(--accent-text);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .progress-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 10px; }
+  .progress-recent { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+  .progress-recent-row {
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-radius: var(--r-row);
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border-2);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    font-family: var(--font-ui);
+    cursor: pointer;
+  }
+  .progress-recent-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .progress-recent-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress-recent-sub { font-size: 13px; color: var(--text-2); }
+  .progress-recent-kg { font-family: var(--font-num); font-size: 18px; font-weight: 600; flex-shrink: 0; }
 </style>
 </head>
 <body>
@@ -6003,13 +6099,17 @@
       </div>
 
       <div id="progression-groups-view">
-        <div class="progression-top-actions">
-          <button type="button" id="history-open-btn" class="btn-back">Historique</button>
+        <!-- refonte étape 6 : cartes de 1RM, graphique par cycle, dernières séances (maquette Progres) -->
+        <div class="progress-rm-cards" id="progress-rm-cards"></div>
+        <div class="progress-chart-card" id="progress-chart-card"></div>
+        <div class="progress-section-head">
+          <h2>Dernières séances</h2>
+          <button type="button" id="history-open-btn" class="progress-link-btn">Tout l'historique</button>
         </div>
+        <div class="progress-recent" id="progress-recent"></div>
 
-        <div class="view-header" style="margin-top:28px;">
-          <h1 style="font-size:16px;">Lifting</h1>
-          <p>Mouvements de force suivis individuellement.</p>
+        <div class="progress-section-head">
+          <h2>Tous les mouvements</h2>
         </div>
         <div id="progression-lifting-list"></div>
       </div>
@@ -17479,7 +17579,176 @@
      par semaines et les objectifs hebdomadaires sont masqués (le calcul
      par groupe, getMuscleGroupTargets et muscleGroupTargets restent en
      place, rien n'est effacé). */
+  /* ---- refonte étape 6 : cartes de 1RM, graphique par cycle, dernières
+     séances. Lecture seule : rien n'est écrit, la sélection d'une carte
+     n'est qu'un état d'affichage. La fiche d'un mouvement et la liste
+     complète restent accessibles. ---- */
+  var progressSelectedId = null;
+
+  function getProgressCardMovements() {
+    var rows = [];
+    OvrykDB.getExercises().forEach(function (ex) {
+      if (ex.category !== 'Lifting') return;
+      var cycle = OvrykDB.getForceCycle(ex.id);
+      var rm = cycle && cycle.one_rm_actuel > 0 ? cycle.one_rm_actuel : (ex.oneRepMax > 0 ? ex.oneRepMax : null);
+      if (rm == null) return;
+      rows.push({ exercise: ex, cycle: cycle, oneRM: rm });
+    });
+    rows.sort(function (a, b) {
+      if (!!a.cycle !== !!b.cycle) return a.cycle ? -1 : 1;
+      return a.exercise.name.localeCompare(b.exercise.name, 'fr');
+    });
+    return rows;
+  }
+
+  function describeProgressCycleStatus(cycle) {
+    if (!cycle) return '';
+    if (isCycleReplaced(cycle)) {
+      var next = OvrykDB.getExerciseById(cycle.remplace_par);
+      return cycleLabel(cycle.cycle_actif) + ' terminé, remplacé par ' + (next ? next.name : 'un autre mouvement');
+    }
+    if (cycle.en_attente_de_validation) return cycleLabel(cycle.cycle_actif) + ' terminé';
+    return cycleLabel(cycle.cycle_actif) + ', semaine ' + cycle.semaine_actuelle + ' sur ' + cycleLength(cycle.cycle_actif);
+  }
+
+  /* points du graphique : un par cycle terminé (1RM validé à la fin), plus
+     le cycle en cours avec son 1RM actuel ; sans cycle, le 1RM de l'exercice */
+  function getProgressChartPoints(row) {
+    var points = [];
+    var cycle = row.cycle;
+    if (cycle) {
+      (cycle.historique_cycles || []).forEach(function (h) {
+        if (h && typeof h.one_rm_apres === 'number') points.push({ label: cycleLabel(h.cycle), value: h.one_rm_apres });
+      });
+      if (!cycle.en_attente_de_validation && cycle.one_rm_actuel > 0) points.push({ label: cycleLabel(cycle.cycle_actif), value: cycle.one_rm_actuel });
+      if (!points.length && cycle.one_rm_actuel > 0) points.push({ label: cycleLabel(cycle.cycle_actif), value: cycle.one_rm_actuel });
+    } else {
+      points.push({ label: '1RM actuel', value: row.oneRM });
+    }
+    return points;
+  }
+
+  function buildProgressChartSvg(points, name) {
+    var W = 314, H = 150, left = 34, right = 20, top = 14, bottom = 112;
+    var values = points.map(function (p) { return p.value; });
+    var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+    var pad = Math.max(2, Math.round((hi - lo) * 0.3));
+    var yMin = Math.floor(lo - pad), yMax = Math.ceil(hi + pad);
+    var n = points.length;
+    function xAt(i) { return n === 1 ? (left + (W - right)) / 2 : left + 14 + (i / (n - 1)) * (W - right - left - 28); }
+    function yAt(v) { return bottom - ((v - yMin) / (yMax - yMin)) * (bottom - top); }
+    var svg = svgEl('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', class: 'progress-chart-svg',
+      'aria-label': n > 1 ? 'Le 1RM ' + name + ' passe de ' + values[0] + ' kg (' + points[0].label + ') à ' + values[n - 1] + ' kg (' + points[n - 1].label + ')'
+        : 'Le 1RM ' + name + ' est de ' + values[0] + ' kg (' + points[0].label + ')' });
+    [yMax, (yMax + yMin) / 2, yMin].forEach(function (v) {
+      var y = yAt(v);
+      svg.appendChild(svgEl('line', { x1: left, y1: y, x2: W, y2: y, class: 'progress-grid' }));
+      var t = svgEl('text', { x: 0, y: y + 4, class: 'progress-axis' });
+      t.textContent = String(Math.round(v));
+      svg.appendChild(t);
+    });
+    if (n > 1) {
+      svg.appendChild(svgEl('polyline', { points: points.map(function (p, i) { return xAt(i) + ',' + yAt(p.value); }).join(' '), class: 'progress-line', fill: 'none' }));
+    }
+    var every = n > 4 ? Math.ceil(n / 4) : 1;
+    points.forEach(function (p, i) {
+      var last = i === n - 1;
+      svg.appendChild(svgEl('circle', { cx: xAt(i), cy: yAt(p.value), r: last ? 6 : 5, class: last ? 'progress-dot is-last' : 'progress-dot' }));
+      if (i % every === 0 || last) {
+        var lab = svgEl('text', { x: xAt(i), y: 138, 'text-anchor': 'middle', class: 'progress-axis' });
+        lab.textContent = p.label;
+        svg.appendChild(lab);
+      }
+    });
+    var lastPt = points[n - 1];
+    var val = svgEl('text', { x: xAt(n - 1), y: yAt(lastPt.value) - 13, 'text-anchor': 'middle', class: 'progress-value' });
+    val.textContent = formatKgFr(round05(lastPt.value)) + ' kg';
+    svg.appendChild(val);
+    return svg;
+  }
+
+  function renderProgressCards() {
+    var cardsEl = document.getElementById('progress-rm-cards');
+    var chartEl = document.getElementById('progress-chart-card');
+    var recentEl = document.getElementById('progress-recent');
+    var rows = getProgressCardMovements();
+    cardsEl.innerHTML = '';
+    chartEl.innerHTML = '';
+    if (!rows.some(function (r) { return r.exercise.id === progressSelectedId; })) progressSelectedId = rows.length ? rows[0].exercise.id : null;
+
+    rows.forEach(function (row) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      var active = row.exercise.id === progressSelectedId;
+      btn.className = 'progress-rm-card' + (active ? ' is-active' : '');
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      var done = row.cycle && (row.cycle.en_attente_de_validation || isCycleReplaced(row.cycle));
+      btn.innerHTML = '<span class="progress-rm-name">' + escapeHTML(row.exercise.name) + '</span>' +
+        (done ? '<span class="progress-rm-tag">' + escapeHTML(cycleLabel(row.cycle.cycle_actif)) + ' terminé</span>' : '') +
+        '<span class="progress-rm-value">' + formatKgFr(round05(row.oneRM)) + ' kg</span>';
+      btn.addEventListener('click', function () { progressSelectedId = row.exercise.id; renderProgressCards(); });
+      cardsEl.appendChild(btn);
+    });
+    cardsEl.hidden = rows.length === 0;
+
+    var selected = rows.filter(function (r) { return r.exercise.id === progressSelectedId; })[0];
+    if (!selected) {
+      chartEl.innerHTML = '<h2>1RM par cycle</h2><p class="progress-empty">Aucun 1RM enregistré. Saisis un 1RM dans la fiche d\'un mouvement ou lance un cycle.</p>';
+    } else {
+      var title = document.createElement('h2');
+      title.textContent = '1RM ' + selected.exercise.name + ' par cycle';
+      chartEl.appendChild(title);
+      var status = describeProgressCycleStatus(selected.cycle);
+      if (status) {
+        var st = document.createElement('p');
+        st.className = 'progress-chart-status';
+        st.textContent = status;
+        chartEl.appendChild(st);
+      }
+      chartEl.appendChild(buildProgressChartSvg(getProgressChartPoints(selected), selected.exercise.name));
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'progress-link-btn';
+      more.textContent = 'Voir la fiche du mouvement';
+      more.addEventListener('click', function () { exerciseDetailOrigin = 'main'; openExerciseDetail(selected.exercise.id); });
+      chartEl.appendChild(more);
+    }
+
+    /* dernières séances : les 4 plus récentes cartes d'exercice terminées */
+    recentEl.innerHTML = '';
+    var items = [];
+    OvrykDB.getSessions().filter(function (s) { return s.status === 'completed'; })
+      .sort(function (a, b) { return new Date(b.date) - new Date(a.date); })
+      .forEach(function (session) {
+        (Array.isArray(session.exercises) ? session.exercises : []).forEach(function (sex) {
+          if (items.length >= 4 || !sex || !Array.isArray(sex.sets)) return;
+          var done = resolveDoneSets(sex);
+          if (!done.length) return;
+          items.push({ session: session, sex: sex, done: done });
+        });
+      });
+    if (!items.length) {
+      recentEl.innerHTML = '<p class="progress-empty">Aucune séance terminée pour le moment.</p>';
+    }
+    items.forEach(function (it) {
+      var reps = it.done.map(function (s) { return s.reps; });
+      var uniform = reps.every(function (r) { return r === reps[0]; });
+      var sub = it.done.length + ' série' + (it.done.length > 1 ? 's' : '') + (uniform ? ' de ' + reps[0] + ' rep' + (reps[0] > 1 ? 's' : '') : '');
+      var okSets = it.done.filter(function (s) { return s.reps > 0; });
+      var maxW = okSets.length ? Math.max.apply(null, okSets.map(function (s) { return s.weight; })) : 0;
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'progress-recent-row';
+      row.innerHTML = '<span class="progress-recent-main"><span class="progress-recent-name">' + escapeHTML(it.sex.exerciseName || '') +
+        (it.sex.cycleWeekUsed ? ', semaine ' + it.sex.cycleWeekUsed : '') + '</span><span class="progress-recent-sub">' + escapeHTML(sub) + '</span></span>' +
+        '<span class="progress-recent-kg">' + (maxW ? formatKgFr(round05(maxW)) + ' kg' : '-') + '</span>';
+      row.addEventListener('click', function () { openHistoryDetail(it.session.id); });
+      recentEl.appendChild(row);
+    });
+  }
+
   function renderProgressionGroups() {
+    renderProgressCards();
     var liftingListEl = document.getElementById('progression-lifting-list');
     liftingListEl.innerHTML = '';
     var liftingExercises = OvrykDB.getExercises()
@@ -21540,7 +21809,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v191';
+  var APP_VERSION = 'v192';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
