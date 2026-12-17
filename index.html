@@ -5171,22 +5171,21 @@
     <section class="view" data-view="progression" id="view-progression">
       <div class="view-header">
         <h1>Progrès</h1>
-        <p>Volume hebdomadaire par groupe musculaire, historique et 1RM estimé par exercice.</p>
+        <p>Historique et 1RM estimé de tes mouvements Lifting.</p>
       </div>
 
       <div id="progression-groups-view">
         <div class="progression-top-actions">
           <button type="button" id="history-open-btn" class="btn-back">Historique</button>
-          <button type="button" id="progression-targets-toggle" class="btn-back">Objectifs hebdomadaires</button>
         </div>
 
-        <div class="progression-week-nav">
+        <div class="progression-week-nav" hidden>
           <button type="button" id="progression-weeks-prev" class="btn-back">‹ Précédent</button>
           <span class="progression-week-range mono" id="progression-week-range"></span>
           <button type="button" id="progression-weeks-next" class="btn-back">Suivant ›</button>
         </div>
 
-        <div id="progression-group-rows"></div>
+        <div id="progression-group-rows" hidden></div>
 
         <div class="view-header" style="margin-top:28px;">
           <h1 style="font-size:16px;">Lifting</h1>
@@ -5289,7 +5288,7 @@
         <p>Réglages et sauvegarde de tes données.</p>
       </div>
 
-      <div class="settings-section" id="profile-goals-card">
+      <div class="settings-section" id="profile-goals-card" hidden>
         <span class="settings-eyebrow">Objectifs</span>
         <div class="settings-group">
           <button type="button" id="profile-goals-toggle" class="settings-row is-button" aria-expanded="false" aria-controls="profile-goals-list">
@@ -9722,7 +9721,7 @@
     body.innerHTML = '';
     if (summary.visibleAlerts.length) body.appendChild(buildWeekLoadAlertCard(summary.visibleAlerts));
     body.appendChild(buildWeekLoadDays(summary.entries, refDate));
-    body.appendChild(buildWeekLoadGroups(refDate));
+    /* v175 : séries par groupe musculaire masquées (Lifting seul) */
   }
 
   function openWeekLoadPage() {
@@ -17369,28 +17368,11 @@
 
   /* ---- targets panel ---- */
   /* ---- main groups view ---- */
+  /* v175 : Lifting seul. Les rangées par groupe musculaire, la navigation
+     par semaines et les objectifs hebdomadaires sont masqués (le calcul
+     par groupe, getMuscleGroupTargets et muscleGroupTargets restent en
+     place, rien n'est effacé). */
   function renderProgressionGroups() {
-    var targets = getMuscleGroupTargets();
-    var counts = computeWeeklySeriesCounts();
-    var weeks = getWeekWindow();
-    var currentWk = weekKeyOf(new Date());
-
-    document.getElementById('progression-week-range').textContent =
-      formatShortDate(weeks[0]) + ' – ' + formatShortDate(weeks[weeks.length - 1]);
-    document.getElementById('progression-weeks-next').disabled = weekWindowOffset === 0;
-
-    var rowsEl = document.getElementById('progression-group-rows');
-    rowsEl.innerHTML = '';
-
-    PROGRESSION_GROUPS.forEach(function (g) {
-      var target = targets[g.key] || 0;
-      var weeklyActuals = weeks.map(function (w) {
-        return (counts[g.key] && counts[g.key][weekKeyOf(w)]) || 0;
-      });
-      var currentActual = (counts[g.key] && counts[g.key][currentWk]) || 0;
-      rowsEl.appendChild(buildGroupRow(g, target, weeks, weeklyActuals, currentActual, currentWk));
-    });
-
     var liftingListEl = document.getElementById('progression-lifting-list');
     liftingListEl.innerHTML = '';
     var liftingExercises = OvrykDB.getExercises()
@@ -18746,12 +18728,6 @@
   });
 
   /* ---- wiring ---- */
-  document.getElementById('progression-targets-toggle').addEventListener('click', function () {
-    setActiveView('profil');
-    setProfileGoalsExpanded(true);
-    var card = document.getElementById('profile-goals-card');
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
   document.getElementById('progression-weeks-prev').addEventListener('click', function () {
     weekWindowOffset += 1;
     renderProgressionGroups();
@@ -18810,6 +18786,9 @@
     session.exercises.forEach(function (sex) {
       /* lecture tolérante : un exercice sans liste de séries compte zéro (rien n'est réécrit) */
       if (!Array.isArray(sex.sets)) return;
+      /* v175 : volume du Lifting seul ; les séries muscu restent dans la séance */
+      var category = sex.category || (OvrykDB.getExerciseById(sex.exerciseId) || {}).category;
+      if (!isVisibleCategory(category)) return;
       sex.sets.forEach(function (set) { if (set.done) volume += computeSetVolume(sex, set); });
     });
     return volume;
@@ -21380,7 +21359,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v174';
+  var APP_VERSION = 'v175';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
