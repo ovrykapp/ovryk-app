@@ -17767,7 +17767,7 @@
          (une fois par carte). */
       var matching = 0, hasReplaced = false;
       session.exercises.forEach(function (sex) {
-        if (sex.exerciseId === exerciseId && sex.sets.some(function (s) { return s.done; })) {
+        if (sex.exerciseId === exerciseId && Array.isArray(sex.sets) && sex.sets.some(function (s) { return s.done; })) {
           matching++;
           if (sex.replacesExerciseId) hasReplaced = true;
         }
@@ -21809,7 +21809,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v192';
+  var APP_VERSION = 'v193';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

@@ -20,17 +20,12 @@ EXPECTED_KG = 2290
 
 def week_data():
     d = dataset('sem', 2, 20)
-    # exercice hors Lifting (donnée injectée directement, drapeau de purge posé) : il n'apparaît pas dans la liste Progrès,
-    # dont le décompte de séances (countSessionsForExercise) reste hors du périmètre des gardes de lecture (risque accepté)
-    for e in d['exercises']: e['category'] = 'Pectoraux'
-    for s_ in d['sessions']:
-        for x in s_['exercises']: x['category'] = 'Pectoraux'
     for i, s in enumerate(d['sessions']):
         s['date'] = s['startedAt'] = s['completedAt'] = TODAY
         s['exercises'][0]['sets'] = [{'reps': 8, 'weightKg': 62.5, 'done': True}, {'reps': 6, 'weightKg': 70, 'done': True},
                                      {'reps': 6, 'weightKg': 70, 'done': False}]
         if i == 1:
-            s['exercises'].append({'id': 'sex-plage', 'exerciseId': 'ex-fab-1', 'exerciseName': 'Plage', 'category': 'Pectoraux', 'restSeconds': 90,
+            s['exercises'].append({'id': 'sex-plage', 'exerciseId': 'ex-fab-1', 'exerciseName': 'Plage', 'category': 'Lifting', 'restSeconds': 90,
                                    'sets': [{'repType': 'range', 'repsMin': 8, 'repsMax': 10, 'weightKg': 50, 'done': True}]})
     return d
 def with_defect(d):
