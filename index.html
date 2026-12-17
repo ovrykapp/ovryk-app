@@ -10334,7 +10334,7 @@
     legend.className = 'week-load-legend';
     legend.innerHTML =
       '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-haltero"></span>Haltéro</span>' +
-      '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-muscu"></span>Muscu</span>' +
+      (perDay.some(function (b) { return b.muscu > 0; }) ? '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-muscu"></span>Muscu</span>' : '') +
       (anyPlanned ? '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-planned"></span>Prévu</span>' : '');
     frag.appendChild(legend);
     return frag;
@@ -21932,7 +21932,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v195';
+  var APP_VERSION = 'v196';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
