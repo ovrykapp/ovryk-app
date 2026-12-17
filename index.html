@@ -11483,7 +11483,7 @@
     var muscuList = [];
     var seenLifting = {};
     var seenMuscu = {};
-    routine.exercises.forEach(function (rex) {
+    routine.exercises.filter(isLiftingRex).forEach(function (rex) {
       var exercise = OvrykDB.getExerciseById(rex.exerciseId);
       if (!exercise) return;
       if (exercise.category === 'Lifting') {
@@ -17315,6 +17315,9 @@
 
   function renderProfileDeloadCard() {
     var section = document.getElementById('profile-deload-section');
+    /* v176 : la décharge de la muscu est masquée (Lifting seul) ; le réglage
+       stocké n'est ni lu ni effacé */
+    if (VISIBLE_CATEGORIES.indexOf('Lifting') !== -1 && VISIBLE_CATEGORIES.length === 1) { section.hidden = true; return; }
     if (!hasActiveHalteroCycle()) { section.hidden = true; return; }
     var mode = getDeloadMuscuMode();
     var row = document.getElementById('profile-deload-mode');
@@ -21359,7 +21362,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v175';
+  var APP_VERSION = 'v176';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
