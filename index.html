@@ -11672,7 +11672,7 @@
       renderExerciseList();
     });
     hideSingleCategoryRow('category-filter-row', true);
-    buildChipRow('equipment-filter-row', EQUIPMENT_LIST, exerciseFilterState.equipment, function (val) {
+    buildChipRow('equipment-filter-row', LIFTING_EQUIPMENT_LIST, exerciseFilterState.equipment, function (val) {
       exerciseFilterState.equipment = val;
       renderExerciseFilters();
       renderExerciseList();
@@ -21932,7 +21932,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v196';
+  var APP_VERSION = 'v197';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
