@@ -5013,7 +5013,7 @@
       </div>
 
       <!-- refonte de l'accueil : la carte du jour devient le hero (état
-           cycle haltéro ou muscu pure, renderDashboardSessionCardPlan),
+           cycle haltéro ou Lifting sans cycle, renderDashboardSessionCardPlan),
            la liste des exercices passe dans "Au programme" en dessous. -->
       <div class="dash-session-card" id="dash-session-card" hidden>
         <div class="dash-hero-head">
@@ -18824,7 +18824,6 @@
     if (sourceRoutine) {
       var badges = getRoutineCycleBadges(sourceRoutine);
       if (badges.halterophile) badgesEl.innerHTML += '<span class="day-badge-tag is-halterophilie">Haltéro</span>';
-      if (badges.muscu) badgesEl.innerHTML += '<span class="day-badge-tag is-muscu">Muscu</span>';
     }
 
     document.getElementById('dash-session-title').textContent = session.routineName || 'Séance libre';
@@ -18857,7 +18856,8 @@
      construirait maintenant (même calcul que getPlannedSessionItems :
      cycle, mode de base, reprise et double progression, allègement,
      salle), sans rien écrire. État A : au moins un mouvement piloté par
-     un cycle (cycleWeekUsed). État B : muscu pure. ---- */
+     un cycle (cycleWeekUsed). État B : Lifting sans cycle (v177, plus de
+     muscu pure ni de badge Muscu à l'Accueil). ---- */
   var DASH_VOLUME_SCALE = 20;
   var DASH_ARROW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13,6 19,12 13,18"/></svg>';
 
@@ -19084,7 +19084,6 @@
     var startGym = getSeanceStartGym();
     var session = buildSessionFromRoutine(routine, startGym);
     var cycleSex = session.exercises.filter(function (sex) { return sex.cycleWeekUsed != null; })[0] || null;
-    var hasLifting = session.exercises.some(function (sex) { return sex.category === 'Lifting'; });
     var cardEl = document.getElementById('dash-session-card');
     cardEl.classList.toggle('is-cycle-day', !!cycleSex);
     cardEl.classList.toggle('is-muscu-day', !cycleSex);
@@ -19092,7 +19091,7 @@
     var badgesEl = document.getElementById('dash-session-badges');
     var chip = cycleSex
       ? cycleLabel(cycleSex.cycleIdUsed) + ' · Semaine ' + cycleSex.cycleWeekUsed + ' sur ' + cycleLength(cycleSex.cycleIdUsed)
-      : (hasLifting ? 'Sans cycle' : 'Muscu pure · Sans cycle');
+      : 'Sans cycle';
     badgesEl.innerHTML = '<span class="dash-hero-chip">' + escapeHTML(chip) + '</span>';
 
     if (cycleSex) {
@@ -21362,7 +21361,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v176';
+  var APP_VERSION = 'v177';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
