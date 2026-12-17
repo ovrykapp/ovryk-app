@@ -5306,6 +5306,14 @@
   .new-cycle-quick-form[hidden] { display: none; }
   .new-cycle-quick-form .load-input { flex: 1; min-width: 0; height: 48px; }
   .new-cycle-quick-go { flex: 0 0 auto; width: auto; padding: 0 20px; height: 48px; border-radius: 24px; }
+
+  /* REFONTE, ÉTAPE 4 : tirage du mouvement suivant */
+  .cycle-end-validate-row { margin-top: 10px; }
+  .cycle-end-validate-row .btn-primary { width: 100%; box-sizing: border-box; margin: 0; }
+  .cycle-end-overlap { margin-top: 8px; font-size: 14px; color: var(--text-2); }
+  .cycle-end-overlap.is-shared { color: var(--accent-soft); }
+  .picker-row.is-muted { opacity: 0.5; }
+  #cycle-end-all-toggle, #cycle-end-same-toggle { margin-top: 14px; }
 </style>
 </head>
 <body>
@@ -7583,6 +7591,8 @@
          terminer, jamais reporté sur le suivant (même logique que
          semaines_modifiees juste au-dessus). */
       cycle.test_report_used = false;
+      /* refonte, étape 4 : un mouvement relancé n'est plus remplacé */
+      delete cycle.remplace_par;
       /* v165 : l'ajustement appartient au cycle terminé */
       if (cycle.ajustement_pct != null) { cycle.ajustement_pct = null; cycle.ajustement_depuis_semaine = null; }
       /* lot 08 : décalage par défaut, remplacé juste après par
@@ -7591,6 +7601,20 @@
       cycle.decalage_semaines = 0;
       this.saveForceCycles(map);
       return cycle;
+    },
+    /* refonte, étape 4 : le mouvement terminé est remplacé par un autre.
+       Champ optionnel remplace_par (identifiant du mouvement qui prend le
+       relais) : l'entrée garde tout son historique (1RM, cycles terminés)
+       mais sort du programme (isCycleInProgramme). Aucune autre valeur
+       n'est touchée. Renvoie true si le champ est bien écrit. */
+    markCycleReplaced: function (exerciseId, nextExerciseId) {
+      var map = this.getForceCycles();
+      var cycle = map[exerciseId];
+      if (!cycle || !cycle.en_attente_de_validation) return false;
+      cycle.remplace_par = nextExerciseId;
+      this.saveForceCycles(map);
+      var back = this.getForceCycle(exerciseId);
+      return !!back && back.remplace_par === nextExerciseId;
     },
     /* livraison 3a : entrée reprise (mouvement terminé plus tôt, de nouveau
        tiré par "Tirer un autre mouvement") : le cycle repart sur le 1RM de
@@ -8622,8 +8646,13 @@
        existe est toujours actif, qu'une routine contienne ou non son
        mouvement (les routines disparaissent à l'étape 7). Sur les données
        où tous les cycles étaient dans une routine, résultat identique. */
-    return !!OvrykDB.getForceCycle(exerciseId);
+    var cycle = OvrykDB.getForceCycle(exerciseId);
+    return !!cycle && !cycle.remplace_par;
   }
+
+  /* cycle terminé dont le mouvement a été remplacé (remplace_par) : il garde
+     son historique mais n'est plus un cycle du programme */
+  function isCycleReplaced(cycle) { return !!(cycle && cycle.en_attente_de_validation && cycle.remplace_par); }
 
   /* constat 1 du second audit de la livraison 2 : en séance, le cycle d'un
      exercice hors programme est ignoré (ni prescription, ni test, ni
@@ -10020,48 +10049,143 @@
     return 'S1 : ' + week1.phase + ', jusqu\'à ' + (kg != null ? kg + ' kg' : '-') + ' (' + heaviest.percent + ' %)';
   }
 
-  /* Livraison 3a (cycles liés au programme) : "Tirer un autre mouvement"
-     depuis l'écran de fin de cycle. Le mouvement tiré remplace le mouvement
-     terminé dans toutes ses routines ; l'entrée du mouvement terminé reste
-     en place (en attente, hors programme, historique intact). */
+  /* ============================================================
+     REFONTE, ÉTAPE 4 : tirage du mouvement suivant, en fin de cycle.
+     Déclenché à l'écran "Cycle terminé", qui s'ouvre à la validation du
+     test 1RM (completeCycleTest). Deux temps : une famille, pondérée par
+     son chevauchement avec les cycles en cours, puis un mouvement au
+     hasard dans la famille. Le chevauchement pondère, il n'exclut jamais.
+     Les routines ne sont jamais touchées.
+  ============================================================ */
 
-  /* routines qui contiennent l'exercice (lecture seule) */
-  function getRoutinesContainingExercise(exerciseId) {
-    return OvrykDB.getRoutines().filter(function (routine) {
-      return routine.exercises.some(function (rex) { return rex.exerciseId === exerciseId; });
+  var MOVEMENT_FAMILIES = [
+    { key: 'squat', label: 'Squat', ids: ['ex-front-squat', 'ex-zercher-squat', 'ex-back-squat'] },
+    { key: 'tirage', label: 'Tirage', ids: ['ex-deadlift', 'ex-sumo-deadlift', 'ex-clean-pull'] },
+    { key: 'epaule', label: 'Épaulé', ids: ['ex-squat-clean', 'ex-power-clean', 'ex-hang-power-clean', 'ex-clean-jerk', 'ex-power-clean-jerk'] },
+    { key: 'arrache', label: 'Arraché', ids: ['ex-power-snatch', 'ex-squat-snatch', 'ex-overhead-squat'] },
+    { key: 'jete', label: 'Jeté et développé', ids: ['ex-push-jerk', 'ex-split-jerk', 'ex-push-press', 'ex-strict-press'] },
+    { key: 'autres', label: 'Autres', ids: [] }
+  ];
+
+  function getMovementFamily(exerciseId) {
+    for (var i = 0; i < MOVEMENT_FAMILIES.length - 1; i++) {
+      if (MOVEMENT_FAMILIES[i].ids.indexOf(exerciseId) !== -1) return MOVEMENT_FAMILIES[i];
+    }
+    return MOVEMENT_FAMILIES[MOVEMENT_FAMILIES.length - 1];
+  }
+
+  /* zones musculaires occupées par les cycles en cours : cycles du
+     programme qui ne sont ni en attente de validation ni celui qui vient de
+     finir (un cycle à départ futur compte, il va tourner). Lecture seule. */
+  function getOccupiedZones(finishedId) {
+    var cycles = getProgrammeForceCycles();
+    var zones = [];
+    Object.keys(cycles).forEach(function (id) {
+      if (id === finishedId || cycles[id].en_attente_de_validation) return;
+      getExerciseZones(id).forEach(function (z) { if (zones.indexOf(z) === -1) zones.push(z); });
     });
+    return zones;
+  }
+
+  /* poids d'une famille selon la moyenne des zones communes de ses
+     mouvements : moins de 0,5 vaut 4, de 0,5 à moins de 1,5 vaut 2, 1,5 ou
+     plus vaut 1 */
+  function getFamilyWeight(averageShared) {
+    if (averageShared < 0.5) return 4;
+    if (averageShared < 1.5) return 2;
+    return 1;
+  }
+
+  function getSharedZones(exerciseId, occupiedZones) {
+    return getExerciseZones(exerciseId).filter(function (z) { return occupiedZones.indexOf(z) !== -1; });
+  }
+
+  /* familles non vides d'un pool, avec poids et probabilité ; probabilité
+     d'un mouvement = celle de sa famille divisée par le nombre de mouvements
+     restants de la famille. Pur : ne lit que les zones et les cycles. */
+  function computeMovementDrawTable(pool, occupiedZones) {
+    var families = [];
+    MOVEMENT_FAMILIES.forEach(function (family) {
+      var members = pool.filter(function (ex) { return getMovementFamily(ex.id) === family; });
+      if (members.length === 0) return;
+      var shared = members.map(function (ex) { return getSharedZones(ex.id, occupiedZones).length; });
+      var average = shared.reduce(function (t, n) { return t + n; }, 0) / members.length;
+      families.push({
+        key: family.key,
+        label: family.label,
+        members: members,
+        average: average,
+        weight: getFamilyWeight(average)
+      });
+    });
+    var total = families.reduce(function (t, f) { return t + f.weight; }, 0);
+    families.forEach(function (f) {
+      f.probability = total ? f.weight / total : 0;
+      f.memberProbability = f.probability / f.members.length;
+    });
+    return families;
+  }
+
+  /* tire une famille selon les poids, puis un mouvement à égalité. rng est
+     injectable pour les tests (défaut Math.random). Renvoie null si le pool
+     est vide. */
+  function pickNextMovementFromPool(pool, occupiedZones, rng) {
+    var random = rng || Math.random;
+    var families = computeMovementDrawTable(pool, occupiedZones);
+    if (families.length === 0) return null;
+    var total = families.reduce(function (t, f) { return t + f.weight; }, 0);
+    var roll = random() * total;
+    var chosen = families[families.length - 1];
+    var acc = 0;
+    for (var i = 0; i < families.length; i++) {
+      acc += families[i].weight;
+      if (roll < acc) { chosen = families[i]; break; }
+    }
+    var index = Math.min(chosen.members.length - 1, Math.floor(random() * chosen.members.length));
+    return { exercise: chosen.members[index], family: chosen };
   }
 
   /* éligible au tirage : Lifting, 1RM supérieur à 0, pas de date de départ
-     future, pas le mouvement qui finit, et sans cycle, ou avec une entrée en
-     attente hors programme (mouvement terminé plus tôt, repris tel quel).
-     Un cycle en cours hors programme n'est jamais repris ici. */
+     future, pas le mouvement qui finit, et sans cycle, ou avec le cycle d'un
+     mouvement terminé plus tôt puis remplacé (remplace_par : il repart avec
+     son historique). Un cycle en cours ou à lancer n'est jamais repris. */
   function isEligibleNextMovement(exercise, finishedId) {
     if (!exercise || exercise.category !== 'Lifting' || exercise.id === finishedId) return false;
     if (!(toFiniteNumberOrNaN(exercise.oneRepMax) > 0)) return false;
     if (isBeforeForceCycleStart(exercise)) return false;
     var cycle = OvrykDB.getForceCycle(exercise.id);
     if (!cycle) return true;
-    return !!cycle.en_attente_de_validation && !isExerciseUsedInRoutine(exercise.id);
+    return isCycleReplaced(cycle);
   }
 
   function getNextMovementPool(finishedId) {
     return OvrykDB.getExercises().filter(function (ex) { return isEligibleNextMovement(ex, finishedId); });
   }
 
-  /* livraison 3b : le même pool, trié par nom (identifiant en cas
-     d'égalité, pour un ordre stable d'une ouverture à l'autre) */
-  function getSortedNextMovementPool(finishedId) {
-    return getNextMovementPool(finishedId).slice().sort(function (a, b) {
-      var byName = String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base' });
-      if (byName !== 0) return byName;
-      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
-    });
+  /* pourquoi un mouvement Lifting n'est pas proposé (null s'il l'est) */
+  function describeMovementUnavailable(exercise, finishedId) {
+    if (exercise.id === finishedId) return 'vient de finir';
+    if (!(toFiniteNumberOrNaN(exercise.oneRepMax) > 0)) return 'pas de 1RM';
+    if (isBeforeForceCycleStart(exercise)) {
+      var startText = formatForceCycleStartDateFr(exercise);
+      return 'départ' + (startText ? ' le ' + startText : ' à venir');
+    }
+    var cycle = OvrykDB.getForceCycle(exercise.id);
+    if (cycle && !isCycleReplaced(cycle)) return cycle.en_attente_de_validation ? 'cycle à lancer' : 'cycle en cours';
+    return null;
   }
 
-  /* pool vide (lecture seule) : dit pourquoi, pour le tirage comme pour
-     la liste. Seuls deux motifs sont comptés : pas de 1RM saisi, ou un
-     cycle déjà présent (en cours, ou en attente dans le programme). */
+  /* "les jambes et les épaules" : zones en commun, pour signaler un
+     chevauchement sans jamais l'imposer */
+  function describeSharedZones(exerciseId, occupiedZones) {
+    var labels = getSharedZones(exerciseId, occupiedZones).map(function (key) {
+      return MUSCLE_ZONES.filter(function (z) { return z.key === key; })[0].label;
+    });
+    return labels.join(' et ');
+  }
+
+  /* pool vide (lecture seule) : dit pourquoi. Deux motifs comptés : pas de
+     1RM saisi, ou un cycle déjà présent (en cours, ou à lancer). */
   function describeEmptyNextMovementPool(finishedId) {
     var others = OvrykDB.getExercises().filter(function (ex) { return ex.category === 'Lifting' && ex.id !== finishedId; });
     if (others.length === 0) return 'Aucun autre mouvement Lifting. Crée-en un dans Exercices et saisis son 1RM pour qu\'il puisse être tiré ou choisi.';
@@ -10075,61 +10199,32 @@
     return text + ' Le 1RM se saisit dans Exercices.';
   }
 
-  /* « A », « B » et « C » */
-  function joinQuotedNames(names) {
-    var quoted = names.map(function (n) { return '« ' + n + ' »'; });
-    return quoted.length > 1 ? quoted.slice(0, -1).join(', ') + ' et ' + quoted[quoted.length - 1] : quoted[0];
-  }
-
-  /* tirage (aucune écriture), puis confirmation ; rien n'est écrit avant
-     "Confirmer". livraison 3b : chosenId (optionnel) remplace le tirage du
-     mouvement, relu ici ; le cycle reste tiré au sort. Renvoie false si le
-     mouvement choisi n'est plus éligible. */
-  function proposeNextMovement(finishedId, chosenId) {
-    var finishedCycle = OvrykDB.getForceCycle(finishedId);
-    var finished = OvrykDB.getExerciseById(finishedId);
-    if (!finished || !finishedCycle || !finishedCycle.en_attente_de_validation) return;
-    var routines = getRoutinesContainingExercise(finishedId);
-    if (routines.length === 0) return;
-    var next;
-    if (chosenId) {
-      next = OvrykDB.getExerciseById(chosenId);
-      if (!isEligibleNextMovement(next, finishedId)) {
-        showConfirmModal('Ce mouvement n\'est plus disponible : la liste a été mise à jour.', null, null, 'Compris', false);
-        return false;
-      }
+  /* active, ou relance avec son historique, le cycle d'un mouvement : un
+     cycle remplacé est repris (historique conservé, remplace_par effacé par
+     launchPendingCycle), sinon activation neuve. */
+  function activateOrResumeCycle(exerciseId, startRM, cycleId) {
+    var reused = OvrykDB.getForceCycle(exerciseId);
+    if (isCycleReplaced(reused)) {
+      OvrykDB.setPendingCycle(exerciseId, cycleId);
+      OvrykDB.launchPendingCycle(exerciseId);
+      OvrykDB.resumeForceCycleOneRM(exerciseId, startRM);
     } else {
-      var pool = getNextMovementPool(finishedId);
-      if (pool.length === 0) {
-        showConfirmModal(describeEmptyNextMovementPool(finishedId), null, null, 'Compris', false);
-        return;
-      }
-      next = pool[Math.floor(Math.random() * pool.length)];
+      OvrykDB.activateForceCycle(exerciseId, startRM, cycleId);
     }
-    var cycleId = tirerProchainCycle(finishedCycle.cycle_actif);
-    var routineIds = routines.map(function (r) { return r.id; });
-    /* 1RM de départ : celui de l'exercice (la saisie à la main prime), y
-       compris pour une entrée reprise dont l'ancien 1RM était différent */
-    var startRM = toFiniteNumberOrNaN(next.oneRepMax);
-    showConfirmModal('Remplacer ' + finished.name + ' par ' + next.name + ' dans ' +
-      joinQuotedNames(routines.map(function (r) { return r.name || 'Routine sans titre'; })) + ' ? ' +
-      next.name + ', ' + cycleLabel(cycleId).toLowerCase() + ', semaine 1, 1RM ' + String(startRM).replace('.', ',') + ' kg.',
-      function () { applyNextMovement(finishedId, next.id, cycleId, routineIds, startRM); },
-      null, 'Confirmer', 'Annuler');
   }
 
   /* Écritures, dans l'ordre : copie brute de forceCycles et sauvegarde du
      jour, 1RM validé du mouvement terminé (règle A), cycle du mouvement
-     tiré, puis routines en une seule écriture. Si l'écriture des routines
-     échoue, forceCycles est remis depuis la copie brute. L'état est relu ici
-     (double tap, changement entre le tirage et la confirmation). */
-  function applyNextMovement(finishedId, nextId, cycleId, routineIds, startRM) {
+     suivant, puis remplace_par sur le mouvement terminé. Aucune routine.
+     L'état est relu ici (double tap, changement entre le tirage et la
+     confirmation) ; si une écriture n'est pas relue à l'identique, les
+     cycles sont remis depuis la copie brute. */
+  function applyNextMovement(finishedId, nextId, cycleId, startRM) {
     var finished = OvrykDB.getExerciseById(finishedId);
     var next = OvrykDB.getExerciseById(nextId);
     var finishedCycle = OvrykDB.getForceCycle(finishedId);
-    var routinesNow = getRoutinesContainingExercise(finishedId).map(function (r) { return r.id; });
-    if (!finished || !finishedCycle || !finishedCycle.en_attente_de_validation || routinesNow.length === 0) return;
-    if (!isEligibleNextMovement(next, finishedId) || routinesNow.join('|') !== routineIds.join('|') || toFiniteNumberOrNaN(next.oneRepMax) !== startRM) {
+    if (!finished || !finishedCycle || !finishedCycle.en_attente_de_validation || finishedCycle.remplace_par) return;
+    if (!isEligibleNextMovement(next, finishedId) || toFiniteNumberOrNaN(next.oneRepMax) !== startRM) {
       showConfirmModal('Le tirage n\'est plus à jour : rien n\'a changé. Tire à nouveau un mouvement.', null, null, 'Compris', false);
       return;
     }
@@ -10143,7 +10238,7 @@
         : '';
       showConfirmModal('Le changement de mouvement a échoué (stockage plein ou indisponible). ' + text + oneRMText, null, null, 'Compris', false);
     }
-    var KEPT_TEXT = 'Tes routines et tes cycles sont restés comme avant.';
+    var KEPT_TEXT = 'Tes cycles sont restés comme avant.';
 
     var rawCycles;
     try {
@@ -10166,76 +10261,38 @@
         return localStorage.getItem(DB_KEYS.FORCE_CYCLES) === rawCycles;
       } catch (err) { return false; }
     }
+    function fail() {
+      if (restoreCycles()) showSwapFailure(KEPT_TEXT);
+      else showSwapFailure('Les cycles n\'ont pas pu être remis comme avant. Contrôle les cycles de ' + finished.name + ' et de ' + next.name + ' dans Cycles.');
+    }
 
-    /* entrée en attente reprise (historique conservé), sinon entrée neuve */
-    var reused = OvrykDB.getForceCycle(nextId);
-    try {
-      if (reused) {
-        OvrykDB.setPendingCycle(nextId, cycleId);
-        OvrykDB.launchPendingCycle(nextId);
-        OvrykDB.resumeForceCycleOneRM(nextId, startRM);
-      } else {
-        OvrykDB.activateForceCycle(nextId, startRM, cycleId);
-      }
-    } catch (err) { /* vérifié juste dessous */ }
+    try { activateOrResumeCycle(nextId, startRM, cycleId); } catch (err) { /* vérifié juste dessous */ }
     var written = OvrykDB.getForceCycle(nextId);
     var writtenHist = written && Array.isArray(written.historique_1rm) ? written.historique_1rm : [];
-    if (!written || written.en_attente_de_validation || written.cycle_actif !== cycleId || written.semaine_actuelle !== 1 ||
+    if (!written || written.en_attente_de_validation || written.remplace_par || written.cycle_actif !== cycleId || written.semaine_actuelle !== 1 ||
         written.one_rm_actuel !== startRM || !writtenHist.length || writtenHist[writtenHist.length - 1].valeur !== startRM) {
-      if (restoreCycles()) {
-        showSwapFailure(KEPT_TEXT);
-      } else {
-        showSwapFailure('Tes routines n\'ont pas changé, mais les cycles n\'ont pas pu être remis comme avant. ' +
-          'Contrôle les cycles de ' + finished.name + ' et de ' + next.name + ' dans Exercices.');
-      }
+      fail();
       return;
     }
-
-    var list = OvrykDB.getRoutines();
-    var changed = {};
-    list.forEach(function (routine) {
-      if (!routine.exercises.some(function (rex) { return rex.exerciseId === finishedId; })) return;
-      routine.exercises = routine.exercises.map(function (rex) {
-        if (rex.exerciseId !== finishedId) return rex;
-        var copy = {};
-        for (var k in rex) { if (rex.hasOwnProperty(k)) copy[k] = rex[k]; }
-        copy.exerciseId = nextId;
-        copy.grip = null;
-        return copy;
-      });
-      /* updatedAt n'est pas touché : remplacer le mouvement d'un créneau ne
-         doit pas faire croire que la routine a été modifiée depuis la
-         dernière séance, sinon les autres exercices ne reprennent plus leur
-         progression (R5, comme updateRoutineWeekdays) ; le créneau remplacé
-         ne reprend de toute façon jamais l'ancienne séance (cycle actif ou
-         mode de base) */
-      changed[routine.id] = routine;
-    });
-    if (OvrykDB.saveRoutines(list) === false) {
-      if (restoreCycles()) {
-        showSwapFailure(KEPT_TEXT);
-      } else {
-        showSwapFailure('Tes routines n\'ont pas changé. Le cycle de ' + next.name + ' a été lancé mais, hors programme, il reste masqué et sans effet ; ' +
-          'il peut être supprimé depuis Tirer mes cycles (Supprimer les cycles hors programme).');
-      }
-      return;
-    }
-    /* règle 14 : copie partagée de l'éditeur remise à jour ; si l'éditeur est
-       ouvert sur une de ces routines, il est redessiné (il relit la routine
-       enregistrée) : sinon il afficherait encore l'ancien mouvement et ses
-       boutons seraient liés à d'anciennes lignes */
-    Object.keys(changed).forEach(function (id) {
-      syncEditorRoutine(id, { exercises: changed[id].exercises });
-    });
-    if (currentRoutineId && changed[currentRoutineId] && !document.getElementById('routine-editor-view').hidden) renderRoutineEditor();
+    var marked = false;
+    try { marked = OvrykDB.markCycleReplaced(finishedId, nextId); } catch (err) { marked = false; }
+    if (!marked) { fail(); return; }
 
     /* R7 (lot 08) : coordonné comme "Lancer ce cycle" */
     var warnings = coordinateAndApplyOffsets([nextId]);
+    cyclesSelectedId = nextId;
     closeCycleEndPage();
     renderExerciseList();
     renderProgrammeWeek();
     renderCycleAlertBanner();
     if (warnings.length > 0) showCoordinationWarning(warnings);
+  }
+
+  /* getRoutinesContainingExercise : conservé (lecture seule) */
+  function getRoutinesContainingExercise(exerciseId) {
+    return OvrykDB.getRoutines().filter(function (routine) {
+      return routine.exercises.some(function (rex) { return rex.exerciseId === exerciseId; });
+    });
   }
 
   /* écran "Cycle terminé" (lot 06, maquette 27). Lu depuis la dernière
@@ -10244,7 +10301,7 @@
   function openCycleEndPage(exerciseId) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
     var cycle = OvrykDB.getForceCycle(exerciseId);
-    if (!exercise || !cycle || !cycle.en_attente_de_validation) return;
+    if (!exercise || !cycle || !cycle.en_attente_de_validation || cycle.remplace_par) return;
     var closed = cycle.historique_cycles[cycle.historique_cycles.length - 1];
 
     document.getElementById('cycle-end-title').textContent = 'Cycle terminé';
@@ -10276,14 +10333,227 @@
       '<span class="cycle-end-stat-value">' + closed.one_rm_avant + ' → ' + closed.one_rm_apres + ' kg</span></div>';
     body.appendChild(stats);
 
+    /* ---- prochain mouvement, tiré au sort (étape 4) ---- */
+    var drawLabel = document.createElement('span');
+    drawLabel.className = 'dash-section-eyebrow';
+    drawLabel.textContent = 'PROCHAIN MOUVEMENT, TIRÉ AU SORT';
+    body.appendChild(drawLabel);
+
+    var drawCard = document.createElement('div');
+    drawCard.className = 'cycle-end-next-card';
+    drawCard.id = 'cycle-end-draw-card';
+    body.appendChild(drawCard);
+
+    var drawActions = document.createElement('div');
+    drawActions.className = 'cycle-end-actions-row';
+    body.appendChild(drawActions);
+
+    var drawValidate = document.createElement('div');
+    drawValidate.className = 'cycle-end-validate-row';
+    body.appendChild(drawValidate);
+
+    var allToggle = document.createElement('button');
+    allToggle.type = 'button';
+    allToggle.id = 'cycle-end-all-toggle';
+    allToggle.className = 'cycle-end-choose-toggle';
+    allToggle.textContent = 'Voir tous les mouvements';
+    body.appendChild(allToggle);
+
+    var allList = document.createElement('div');
+    allList.id = 'cycle-end-all-list';
+    allList.className = 'exercise-list';
+    allList.hidden = true;
+    body.appendChild(allList);
+
+    var sameToggle = document.createElement('button');
+    sameToggle.type = 'button';
+    sameToggle.id = 'cycle-end-same-toggle';
+    sameToggle.className = 'cycle-end-choose-toggle';
+    sameToggle.textContent = 'Continuer avec le même mouvement';
+    body.appendChild(sameToggle);
+
+    var sameBox = document.createElement('div');
+    sameBox.id = 'cycle-end-same-box';
+    sameBox.hidden = true;
+    body.appendChild(sameBox);
+
+    /* tirage : mouvements déjà proposés dans ce tirage (jamais reproposés),
+       proposition courante, nombre de "Retirer" */
+    var draw = { drawn: [], current: null, cycleId: null, retirerCount: 0, listOpen: false };
+    var finishedCycleId = closed.cycle;
+
+    function remainingPool() {
+      return getNextMovementPool(exerciseId).filter(function (ex) { return draw.drawn.indexOf(ex.id) === -1; });
+    }
+    function propose(ex) {
+      draw.current = ex;
+      draw.drawn.push(ex.id);
+      draw.cycleId = tirerProchainCycle(closed.cycle);
+    }
+    function pickNext() {
+      var picked = pickNextMovementFromPool(remainingPool(), getOccupiedZones(exerciseId));
+      if (picked) propose(picked.exercise);
+      else draw.current = null;
+    }
+
+    function renderDraw() {
+      var occupied = getOccupiedZones(exerciseId);
+      var pool = remainingPool();
+      drawCard.innerHTML = '';
+      drawActions.innerHTML = '';
+      drawValidate.innerHTML = '';
+
+      if (draw.current && !isEligibleNextMovement(OvrykDB.getExerciseById(draw.current.id), exerciseId)) {
+        /* devenu inéligible pendant que l'écran était ouvert */
+        draw.current = null;
+      }
+
+      if (draw.current) {
+        var ex = draw.current;
+        var startRM = toFiniteNumberOrNaN(ex.oneRepMax);
+        var family = getMovementFamily(ex.id);
+        var shared = describeSharedZones(ex.id, occupied);
+        drawCard.innerHTML = '<div class="cycle-end-next-top">' +
+          '<span class="cycle-full-name">' + escapeHTML(ex.name) + '</span>' +
+          '<span class="cycle-end-next-length mono">' + escapeHTML(family.label) + '</span></div>' +
+          '<div class="cycle-end-next-week1">' + escapeHTML(cycleLabel(draw.cycleId) + ' · ' + CYCLE_NAMES[draw.cycleId] + ' · ' + cycleDurationLabel(draw.cycleId)) + '</div>' +
+          '<div class="cycle-end-next-week1">' + escapeHTML(formatPendingCycleWeek1(draw.cycleId, startRM)) + '</div>' +
+          '<div class="cycle-end-next-1rm mono">1RM ' + escapeHTML(String(startRM).replace('.', ',')) + ' kg</div>' +
+          '<div class="cycle-end-overlap' + (shared ? ' is-shared' : '') + '">' +
+          (shared ? 'Chevauche ' + escapeHTML(shared) + ' avec tes cycles en cours.' : 'Aucune zone en commun avec tes cycles en cours.') + '</div>';
+        var detailBtn = document.createElement('button');
+        detailBtn.type = 'button';
+        detailBtn.className = 'cycle-week-edit-toggle';
+        detailBtn.textContent = 'Voir le détail semaine par semaine';
+        detailBtn.addEventListener('click', function () {
+          openCycleDetailPage(ex.id, {
+            cycle_actif: draw.cycleId,
+            one_rm_actuel: startRM,
+            semaine_actuelle: 1,
+            semaines_modifiees: {},
+            test_report_used: false,
+            en_attente_de_validation: false
+          });
+        });
+        drawCard.appendChild(detailBtn);
+      } else {
+        var empty = document.createElement('p');
+        empty.className = 'cycle-end-note cycle-end-move-empty';
+        empty.textContent = draw.drawn.length === 0
+          ? describeEmptyNextMovementPool(exerciseId)
+          : 'Tous les mouvements possibles ont été proposés. Choisis dans la liste, ou continue avec le même mouvement.';
+        drawCard.appendChild(empty);
+      }
+
+      var retirerBtn = document.createElement('button');
+      retirerBtn.type = 'button';
+      retirerBtn.id = 'cycle-end-retirer-btn';
+      retirerBtn.className = 'routine-action-btn';
+      retirerBtn.textContent = 'Retirer';
+      retirerBtn.disabled = pool.length === 0;
+      retirerBtn.addEventListener('click', function () {
+        if (remainingPool().length === 0) return;
+        draw.retirerCount += 1;
+        pickNext();
+        if (draw.retirerCount >= 3) draw.listOpen = true;
+        renderDraw();
+      });
+      drawActions.appendChild(retirerBtn);
+
+      if (draw.current) {
+        var cycleBtn = document.createElement('button');
+        cycleBtn.type = 'button';
+        cycleBtn.id = 'cycle-end-recycle-btn';
+        cycleBtn.className = 'routine-action-btn';
+        cycleBtn.textContent = 'Relancer le cycle';
+        cycleBtn.addEventListener('click', function () {
+          draw.cycleId = tirerProchainCycle(draw.cycleId, [], closed.cycle);
+          renderDraw();
+        });
+        drawActions.appendChild(cycleBtn);
+
+        var validateBtn = document.createElement('button');
+        validateBtn.type = 'button';
+        validateBtn.id = 'cycle-end-validate-btn';
+        validateBtn.className = 'btn-primary cycle-end-launch-btn';
+        validateBtn.textContent = 'Lancer ' + draw.current.name;
+        validateBtn.addEventListener('click', function () {
+          var ex = draw.current;
+          var cycleId = draw.cycleId;
+          var startRM = toFiniteNumberOrNaN(ex.oneRepMax);
+          showConfirmModal('Lancer ' + ex.name + ' à la place de ' + exercise.name + ' ? ' +
+            ex.name + ', ' + cycleLabel(cycleId).toLowerCase() + ', semaine 1, 1RM ' + String(startRM).replace('.', ',') + ' kg.',
+            function () { applyNextMovement(exerciseId, ex.id, cycleId, startRM); },
+            null, 'Confirmer', 'Annuler');
+        });
+        drawValidate.appendChild(validateBtn);
+      }
+      renderAllList();
+    }
+
+    /* liste de secours : tous les mouvements Lifting triés par nom, le
+       chevauchement est signalé mais ne bloque jamais ; ceux qui ne sont pas
+       proposables sont grisés avec la raison */
+    function renderAllList() {
+      allList.innerHTML = '';
+      var open = draw.listOpen || remainingPool().length === 0;
+      allList.hidden = !open;
+      allToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) return;
+      var occupied = getOccupiedZones(exerciseId);
+      var all = OvrykDB.getExercises().filter(function (e) { return e.category === 'Lifting'; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, 'fr'); });
+      if (draw.retirerCount >= 3 && remainingPool().length > 0) {
+        var hint = document.createElement('p');
+        hint.className = 'cycle-end-note';
+        hint.textContent = 'Le tirage ne te convient pas ? Choisis toi-même.';
+        allList.appendChild(hint);
+      }
+      all.forEach(function (ex) {
+        var reason = describeMovementUnavailable(ex, exerciseId);
+        var shared = reason ? '' : describeSharedZones(ex.id, occupied);
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'picker-row' + (reason ? ' is-muted' : '');
+        row.setAttribute('data-exercise-id', ex.id);
+        row.disabled = !!reason;
+        var meta = reason ? reason : ('1RM ' + String(toFiniteNumberOrNaN(ex.oneRepMax)).replace('.', ',') + ' kg' + (shared ? ' · chevauche ' + shared : ''));
+        row.innerHTML = '<span class="picker-row-name">' + escapeHTML(ex.name) + '</span>' +
+          '<span class="picker-row-right"><span class="picker-row-meta mono">' + escapeHTML(meta) + '</span></span>';
+        if (!reason) {
+          row.addEventListener('click', function () {
+            var fresh = OvrykDB.getExerciseById(ex.id);
+            if (!isEligibleNextMovement(fresh, exerciseId)) {
+              showConfirmModal('Ce mouvement n\'est plus disponible : la liste a été mise à jour.', null, null, 'Compris', false);
+              renderDraw();
+              return;
+            }
+            propose(fresh);
+            renderDraw();
+          });
+        }
+        allList.appendChild(row);
+      });
+    }
+
+    allToggle.addEventListener('click', function () {
+      draw.listOpen = allList.hidden;
+      renderAllList();
+    });
+    sameToggle.addEventListener('click', function () { sameBox.hidden = !sameBox.hidden; });
+
+    pickNext();
+    renderDraw();
+
+    /* ---- même mouvement : ancien parcours, inchangé ---- */
     var sectionLabel = document.createElement('span');
     sectionLabel.className = 'dash-section-eyebrow';
-    sectionLabel.textContent = 'PROCHAIN CYCLE, TIRÉ AU SORT';
-    body.appendChild(sectionLabel);
+    sectionLabel.textContent = 'MÊME MOUVEMENT, PROCHAIN CYCLE TIRÉ AU SORT';
+    sameBox.appendChild(sectionLabel);
 
     var card = document.createElement('div');
     card.className = 'cycle-end-next-card';
-    body.appendChild(card);
+    sameBox.appendChild(card);
 
     function renderNextCard() {
       var c = OvrykDB.getForceCycle(exerciseId);
@@ -10340,13 +10610,13 @@
     });
     actionsRow.appendChild(keepCycleBtn);
 
-    body.appendChild(actionsRow);
+    sameBox.appendChild(actionsRow);
 
     var chooseToggle = document.createElement('button');
     chooseToggle.type = 'button';
     chooseToggle.className = 'cycle-end-choose-toggle';
     chooseToggle.textContent = 'Choisir moi même';
-    body.appendChild(chooseToggle);
+    sameBox.appendChild(chooseToggle);
 
     var chooseList = document.createElement('div');
     chooseList.className = 'exercise-list';
@@ -10364,14 +10634,14 @@
       });
       chooseList.appendChild(row);
     });
-    body.appendChild(chooseList);
+    sameBox.appendChild(chooseList);
 
     chooseToggle.addEventListener('click', function () { chooseList.hidden = !chooseList.hidden; });
 
     var note = document.createElement('p');
     note.className = 'cycle-end-note';
     note.textContent = 'Le tirage exclut le cycle qui vient de se terminer. Tes séances passées gardent leurs charges.';
-    body.appendChild(note);
+    sameBox.appendChild(note);
 
     var launchBtn = document.createElement('button');
     launchBtn.type = 'button';
@@ -10388,80 +10658,7 @@
       renderCycleAlertBanner();
       if (warnings.length > 0) showCoordinationWarning(warnings);
     });
-    /* livraison 3a : un mouvement hors programme ne se lance pas (le cycle
-       resterait masqué et sans effet) ; il redevient lançable dès qu'il est
-       dans une routine */
-    if (isCycleInProgramme(exerciseId)) body.appendChild(launchBtn);
-
-    /* livraison 3a : seulement si le mouvement est dans une routine (sinon
-       il n'y a rien à remplacer) */
-    if (getRoutinesContainingExercise(exerciseId).length > 0) {
-      var swapLabel = document.createElement('span');
-      swapLabel.className = 'dash-section-eyebrow';
-      swapLabel.textContent = 'CHANGER DE MOUVEMENT';
-      body.appendChild(swapLabel);
-
-      var swapNote = document.createElement('p');
-      swapNote.className = 'cycle-end-note';
-      swapNote.textContent = 'Remplace ' + exercise.name + ' dans ses routines par un autre mouvement Lifting, tiré au sort ou choisi ; son cycle est tiré au sort. ' +
-        'Une confirmation est demandée avant tout changement.';
-      body.appendChild(swapNote);
-
-      var swapBtn = document.createElement('button');
-      swapBtn.type = 'button';
-      swapBtn.id = 'cycle-end-swap-btn';
-      swapBtn.className = 'routine-action-btn cycle-end-swap-btn';
-      swapBtn.textContent = 'Tirer un autre mouvement';
-      swapBtn.addEventListener('click', function () { proposeNextMovement(exerciseId); });
-      body.appendChild(swapBtn);
-
-      /* livraison 3b : le mouvement est choisi dans le même pool, le cycle
-         reste tiré au sort ; la suite est celle de la 3a. La liste est
-         relue à chaque ouverture, rien n'est écrit avant "Confirmer". */
-      var chooseMoveBtn = document.createElement('button');
-      chooseMoveBtn.type = 'button';
-      chooseMoveBtn.id = 'cycle-end-choose-move-btn';
-      chooseMoveBtn.className = 'routine-action-btn cycle-end-swap-btn';
-      chooseMoveBtn.textContent = 'Choisir le mouvement';
-      body.appendChild(chooseMoveBtn);
-
-      var moveList = document.createElement('div');
-      moveList.id = 'cycle-end-move-list';
-      moveList.className = 'exercise-list';
-      moveList.hidden = true;
-      body.appendChild(moveList);
-
-      var renderMoveList = function () {
-        moveList.innerHTML = '';
-        var pool = getSortedNextMovementPool(exerciseId);
-        if (pool.length === 0) {
-          var empty = document.createElement('p');
-          empty.className = 'cycle-end-note cycle-end-move-empty';
-          empty.textContent = describeEmptyNextMovementPool(exerciseId);
-          moveList.appendChild(empty);
-          return;
-        }
-        pool.forEach(function (candidate) {
-          var row = document.createElement('button');
-          row.type = 'button';
-          row.className = 'picker-row';
-          row.setAttribute('data-exercise-id', candidate.id);
-          /* 1RM de l'exercice, celui que la confirmation utilisera */
-          row.innerHTML = '<span class="picker-row-name">' + escapeHTML(candidate.name) + '</span>' +
-            '<span class="picker-row-right"><span class="picker-row-meta mono">1RM ' +
-            String(toFiniteNumberOrNaN(candidate.oneRepMax)).replace('.', ',') + ' kg</span></span>';
-          row.addEventListener('click', function () {
-            if (proposeNextMovement(exerciseId, candidate.id) === false) renderMoveList();
-          });
-          moveList.appendChild(row);
-        });
-      };
-      chooseMoveBtn.addEventListener('click', function () {
-        if (moveList.hidden) renderMoveList();
-        moveList.hidden = !moveList.hidden;
-      });
-    }
-
+    sameBox.appendChild(launchBtn);
     document.getElementById('cycle-end-page').hidden = false;
   }
 
@@ -10773,7 +10970,7 @@
       ensureForceCyclesBackupToday();
       cyclesDrawnBatch.forEach(function (entry) {
         OvrykDB.updateExerciseOneRepMax(entry.exerciseId, entry.oneRM);
-        OvrykDB.activateForceCycle(entry.exerciseId, entry.oneRM, entry.cycleId);
+        activateOrResumeCycle(entry.exerciseId, entry.oneRM, entry.cycleId);
       });
       /* R7 (lot 08) : coordonne les cycles qu'on vient de créer contre tous
          les autres déjà actifs, dans l'ordre du tirage. */
@@ -10790,7 +10987,11 @@
       if (warnings.length > 0) showCoordinationWarning(warnings);
     }
 
-    var conflicts = cyclesDrawnBatch.filter(function (entry) { return !!OvrykDB.getForceCycle(entry.exerciseId); });
+    /* un cycle remplacé est repris avec son historique : pas de perte, pas de confirmation */
+    var conflicts = cyclesDrawnBatch.filter(function (entry) {
+      var c = OvrykDB.getForceCycle(entry.exerciseId);
+      return !!c && !isCycleReplaced(c);
+    });
     if (conflicts.length > 0) {
       var names = conflicts.map(function (entry) { return entry.exercise ? entry.exercise.name : entry.exerciseId; });
       showConfirmModal(
@@ -11325,7 +11526,8 @@
     var eligible = [], blocked = [];
     OvrykDB.getExercises().forEach(function (ex) {
       if (ex.category !== 'Lifting') return;
-      if (OvrykDB.getForceCycle(ex.id)) return;
+      var existing = OvrykDB.getForceCycle(ex.id);
+      if (existing && !isCycleReplaced(existing)) return;
       if (!(toFiniteNumberOrNaN(ex.oneRepMax) > 0)) { blocked.push({ exercise: ex, reason: 'pas de 1RM', noRM: true }); return; }
       if (isBeforeForceCycleStart(ex)) {
         var startText = formatForceCycleStartDateFr(ex);
@@ -11437,7 +11639,8 @@
      Rien n'est écrit avant "Valider". */
   function startNewCycleFor(exerciseId, typedOneRM) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
-    if (!exercise || exercise.category !== 'Lifting' || OvrykDB.getForceCycle(exerciseId) || isBeforeForceCycleStart(exercise)) return;
+    var existing = OvrykDB.getForceCycle(exerciseId);
+    if (!exercise || exercise.category !== 'Lifting' || (existing && !isCycleReplaced(existing)) || isBeforeForceCycleStart(exercise)) return;
     var oneRM = typedOneRM != null ? typedOneRM : toFiniteNumberOrNaN(exercise.oneRepMax);
     if (!(oneRM > 0)) return;
     cyclesDrawnBatch = [{
@@ -16743,7 +16946,9 @@
     row.className = 'picker-row';
     var count = countSessionsForExercise(exercise.id);
     var cycle = OvrykDB.getForceCycle(exercise.id);
-    var cycleTag = cycle ? ' <span class="cycle-inline-tag mono">' + cycleLabel(cycle.cycle_actif) + ' S' + cycle.semaine_actuelle + '/' + cycleLength(cycle.cycle_actif) + '</span>' : '';
+    var cycleTag = cycle ? ' <span class="cycle-inline-tag mono">' + (isCycleReplaced(cycle)
+      ? cycleLabel(cycle.cycle_actif) + ' terminé'
+      : cycleLabel(cycle.cycle_actif) + ' S' + cycle.semaine_actuelle + '/' + cycleLength(cycle.cycle_actif)) + '</span>' : '';
     row.innerHTML = '<span class="picker-row-name">' + escapeHTML(exercise.name) + '</span>' +
       '<span class="picker-row-meta mono">' + count + ' séance' + (count > 1 ? 's' : '') + '</span>' + cycleTag;
     row.addEventListener('click', function () {
@@ -17852,7 +18057,9 @@
 
       var statusLine = document.createElement('div');
       statusLine.className = 'cycle-detail-status';
-      statusLine.innerHTML = cycleLabel(cycle.cycle_actif) + ' actif · <span class="cycle-detail-phase">Semaine ' + cycle.semaine_actuelle +
+      statusLine.innerHTML = isCycleReplaced(cycle)
+        ? cycleLabel(cycle.cycle_actif) + ' terminé · <span class="cycle-detail-phase">remplacé par ' + escapeHTML((OvrykDB.getExerciseById(cycle.remplace_par) || { name: 'un autre mouvement' }).name) + '</span>'
+        : cycleLabel(cycle.cycle_actif) + ' actif · <span class="cycle-detail-phase">Semaine ' + cycle.semaine_actuelle +
         '/' + cycleLength(cycle.cycle_actif) + ' · ' + escapeHTML(getCycleWeek(cycle).phase) + '</span>';
       cycleBlock.appendChild(statusLine);
 
@@ -20765,7 +20972,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v182';
+  var APP_VERSION = 'v183';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
