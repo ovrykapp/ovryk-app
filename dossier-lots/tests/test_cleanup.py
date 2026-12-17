@@ -4,7 +4,7 @@ IndexedDB validées avant d'être proposées ou remises.
 Données FABRIQUÉES ici : aucun vrai export, aucun appel réseau.
 Usage : python3 test_cleanup.py <dossier de travail>, site servi sur http://127.0.0.1:8765."""
 import sys, json, re, time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 SP = Path(sys.argv[1]); URL = 'http://127.0.0.1:8765/index.html'
@@ -17,10 +17,10 @@ DATA_KEYS = ['ovryk.exercises', 'ovryk.routines', 'ovryk.sessions', 'ovryk.setti
 def done_session(sid, day, ex='ex-fab-1'):
     return {'id': sid, 'status': 'completed', 'date': '2026-09-%02dT10:00:00.000Z' % day, 'completedAt': '2026-09-%02dT11:00:00.000Z' % day,
             'startedAt': '2026-09-%02dT10:00:00.000Z' % day, 'routineId': None,
-            'exercises': [{'id': 'sex-%s' % sid, 'exerciseId': ex, 'exerciseName': 'Mouvement fabrique', 'category': 'Pectoraux',
+            'exercises': [{'id': 'sex-%s' % sid, 'exerciseId': ex, 'exerciseName': 'Mouvement fabrique', 'category': 'Lifting',
                            'restSeconds': 90, 'sets': [{'reps': 5, 'weight': 60, 'done': True}]}]}
 def dataset(n):
-    return {'exercises': [{'id': 'ex-fab-1', 'name': 'Mouvement fabrique', 'category': 'Pectoraux', 'equipment': 'Barre', 'unit': 'kg', 'isCustom': True}],
+    return {'exercises': [{'id': 'ex-fab-1', 'name': 'Mouvement fabrique', 'category': 'Lifting', 'equipment': 'Barre', 'unit': 'kg', 'isCustom': True}],
             'routines': [], 'sessions': [done_session('s-%d' % i, 1 + i) for i in range(n)],
             'settings': {'unit': 'kg', 'restTimerSeconds': 90, 'lastExportAt': None}, 'forceCycles': {}, 'meta': {'schemaVersion': 2}}
 def raw_of(d):
@@ -34,7 +34,7 @@ def jset(page, key, value): page.evaluate("([k, v]) => localStorage.setItem(k, v
 def fresh(b, d):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block', accept_downloads=True)
     page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL); page.evaluate("() => localStorage.clear()")
+    page.goto(URL); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     for k, v in d.items(): jset(page, 'ovryk.' + k, v)
     page.reload(); page.wait_for_timeout(300); page.reload(); page.wait_for_timeout(300)
     return ctx, page, errors
@@ -176,7 +176,7 @@ with sync_playwright() as p:
     # C8 : option active puis déconnexion : aucune ligne "pas encore en ligne" sur l'Accueil
     ctx, page, errors = fresh(b, dataset(3))
     jset(page, 'ovryk.cloud.prefs', {'autoUpload': True})
-    jset(page, 'ovryk.cloud.lastUpload', {'at': '2026-10-14T10:00:00.000Z', 'id': 'x', 'fingerprint': '00000000', 'sessionsCompleted': 2, 'userId': 'u-1'})
+    jset(page, 'ovryk.cloud.lastUpload', {'at': (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(), 'id': 'x', 'fingerprint': '00000000', 'sessionsCompleted': 2, 'userId': 'u-1'})
     page.reload(); page.wait_for_timeout(300); home(page)
     check(not page.is_visible('#cloud-home-line') and json.loads(ls(page)['ovryk.cloud.prefs']) == {'autoUpload': True}, 'C8 option active, déconnecté, 1 séance non envoyée : aucune ligne, prefs intactes')
     ctx.close()

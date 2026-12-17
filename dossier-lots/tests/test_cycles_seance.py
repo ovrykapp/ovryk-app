@@ -23,6 +23,8 @@ def cycle(eid, orm, cyc='D', week=2):
     return {'exercise_id': eid, 'cycle_actif': cyc, 'one_rm_actuel': orm, 'semaine_actuelle': week,
             'historique_1rm': [{'date': '2026-08-01T10:00:00.000Z', 'valeur': orm}], 'historique_cycles': [], 'prochain_cycle': None,
             'en_attente_de_validation': False, 'semaines_modifiees': {}, 'test_report_used': False, 'decalage_semaines': 0}
+def replaced(eid, orm, cyc, week):
+    c = cycle(eid, orm, cyc, week); c['en_attente_de_validation'] = True; c['remplace_par'] = 'ex-bs'; return c
 def rex(eid): return {'exerciseId': eid, 'restSeconds': 120, 'sets': [{'reps': 5, 'weight': 40, 'weightKg': 40}]}
 def routine(rid, name, eids):
     return {'id': rid, 'name': name, 'weekdays': [], 'updatedAt': '2026-09-01T00:00:00.000Z', 'createdAt': '2026-09-01T00:00:00.000Z',
@@ -43,7 +45,7 @@ def last_done(page):
 def fresh(b, d):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
     page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL); page.evaluate("() => localStorage.clear()")
+    page.goto(URL); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     for k, v in d.items(): page.evaluate("([k, v]) => localStorage.setItem(k, v)", ['ovryk.' + k, json.dumps(v)])
     page.reload(); page.wait_for_timeout(300); page.reload(); page.wait_for_timeout(300)
     return ctx, page, errors
@@ -69,8 +71,8 @@ with sync_playwright() as p:
     BS, ZS, DL = 'ex-bs', 'ex-zs', 'ex-dl'
     base = [ex(BS, 'Back Squat fab', 100), ex(ZS, 'Zercher fab', 80), ex(DL, 'Presse fab', None, 'Jambes')]
 
-    # S1 : séance libre, orphelin en semaine 2 : comme un exercice sans cycle, forceCycles intact octet pour octet
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: cycle(ZS, 80, 'D', 2)})
+    # S1 (refonte étape 4 : « hors programme » = cycle terminé et remplacé, champ remplace_par) : séance libre, orphelin en semaine 2 : comme un exercice sans cycle, forceCycles intact octet pour octet
+    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 2)})
     ctx, page, errors = fresh(b, d)
     fc0 = raw_cycles(page)
     start_empty(page); add_ex(page, 'Zercher fab')
@@ -85,7 +87,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # S2 : séance libre, orphelin en semaine de test : pas de choix du test, pas de formulaire, rien écrit
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: cycle(ZS, 80, 'D', 6)})
+    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 6)})
     ctx, page, errors = fresh(b, d)
     fc0 = raw_cycles(page)
     start_empty(page); add_ex(page, 'Zercher fab')

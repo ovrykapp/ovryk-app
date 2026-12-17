@@ -1,7 +1,8 @@
 """v161 : 20 cycles C1 à C20. Cycles actifs d'un vrai export intacts, tirage dans les 20 seulement,
 jamais deux fois le même, aucun Intensité après un Intensité, séance C16 (échauffement hors bilan, rappel du
 cycle), page détail (type, durée, explication, kg). Site servi sur http://127.0.0.1:8765.
-Usage : python3 test_cycles_20.py <dossier de captures> <export JSON>"""
+Usage : python3 test_cycles_20.py <dossier de captures> <export JSON>
+T1 attend l'export du 10/10 (Deadlift C semaine 2, Back Squat D), pas celui du 03/12 (C5 et C6)."""
 import sys, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -37,7 +38,7 @@ def last_done(page):
 def fresh(b, d):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
     page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL); page.evaluate("() => localStorage.clear()")
+    page.goto(URL); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     for k, v in d.items(): page.evaluate("([k, v]) => localStorage.setItem(k, v)", ['ovryk.' + k, json.dumps(v)])
     page.reload(); page.wait_for_timeout(300); page.reload(); page.wait_for_timeout(300)
     return ctx, page, errors
@@ -124,10 +125,10 @@ with sync_playwright() as p:
     ctx, page, errors = fresh(b, d)
     page.evaluate("() => { const r = JSON.parse(localStorage.getItem('ovryk.routines')); r[0].weekdays = [0,1,2,3,4,5,6]; localStorage.setItem('ovryk.routines', JSON.stringify(r)); }")
     page.reload(); page.wait_for_timeout(500)
+    page.click('.nav-btn[data-target="routine"]'); page.wait_for_timeout(300)   # refonte : l'écran Cycles remplace le panneau du jour de l'Accueil
     dash = page.inner_text('body')
     check('1 rep à 84 % puis 3x2 à 75 %' in dash and '75 % à 75 %' not in dash, 'T4 ligne du Dashboard : format du jour sans doublon de %')
-    row = page.locator('.dash-session-ex-value.is-cycle').first
-    row.click(); page.wait_for_timeout(500)
+    page.click('#cycles-detail-btn'); page.wait_for_timeout(500)
     det = page.inner_text('#cycle-detail-page')
     check('cycle 8 · top single + back off' in det.lower() and 'Intensité · 6 semaines + test' in det and 'La série lourde grimpe de 3% par semaine' in det,
           'T4 détail : nom, type, durée, explication')
@@ -142,7 +143,7 @@ with sync_playwright() as p:
     ctx, page, errors = fresh(b, d)
     page.evaluate("() => { const r = JSON.parse(localStorage.getItem('ovryk.routines')); r[0].weekdays = [0,1,2,3,4,5,6]; localStorage.setItem('ovryk.routines', JSON.stringify(r)); }")
     page.reload(); page.wait_for_timeout(500)
-    page.locator('.dash-session-ex-value.is-cycle').first.click(); page.wait_for_timeout(500)
+    page.click('.nav-btn[data-target="routine"]'); page.wait_for_timeout(300); page.click('#cycles-detail-btn'); page.wait_for_timeout(500)
     det = page.inner_text('#cycle-detail-page')
     check('La charge monte à chaque série, la dernière série correspond au pourcentage de la semaine.' in det, 'T5 ligne de montée sous l\'explication')
     check(all(x in det for x in ['73% → 72.5kg', '75% → 75kg', '78% → 77.5kg', '80% → 80kg']), 'T5 S5 de C1 : 72,5, 75, 77,5 puis 80 kg')
@@ -155,7 +156,7 @@ with sync_playwright() as p:
     ctx, page, errors = fresh(b, d)
     page.evaluate("() => { const r = JSON.parse(localStorage.getItem('ovryk.routines')); r[0].weekdays = [0,1,2,3,4,5,6]; localStorage.setItem('ovryk.routines', JSON.stringify(r)); }")
     page.reload(); page.wait_for_timeout(500)
-    page.locator('.dash-session-ex-value.is-cycle').first.click(); page.wait_for_timeout(500)
+    page.click('.nav-btn[data-target="routine"]'); page.wait_for_timeout(300); page.click('#cycles-detail-btn'); page.wait_for_timeout(500)
     det = page.inner_text('#cycle-detail-page')
     check('La charge monte à chaque série' not in det and 'jusqu' not in det.lower(), 'T6 C19 : ni ligne de montée ni "jusqu\'à" dans le détail')
     check(det.count('70% → 97.5kg') == 10, 'T6 C19 S1 : 10 singles à 70 %% = 97,5 kg pour 1RM 140 (%d trouvés)' % det.count('70% → 97.5kg'))
@@ -198,7 +199,7 @@ with sync_playwright() as p:
     check(abs(fc.get('ajustement_pct', 0) - 3.57) < 0.001 and fc.get('ajustement_depuis_semaine') == 2 and fc['semaine_actuelle'] == 2, 'T7 Oui : ajustement %s points à partir de S%s' % (fc.get('ajustement_pct'), fc.get('ajustement_depuis_semaine')))
     past = last_done(page)['exercises'][0]['sets']
     def open_detail_programme(page):
-        nav(page, 'routine'); page.locator('.programme-cycle-row').first.click(); page.wait_for_timeout(500)
+        nav(page, 'routine'); page.click('#cycles-detail-btn'); page.wait_for_timeout(500)
     open_detail_programme(page)
     det = page.inner_text('#cycle-detail-page')
     check('Ajustement actif : +2,5 kg' in det, 'T7 ligne "Ajustement actif : +2,5 kg" dans le détail')

@@ -22,14 +22,14 @@ LIST_PREFIX = 'GET /rest/v1/backups?select=id,created_at'
 def done_session(sid, day):
     return {'id': sid, 'status': 'completed', 'date': '2026-09-%02dT10:00:00.000Z' % day, 'completedAt': '2026-09-%02dT11:00:00.000Z' % day,
             'startedAt': '2026-09-%02dT10:00:00.000Z' % day, 'routineId': None,
-            'exercises': [{'id': 'sex-%s' % sid, 'exerciseId': 'ex-fab-1', 'exerciseName': 'Mouvement fabrique', 'category': 'Pectoraux',
+            'exercises': [{'id': 'sex-%s' % sid, 'exerciseId': 'ex-fab-1', 'exerciseName': 'Mouvement fabrique', 'category': 'Lifting',
                            'restSeconds': 90, 'sets': [{'reps': 5, 'weight': 60, 'done': True}]}]}
 def live_session(sid):
     now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
     s = done_session(sid, 1); s.update({'status': 'in_progress', 'date': now, 'startedAt': now}); s.pop('completedAt')
     return s
 def dataset(n):
-    return {'exercises': [{'id': 'ex-fab-1', 'name': 'Mouvement fabrique', 'category': 'Pectoraux', 'equipment': 'Barre', 'unit': 'kg', 'isCustom': True}],
+    return {'exercises': [{'id': 'ex-fab-1', 'name': 'Mouvement fabrique', 'category': 'Lifting', 'equipment': 'Barre', 'unit': 'kg', 'isCustom': True}],
             'routines': [], 'sessions': [done_session('s-%d' % i, 1 + i) for i in range(n)],
             'settings': {'unit': 'kg', 'restTimerSeconds': 90, 'lastExportAt': None}, 'forceCycles': {}, 'meta': {'schemaVersion': 2}}
 LOCAL = dataset(3)
@@ -73,7 +73,7 @@ def jset(page, key, value): page.evaluate("([k, v]) => localStorage.setItem(k, v
 def fresh(b, local=LOCAL, session=True, prefs=None, last_upload=None, last_attempt=None, live=True):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block', accept_downloads=True)
     page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL); page.evaluate("() => localStorage.clear()")
+    page.goto(URL); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     d = json.loads(json.dumps(local))
     if live: d['sessions'].append(live_session('s-live'))
     for k, v in d.items(): jset(page, 'ovryk.' + k, v)
