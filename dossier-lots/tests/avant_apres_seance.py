@@ -17,6 +17,7 @@ DATA_KEYS = ['exercises', 'routines', 'sessions', 'settings', 'forceCycles', 'me
 
 def launch(b, html, data):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
+    ctx.add_init_script("(() => { let a = 20261217; Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();")
     page = ctx.new_page(); errs = []; page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(html.as_uri()); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     for k in DATA_KEYS:
@@ -122,7 +123,51 @@ def run_ajust(html):
         ctx.close(); b.close()
     return out
 
+def run_test1rm(html, mode):
+    """Back Squat en semaine de test : une tentative réussie, puis Valider mon 1RM (nouveau 1RM saisi) ou Garder mon 1RM actuel.
+    Relevé : cycle, 1RM, historique du 1RM, cycle en attente, page de fin de cycle ouverte, mouvement tiré (graine fixe), séance terminée."""
+    out = {}
+    d = copy.deepcopy(DATA); d['forceCycles']['ex-back-squat']['semaine_actuelle'] = 7
+    with sync_playwright() as p:
+        b = p.chromium.launch(); ctx, page, errs = launch(b, html, d)
+        page.click('.nav-btn[data-target="dashboard"]'); page.wait_for_timeout(300)
+        page.click('#today-cta'); page.wait_for_timeout(900)
+        if page.is_visible('#cycle-test-choice-modal-overlay'): page.locator('#cycle-test-choice-modal-overlay button').first.click(); page.wait_for_timeout(500)
+        jsclick = "(t) => { const b = [...document.querySelectorAll('.live-card.is-open button')].find(x => x.textContent.trim().toLowerCase().includes(t) && !x.disabled); if (b) b.click(); return !!b; }"
+        if mode == 'valider':
+            out['ajoute'] = page.evaluate(jsclick, 'ajouter une tentative'); page.wait_for_timeout(300)
+            out['reussie'] = page.evaluate(jsclick, 'réussie'); page.wait_for_timeout(300)
+            page.evaluate("() => { const i = document.querySelector('.cycle-test-form .cycle-test-field-row input'); i.value = '115'; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); }")
+            page.wait_for_timeout(200)
+            out['valide'] = page.evaluate(jsclick, 'valider mon 1rm')
+        else:
+            out['garde'] = page.evaluate(jsclick, 'garder mon 1rm actuel')
+        page.wait_for_timeout(1200)
+        if page.is_visible('#confirm-modal-confirm'):
+            out['confirmation'] = page.inner_text('#confirm-modal-message')[:160]
+            page.click('#confirm-modal-confirm'); page.wait_for_timeout(1000)
+        out['page_fin_cycle'] = page.is_visible('#cycle-end-page')
+        out['carte_tirage'] = page.inner_text('#cycle-end-draw-card')[:80] if page.is_visible('#cycle-end-draw-card') else None
+        fc = json.loads(page.evaluate("() => localStorage.getItem('ovryk.forceCycles')"))['ex-back-squat']
+        out['cycle'] = {k: fc.get(k) for k in ['cycle_actif', 'semaine_actuelle', 'one_rm_actuel', 'en_attente_de_validation', 'prochain_cycle']}
+        out['historique_1rm'] = [h['valeur'] for h in fc['historique_1rm']][-2:]
+        ex = [e for e in json.loads(page.evaluate("() => localStorage.getItem('ovryk.exercises')")) if e['id'] == 'ex-back-squat'][0]
+        out['1rm_exercice'] = ex.get('oneRepMax')
+        out['erreurs_js'] = errs
+        ctx.close(); b.close()
+    return out
+
 bad = 0
+for mode in ('valider', 'garder'):
+    ra = run_test1rm(A, mode); rb = run_test1rm(B, mode)
+    same = json.dumps(ra, sort_keys=True) == json.dumps(rb, sort_keys=True)
+    print(('ok     ' if same else 'ECHEC  ') + 'Test 1RM, %s : relevés identiques avant et après (1RM %s, cycle en attente %s, page de fin %s)' % (mode, ra['cycle']['one_rm_actuel'], ra['cycle']['en_attente_de_validation'], ra['page_fin_cycle']))
+    if not same:
+        bad += 1
+        for k in ra:
+            if json.dumps(ra[k], sort_keys=True) != json.dumps(rb.get(k), sort_keys=True):
+                print('   différence sur', k, '\n   avant :', json.dumps(ra[k])[:300], '\n   après :', json.dumps(rb.get(k))[:300])
+    print('   %s' % json.dumps({k: ra[k] for k in ('cycle', 'historique_1rm', '1rm_exercice', 'carte_tirage')}, ensure_ascii=False)[:300])
 ra = run_ajust(A); rb = run_ajust(B)
 same = json.dumps(ra, sort_keys=True) == json.dumps(rb, sort_keys=True)
 print(('ok     ' if same else 'ECHEC  ') + 'Back Squat avec Ajuster la charge et + Ajouter une série : %d séries, relevés identiques avant et après' % ra['nb_series'])
