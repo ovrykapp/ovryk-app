@@ -5984,8 +5984,6 @@
             <h1 id="cycles-title">Cycles</h1>
             <p class="cycles-sub" id="cycles-sub"></p>
           </div>
-          <!-- provisoire, jusqu'à l'étape 7 : accès au catalogue (saisie des 1RM) -->
-          <button type="button" id="routine-exercises-btn" class="routine-action-btn">Exercices</button>
           <button type="button" id="cycle-new-btn" class="programme-add-btn" aria-label="Nouveau cycle">
             <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
@@ -6012,7 +6010,7 @@
         <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
       </button>
 
-      <!-- provisoire, jusqu'à l'étape 7 : les routines existantes -->
+      <!-- étape 7 : section des routines masquée (ROUTINES_UI_VISIBLE), données conservées -->
       <div id="programme-no-day-section" hidden>
         <div class="programme-cycles-header">
           <span class="dash-section-eyebrow">MES SÉANCES</span>
@@ -6033,7 +6031,7 @@
              jusqu'au lancement, enregistrée avec la séance). -->
         <div id="seance-gym-wrap"></div>
         <button type="button" id="seance-start-empty-btn" class="btn-add btn-add-outline" style="width:100%;margin-bottom:20px;">+ Séance vide</button>
-        <div class="filter-label mono" style="margin-bottom:8px;">Depuis une routine</div>
+        <div class="filter-label mono" id="seance-routine-label" style="margin-bottom:8px;" hidden>Depuis une routine</div>
         <div id="seance-routine-list"></div>
       </div>
 
@@ -6235,6 +6233,11 @@
           <button type="button" id="bar-plates-open-btn" class="settings-row is-button">
             <span class="settings-row-label">Barre et disques</span>
             <span class="settings-row-value" id="bar-plates-summary"></span>
+            <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
+          </button>
+          <button type="button" id="exercise-add-open-btn" class="settings-row is-button">
+            <span class="settings-row-label">Ajouter un exercice</span>
+            <span class="settings-row-value">Lifting</span>
             <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
           </button>
           <div id="profile-notifications-list"></div>
@@ -6565,6 +6568,28 @@
     <div class="history-detail-footer" id="history-detail-footer"></div>
   </div>
 
+  <!-- étape 7 : "+ Exercice" déplacé de l'onglet Exercices vers Réglages, catégorie Lifting seulement. -->
+  <div id="exercise-add-page" class="fullscreen-page" hidden>
+    <div class="fullscreen-page-topbar">
+      <button type="button" id="exercise-add-cancel-btn" class="fullscreen-page-action cancel">Fermer</button>
+      <span class="fullscreen-page-title">Ajouter un exercice</span>
+      <button type="button" id="exercise-add-save-btn" class="fullscreen-page-action confirm">Ajouter</button>
+    </div>
+    <div class="fullscreen-page-body">
+      <form id="exercise-add-form" novalidate>
+        <div class="form-row">
+          <label class="form-label" for="exercise-add-name">Nom</label>
+          <input type="text" id="exercise-add-name" class="form-input" placeholder="Ex: Hang Power Snatch" autocomplete="off">
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="exercise-add-equipment">Équipement</label>
+          <select id="exercise-add-equipment" class="form-input"></select>
+        </div>
+        <p class="settings-note" id="exercise-add-message" role="alert" hidden></p>
+      </form>
+    </div>
+  </div>
+
   <div id="exercise-type-page" class="fullscreen-page" hidden>
     <div class="fullscreen-page-topbar">
       <button type="button" id="exercise-type-cancel-btn" class="fullscreen-page-action cancel">Fermer</button>
@@ -6881,6 +6906,9 @@
      CATEGORIES et dans les données (exercices, routines, séances), seulement
      masqués à l'écran ; l'historique garde les charges réelles. */
   var VISIBLE_CATEGORIES = ['Lifting'];
+  /* refonte, étape 7 : les routines restent dans les données, l'export et l'import, mais plus aucun écran
+     ne les expose (Mes séances, Depuis une routine, carte Accueil). Remettre true pour les réafficher. */
+  var ROUTINES_UI_VISIBLE = false;
   function isVisibleCategory(category) { return VISIBLE_CATEGORIES.indexOf(category) !== -1; }
   /* une seule catégorie visible : la rangée de filtres n'a plus de sens */
   function hideSingleCategoryRow(rowId, hideParentGroup) {
@@ -6890,6 +6918,8 @@
     if (hideParentGroup) row.parentNode.hidden = true;
   }
   var EQUIPMENT_LIST = ['Barre', 'Haltères', 'Poulie', 'Machine', 'Poids du corps', 'Autre'];
+  /* étape 7 (nettoyage) : équipements utiles au Lifting, pour l'ajout d'exercice et les filtres */
+  var LIFTING_EQUIPMENT_LIST = ['Barre', 'Haltères', 'Autre'];
   /* lot 18 : salles, noms constants (pas de réglage). Défini ici, avant
      tout premier rendu de l'écran de séance au lancement. */
   var GYMS = [{ id: 'inde', label: 'Indé' }, { id: 'onair', label: 'On Air' }];
@@ -10745,7 +10775,7 @@
      1RM saisi, ou un cycle déjà présent (en cours, ou à lancer). */
   function describeEmptyNextMovementPool(finishedId) {
     var others = OvrykDB.getExercises().filter(function (ex) { return ex.category === 'Lifting' && ex.id !== finishedId; });
-    if (others.length === 0) return 'Aucun autre mouvement Lifting. Crée-en un dans Exercices et saisis son 1RM pour qu\'il puisse être tiré ou choisi.';
+    if (others.length === 0) return 'Aucun autre mouvement Lifting. Ajoute-en un dans Réglages et saisis son 1RM dans sa fiche (Progrès) pour qu\'il puisse être tiré ou choisi.';
     var withoutRM = others.filter(function (ex) { return !(toFiniteNumberOrNaN(ex.oneRepMax) > 0); }).length;
     var withCycle = others.filter(function (ex) {
       return toFiniteNumberOrNaN(ex.oneRepMax) > 0 && OvrykDB.getForceCycle(ex.id) && !isEligibleNextMovement(ex, finishedId);
@@ -10753,7 +10783,7 @@
     var text = 'Aucun mouvement disponible.';
     if (withoutRM > 0) text += withoutRM === 1 ? ' 1 mouvement Lifting n\'a pas de 1RM saisi.' : ' ' + withoutRM + ' mouvements Lifting n\'ont pas de 1RM saisi.';
     if (withCycle > 0) text += withCycle === 1 ? ' 1 mouvement Lifting a déjà un cycle, en cours ou à lancer.' : ' ' + withCycle + ' mouvements Lifting ont déjà un cycle, en cours ou à lancer.';
-    return text + ' Le 1RM se saisit dans Exercices.';
+    return text + ' Le 1RM se saisit dans la fiche du mouvement (Progrès).';
   }
 
   /* active, ou relance avec son historique, le cycle d'un mouvement : un
@@ -11727,6 +11757,44 @@
   renderExerciseFilters();
   renderExerciseList();
 
+  /* étape 7 : ajout d'un exercice Lifting depuis Réglages (même objet que le formulaire de l'onglet Exercices) */
+  var exerciseAddEquipment = document.getElementById('exercise-add-equipment');
+  populateSelect(exerciseAddEquipment, LIFTING_EQUIPMENT_LIST);
+  function openExerciseAddPage() {
+    document.getElementById('exercise-add-name').value = '';
+    exerciseAddEquipment.value = LIFTING_EQUIPMENT_LIST[0];
+    document.getElementById('exercise-add-message').hidden = true;
+    document.getElementById('exercise-add-page').hidden = false;
+    document.getElementById('exercise-add-name').focus();
+  }
+  function closeExerciseAddPage() { document.getElementById('exercise-add-page').hidden = true; }
+  function saveExerciseAddPage() {
+    var msg = document.getElementById('exercise-add-message');
+    var name = document.getElementById('exercise-add-name').value.trim();
+    if (!name) { msg.textContent = 'Donne un nom à l\'exercice.'; msg.hidden = false; return; }
+    var exists = OvrykDB.getExercises().some(function (e) { return e.name.trim().toLowerCase() === name.toLowerCase(); });
+    if (exists) { msg.textContent = 'Un exercice porte déjà ce nom.'; msg.hidden = false; return; }
+    var newExercise = {
+      id: 'ex-custom-' + OvrykDB.generateId(),
+      name: name,
+      category: 'Lifting',
+      equipment: exerciseAddEquipment.value,
+      unit: 'kg',
+      isCustom: true,
+      createdAt: new Date().toISOString(),
+      oneRepMax: null
+    };
+    newExercise.exerciseType = getExerciseType(newExercise);
+    OvrykDB.addExercise(newExercise);
+    closeExerciseAddPage();
+    renderExerciseList();
+    renderProgressionGroups();
+  }
+  document.getElementById('exercise-add-open-btn').addEventListener('click', openExerciseAddPage);
+  document.getElementById('exercise-add-cancel-btn').addEventListener('click', closeExerciseAddPage);
+  document.getElementById('exercise-add-save-btn').addEventListener('click', saveExerciseAddPage);
+  document.getElementById('exercise-add-form').addEventListener('submit', function (e) { e.preventDefault(); saveExerciseAddPage(); });
+
   /* ============================================================
      ROUTINES — CRUD, reorder, exercise programming
   ============================================================ */
@@ -11798,7 +11866,7 @@
     var listEl = document.getElementById('routine-list');
     listEl.innerHTML = '';
 
-    if (routines.length === 0) {
+    if (routines.length === 0 || !ROUTINES_UI_VISIBLE) {
       section.hidden = true;
       return;
     }
@@ -12107,7 +12175,7 @@
     if (choices.eligible.length === 0) {
       listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
         '<h2>Aucun mouvement disponible</h2>' +
-        '<p>Un mouvement doit avoir un 1RM et ne pas avoir déjà de cycle. Renseigne un 1RM dans Exercices.</p></div>';
+        '<p>Un mouvement doit avoir un 1RM et ne pas avoir déjà de cycle. Renseigne un 1RM dans la fiche du mouvement (Progrès).</p></div>';
     }
     choices.eligible.forEach(function (ex) {
       var row = document.createElement('button');
@@ -13945,8 +14013,6 @@
 
   /* ---- wiring ---- */
   document.getElementById('routine-create-btn').addEventListener('click', openNewRoutineChoicePage);
-  /* accès provisoire au catalogue (saisie des 1RM) tant que "Nouveau cycle" n'existe pas (étape 3) */
-  document.getElementById('routine-exercises-btn').addEventListener('click', function () { setActiveView('exercices'); });
   document.getElementById('new-routine-choice-cancel-btn').addEventListener('click', closeNewRoutineChoicePage);
   document.getElementById('new-routine-choice-cycles-btn').addEventListener('click', function () {
     closeNewRoutineChoicePage();
@@ -14588,6 +14654,9 @@
     var gymWrap = document.getElementById('seance-gym-wrap');
     gymWrap.innerHTML = '';
     gymWrap.hidden = true;
+
+    document.getElementById('seance-routine-label').hidden = !ROUTINES_UI_VISIBLE;
+    if (!ROUTINES_UI_VISIBLE) return;
 
     if (routines.length === 0) {
       listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
@@ -17281,12 +17350,32 @@
     footer.innerHTML = '';
     var routine = session.routineId ? OvrykDB.getRoutineById(session.routineId) : null;
     if (!routine) {
-      var gone = document.createElement('p');
-      gone.className = 'history-detail-note';
-      gone.textContent = session.routineId
-        ? 'La routine de cette séance n\'existe plus : elle ne peut pas être relancée.'
-        : 'Séance libre : il n\'y a pas de routine à relancer.';
-      footer.appendChild(gone);
+      /* étape 7 : sans routine, la séance se refait par son mouvement (cycle en cours, non remplacé).
+         Sinon le pied de page reste vide, jamais de message d'erreur. */
+      var moveSex = historyExercises(session).filter(function (sex) {
+        return sex && sex.exerciseId && !sex.replacesExerciseId && isCycleInProgramme(sex.exerciseId);
+      })[0];
+      var moveCycle = moveSex ? OvrykDB.getForceCycle(moveSex.exerciseId) : null;
+      if (!moveSex || moveCycle.en_attente_de_validation) return;
+      var moveActive = OvrykDB.getActiveSession();
+      var moveBtn = document.createElement('button');
+      moveBtn.type = 'button';
+      moveBtn.className = 'btn-primary history-redo-btn';
+      moveBtn.id = 'history-redo-movement-btn';
+      if (moveActive) {
+        moveBtn.textContent = 'Reprendre la séance';
+        moveBtn.addEventListener('click', function () { closeHistoryPage(); setActiveView('seance'); });
+      } else {
+        moveBtn.textContent = 'Refaire ce mouvement';
+        moveBtn.addEventListener('click', function () {
+          launchMovementSession(moveSex.exerciseId, function () { closeHistoryPage(); setActiveView('seance'); }, getSeanceStartGym());
+        });
+      }
+      footer.appendChild(moveBtn);
+      var moveNote = document.createElement('p');
+      moveNote.className = 'history-detail-note';
+      moveNote.textContent = 'La séance repart de la semaine en cours du cycle, pas de celle affichée ici.';
+      footer.appendChild(moveNote);
       return;
     }
 
@@ -18757,6 +18846,52 @@
     return wrap;
   }
 
+  /* étape 7 : "Départ" (forceCycleStartDate) vivait seulement dans la liste de l'onglet Exercices. Même
+     écriture (updateExerciseCycleStartDate + maybeAutoActivateForceCycle), rien d'autre ne change. */
+  function buildExerciseDetailStartDateRow(exercise) {
+    var row = document.createElement('div');
+    row.className = 'rex-rest-row';
+    var label = document.createElement('span');
+    label.className = 'form-label';
+    label.textContent = 'Départ du cycle';
+    row.appendChild(label);
+
+    function buildStartButton(value) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'exercise-row-startdate';
+      btn.id = 'exercise-detail-startdate-btn';
+      btn.style.marginLeft = 'auto';
+      btn.innerHTML = '<span class="exercise-row-startdate-value">' + (value ? formatShortDate(value) : '-') + '</span>';
+      btn.addEventListener('click', function () {
+        var input = document.createElement('input');
+        input.type = 'date';
+        input.className = 'exercise-row-startdate-input mono';
+        input.id = 'exercise-detail-startdate-input';
+        input.style.marginLeft = 'auto';
+        input.value = value || '';
+        btn.replaceWith(input);
+        input.focus();
+        var done = false;
+        function commit() {
+          if (done) return;
+          done = true;
+          var val = input.value || null;
+          if (val !== (value || null)) {
+            OvrykDB.updateExerciseCycleStartDate(exercise.id, val);
+            maybeAutoActivateForceCycle(exercise.id);
+          }
+          input.replaceWith(buildStartButton(val));
+        }
+        input.addEventListener('blur', commit);
+        input.addEventListener('change', commit);
+      });
+      return btn;
+    }
+    row.appendChild(buildStartButton(exercise.forceCycleStartDate || null));
+    return row;
+  }
+
   function renderExerciseDetailFicheExtra(exerciseId) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
     var container = document.getElementById('exercise-detail-fiche-extra');
@@ -18805,6 +18940,7 @@
 
     if (exercise.category === 'Lifting' && !OvrykDB.getForceCycle(exerciseId)) {
       container.appendChild(buildExerciseDetailOneRepMaxRow(exercise));
+      container.appendChild(buildExerciseDetailStartDateRow(exercise));
     }
   }
 
@@ -18961,16 +19097,9 @@
 
   document.getElementById('exercise-detail-back-btn').addEventListener('click', function () {
     document.getElementById('progression-exercise-detail-view').hidden = true;
-    if (exerciseDetailOrigin === 'exercices') {
-      /* lot 10 : la fiche est accessible depuis l'onglet Exercices — revient
-         sur cet onglet au lieu de Progrès, même principe que le cas
-         "group" ci-dessus (setActiveView gère déjà tout l'affichage et le
-         rafraîchissement de la vue Exercices). */
-      setActiveView('exercices');
-    } else {
-      document.getElementById('progression-groups-view').hidden = false;
-      renderProgressionGroups();
-    }
+    /* étape 7 : l'onglet Exercices n'est plus atteignable, le retour va toujours sur Progrès */
+    document.getElementById('progression-groups-view').hidden = false;
+    renderProgressionGroups();
     scrollMainToTop();
   });
 
@@ -19580,7 +19709,6 @@
     var emptyEl = document.getElementById('dash-hero');
     var cardEl = document.getElementById('dash-session-card');
     var todayEl = document.getElementById('today-card');
-    var routines = getVisibleRoutines();
     var movements = getMovementPriorityList();
     /* "Au programme" et "Prochaine séance" n'existent qu'avec l'ancienne
        carte de routine (Lifting sans cycle, renderDashboardSessionCardPlan) */
@@ -19590,7 +19718,8 @@
     cardEl.hidden = true;
     renderMovementsList(movements);
 
-    if (movements.length === 0 && routines.length === 0) {
+    var active = OvrykDB.getActiveSession();
+    if (movements.length === 0 && !active) {
       emptyEl.hidden = false;
       return;
     }
@@ -19598,7 +19727,6 @@
 
     /* séance déjà en cours : la carte permet de la reprendre, jamais d'en
        démarrer une autre */
-    var active = OvrykDB.getActiveSession();
     if (active) {
       cardEl.hidden = false;
       renderDashboardSessionCardResume(active);
@@ -19610,13 +19738,8 @@
       renderTodayCard(today);
       return;
     }
-    if (movements.length > 0) return; /* tous les cycles attendent leur validation ou leur départ */
-
-    /* aucun cycle mais des routines Lifting : ancienne carte, inchangée */
-    var todayNum = currentWeekdayNum();
-    var todaysRoutines = routines.filter(function (r) { return r.weekdays && r.weekdays.indexOf(todayNum) !== -1; });
-    cardEl.hidden = false;
-    renderDashboardSessionCardPlan(todaysRoutines.length ? todaysRoutines[0] : computeNextRoutine());
+    /* tous les cycles attendent leur validation ou leur départ. Étape 7 : la carte "sans cycle mais avec
+       routines" (renderDashboardSessionCardPlan) n'est plus affichée. */
   }
 
   function renderDashboardNextTest() {
@@ -21809,7 +21932,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v193';
+  var APP_VERSION = 'v194';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
