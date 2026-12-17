@@ -5314,6 +5314,112 @@
   .cycle-end-overlap.is-shared { color: var(--accent-soft); }
   .picker-row.is-muted { opacity: 0.5; }
   #cycle-end-all-toggle, #cycle-end-same-toggle { margin-top: 14px; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5a : écran Séance (maquette Anneaux-Seance),
+     en-tête, progression, en-tête de carte et indices. Rendu seulement :
+     aucune fonction JavaScript ni aucun identifiant ne change.
+     Barlow pour la séance, Barlow Condensed pour le nom du mouvement.
+  ============================================================ */
+  .seance-topbar {
+    background: transparent;
+    border-bottom: 1px solid var(--glass-border-2);
+    padding: max(14px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px));
+    font-family: var(--font-session);
+  }
+  .seance-topbar .seance-name {
+    font-family: var(--font-session);
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 22px;
+    letter-spacing: 0.06em;
+    color: var(--text);
+  }
+  .seance-topbar .seance-timer {
+    font-family: var(--font-session);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .seance-topbar .seance-topbar-action {
+    font-family: var(--font-session);
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+    min-height: 44px;
+  }
+  .seance-topbar .seance-topbar-action.is-primary { color: var(--accent-text); font-weight: 700; }
+  #seance-active-view { font-family: var(--font-session); }
+  .live-progress { margin: 16px 2px 14px; }
+  .live-progress-label { font-size: 18px; line-height: 24px; color: var(--text-2); margin-bottom: 10px; }
+  .live-progress-track { height: 8px; border-radius: 4px; background: var(--glass-border-2); }
+  .live-progress-fill { border-radius: 4px; background: var(--accent); }
+  .live-card {
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-hero);
+  }
+  .live-card.is-open { border-color: var(--glass-border); }
+  .live-card-header { padding: 16px 20px; gap: 12px; }
+  .live-card.is-open .live-card-header { padding: 20px 20px 4px; align-items: flex-start; }
+  .live-card-name {
+    font-family: var(--font-session-title);
+    font-weight: 700;
+    font-size: 26px;
+    line-height: 1.05;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+  .live-card.is-open .live-card-name { font-size: clamp(32px, 11.3vw, 44px); line-height: 1; }
+  .live-card-count { font-family: var(--font-session); font-size: 22px; font-weight: 600; color: var(--text-2); }
+  .live-card-meta { gap: 10px; margin-top: 8px; font-size: 17px; line-height: 22px; color: var(--text-2); }
+  .live-card-tag,
+  .live-card-tag.is-cycle {
+    font-family: var(--font-session);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 6px 14px;
+    border-radius: 16px;
+    background: rgba(255, 122, 26, 0.18);
+    color: var(--accent-soft);
+  }
+  .live-card-done-mark,
+  .live-card-done-mark.is-cycle { width: 30px; height: 30px; background: var(--accent-soft); }
+  .live-card-done-mark svg { width: 16px; height: 16px; stroke: var(--on-accent); }
+  .live-card-body { padding: 0 20px 14px; }
+  .live-card-toolbar { margin: 12px 0 0; }
+  .live-card .live-session-kicker,
+  .live-card .live-session-kicker.is-cycle {
+    font-family: var(--font-session);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--accent-text);
+  }
+  .live-card .live-session-remove-btn {
+    width: 46px; height: 46px; margin: 0; padding: 0;
+    border: 1.5px solid var(--accent); border-radius: 14px;
+    background: transparent; color: var(--accent-text);
+    font-size: 24px; line-height: 1;
+  }
+  .live-card .live-cycle-reminder { margin: 12px 0 0; font-size: 18px; line-height: 24px; color: var(--accent-soft); }
+  .live-card .session-hints {
+    margin: 14px 0 16px;
+    padding: 16px;
+    gap: 8px;
+    background: var(--glass-faint);
+    border-radius: 22px;
+  }
+  .live-card .session-hint-label {
+    font-family: var(--font-session);
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    color: var(--text-2);
+  }
+  .live-card .session-hint-value { font-family: var(--font-session); font-size: 18px; font-weight: 600; color: var(--text); }
+  .live-card .session-hint-row.is-best .session-hint-value { color: var(--accent-text); }
 </style>
 </head>
 <body>
@@ -20972,7 +21078,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v184';
+  var APP_VERSION = 'v185';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
