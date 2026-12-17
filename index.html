@@ -2892,7 +2892,7 @@
      one merged piece of chrome while resting, split by a thin seam instead
      of a gap; the nav's own bottom-of-screen inset carries both
   ============================================================ */
-  body.rest-timer-active main {
+  body.rest-timer-active:not(.rest-ring-visible) main {
     padding-bottom: calc(var(--nav-height) + var(--nav-margin) + 24px + env(safe-area-inset-bottom, 0px) + 128px);
   }
   .rest-timer-bar {
@@ -2920,7 +2920,7 @@
   .rest-timer-bar[hidden] { display: none; }
   /* the seam: nav trades its own full rust border on top for a thin
      neutral hairline once the timer bar is docked against it */
-  body.rest-timer-active .bottom-nav {
+  body.rest-timer-active:not(.rest-ring-visible) .bottom-nav {
     border-top: 1px solid color-mix(in srgb, var(--chalk) 15%, transparent);
     /* fixed radius, not --radius-pill: with the top corners squared off,
        a pill radius has nothing competing for space on that edge and
@@ -3934,8 +3934,8 @@
   .muscu-set-row.is-current .live-set-input { border-bottom: 1px solid var(--border-outline); }
   .live-validate-row { margin-top: var(--space-3); }
   .live-card .muscu-set-row.is-current, .live-card .haltero-set-row.is-current { scroll-margin-top: 80px; scroll-margin-bottom: 16px; }
-  body.rest-timer-active .live-card .muscu-set-row.is-current,
-  body.rest-timer-active .live-card .haltero-set-row.is-current {
+  body.rest-timer-active:not(.rest-ring-visible) .live-card .muscu-set-row.is-current,
+  body.rest-timer-active:not(.rest-ring-visible) .live-card .haltero-set-row.is-current {
     scroll-margin-bottom: calc(var(--nav-height) + max(var(--nav-margin), env(safe-area-inset-bottom, 0px)) + var(--rest-bar-h, 128px) + 16px);
   }
   .live-validate-row .btn-back.live-validate-btn { flex: 1; width: auto; }
@@ -5497,6 +5497,40 @@
   .live-card .live-set-circle.is-upcoming .live-set-circle-dot { border-color: rgba(255, 255, 255, 0.22); }
   .live-card .live-set-circle.is-done.is-fail .live-set-circle-dot { background: var(--accent-fill-2); border-color: var(--accent); }
   .live-card .live-set-circle.is-done.is-fail .live-set-circle-dot svg { stroke: var(--accent-text); }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5c : anneau de repos (maquette Anneaux-Seance).
+     L'anneau est en tête de séance ; la barre du bas ne s'affiche que
+     lorsque l'anneau est hors de l'écran (classe rest-ring-visible posée
+     par un IntersectionObserver avec deux seuils).
+  ============================================================ */
+  body.rest-ring-visible .rest-timer-bar { display: none; }
+  .rest-ring-wrap { display: flex; flex-direction: column; align-items: center; margin: 20px 0 0; }
+  .rest-ring-wrap[hidden] { display: none; }
+  .rest-ring { position: relative; width: 220px; height: 220px; }
+  .rest-ring svg { display: block; }
+  .rest-ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    text-align: center;
+  }
+  .rest-ring-kg { font-family: var(--font-num); font-size: 48px; line-height: 50px; font-weight: 700; letter-spacing: -0.03em; color: var(--text); }
+  .rest-ring-sub { font-family: var(--font-session); font-size: 17px; color: var(--text-2); min-height: 22px; }
+  .rest-ring-pill {
+    margin-top: 6px; padding: 4px 14px; border-radius: 16px;
+    font-family: var(--font-session); font-size: 15px; font-weight: 700;
+    color: var(--accent-text); background: var(--accent-fill-2);
+  }
+  .rest-ring-pill[hidden], .rest-ring-actions[hidden] { display: none; }
+  .rest-ring-actions { display: flex; gap: 8px; margin-top: 14px; width: 100%; }
+  .rest-ring-btn {
+    flex: 1; min-height: 48px; padding: 0 10px;
+    border: 1.5px solid var(--glass-border); border-radius: 16px;
+    background: transparent; color: var(--text);
+    font-family: var(--font-session); font-size: 17px; font-weight: 700; letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  .rest-ring-btn.is-skip { border-color: var(--accent); color: var(--accent-text); text-transform: uppercase; }
 </style>
 </head>
 <body>
@@ -5693,6 +5727,27 @@
              jusqu'à la première série validée. -->
         <div id="seance-active-gym-wrap"></div>
         <p class="seance-gym-note" id="seance-gym-note" hidden></p>
+
+        <!-- refonte 5c : anneau de repos. Il lit l'état du minuteur existant
+             (startRestTimer), il n'en démarre aucun. -->
+        <div class="rest-ring-wrap" id="rest-ring-wrap" hidden>
+          <div class="rest-ring">
+            <svg width="220" height="220" viewBox="0 0 220 220" role="img" id="rest-ring-svg" aria-label="Charge de la série en cours">
+              <circle cx="110" cy="110" r="94" fill="none" stroke="var(--glass-border-faint)" stroke-width="12"></circle>
+              <circle id="rest-ring-arc" cx="110" cy="110" r="94" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 590.6" transform="rotate(-90 110 110)"></circle>
+            </svg>
+            <div class="rest-ring-center">
+              <span class="rest-ring-kg" id="rest-ring-kg">-</span>
+              <span class="rest-ring-sub" id="rest-ring-sub"></span>
+              <span class="rest-ring-pill" id="rest-ring-pill" hidden></span>
+            </div>
+          </div>
+          <div class="rest-ring-actions" id="rest-ring-actions" hidden>
+            <button type="button" id="rest-ring-minus15" class="rest-ring-btn">−15 s</button>
+            <button type="button" id="rest-ring-skip" class="rest-ring-btn is-skip">Passer</button>
+            <button type="button" id="rest-ring-plus15" class="rest-ring-btn">+15 s</button>
+          </div>
+        </div>
 
         <div id="seance-exercise-list"></div>
 
@@ -14359,6 +14414,8 @@
     var listEl = document.getElementById('seance-exercise-list');
     listEl.innerHTML = '';
 
+    if (typeof renderRestRing === 'function') renderRestRing();
+
     if (activeSession.exercises.length === 0) {
       listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
         '<h2>Aucun exercice</h2><p>Ajoute un exercice pour commencer à logger tes séries.</p></div>';
@@ -16364,12 +16421,80 @@
     if (remaining <= 0) {
       restTimerTimeEl.textContent = '0:00';
       restTimerFillEl.style.width = '0%';
+      updateRestRingTimer();
       finishRestTimer();
       return;
     }
     restTimerTimeEl.textContent = formatRestTime(remaining);
     var ratio = restTimerTotalSeconds > 0 ? Math.max(0, Math.min(1, remaining / restTimerTotalSeconds)) : 0;
     restTimerFillEl.style.width = (ratio * 100) + '%';
+    updateRestRingTimer();
+  }
+
+  /* ---------- refonte 5c : anneau de repos ----------
+     Lecture seule de l'état du minuteur (restTimerEndAt, restTimerTotalSeconds) :
+     aucun second minuteur. L'anneau montre la charge de la série en cours ;
+     pendant un repos, l'arc se vide et la pastille donne le temps restant. */
+  var REST_RING_CIRCUMFERENCE = 590.6;
+  var restRingWrapEl = document.getElementById('rest-ring-wrap');
+  var restRingArcEl = document.getElementById('rest-ring-arc');
+  var restRingKgEl = document.getElementById('rest-ring-kg');
+  var restRingSubEl = document.getElementById('rest-ring-sub');
+  var restRingPillEl = document.getElementById('rest-ring-pill');
+  var restRingActionsEl = document.getElementById('rest-ring-actions');
+  var restRingSvgEl = document.getElementById('rest-ring-svg');
+
+  function updateRestRingTimer() {
+    var resting = restTimerEndAt != null;
+    restRingActionsEl.hidden = !resting;
+    restRingPillEl.hidden = !resting;
+    if (!resting) {
+      restRingArcEl.setAttribute('stroke-dasharray', '0 ' + REST_RING_CIRCUMFERENCE);
+      restRingSvgEl.setAttribute('aria-label', 'Charge de la série en cours');
+      return;
+    }
+    var remaining = Math.max(0, (restTimerEndAt - Date.now()) / 1000);
+    var ratio = restTimerTotalSeconds > 0 ? Math.max(0, Math.min(1, remaining / restTimerTotalSeconds)) : 0;
+    restRingArcEl.setAttribute('stroke-dasharray', (ratio * REST_RING_CIRCUMFERENCE).toFixed(1) + ' ' + REST_RING_CIRCUMFERENCE);
+    restRingPillEl.textContent = 'Repos ' + formatRestTime(remaining);
+    restRingSvgEl.setAttribute('aria-label', 'Temps de repos, ' + formatRestTime(remaining) + ' restantes');
+  }
+
+  /* centre de l'anneau : charge et reps de la série en cours (lecture de la séance) */
+  function renderRestRing() {
+    if (!activeSession || !activeSession.exercises.length) { restRingWrapEl.hidden = true; return; }
+    restRingWrapEl.hidden = false;
+    var idx = liveSessionIndex != null && liveSessionIndex >= 0 && liveSessionIndex < activeSession.exercises.length
+      ? liveSessionIndex : computeInitialLiveExerciseIndex();
+    var sex = activeSession.exercises[idx];
+    var setIdx = sex ? getCurrentSetIndex(sex) : -1;
+    var set = setIdx !== -1 ? sex.sets[setIdx] : null;
+    if (!set) {
+      restRingKgEl.textContent = sex && sex.sets.length ? 'Fini' : '-';
+      restRingSubEl.textContent = sex && sex.sets.length ? 'Séries validées' : '';
+    } else {
+      var kg = set.percent1rm != null ? computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm) : null;
+      if (kg == null) kg = set.weightKg != null ? set.weightKg : (set.weight != null ? set.weight : null);
+      restRingKgEl.textContent = kg != null ? formatKgFr(kg) + ' kg' : '-';
+      var parts = [];
+      if (set.reps) parts.push(set.reps + ' rep' + (set.reps > 1 ? 's' : ''));
+      if (set.percent1rm != null) parts.push('à ' + Math.round(set.percent1rm) + ' %');
+      restRingSubEl.textContent = parts.join(' ');
+    }
+    updateRestRingTimer();
+  }
+
+  /* la barre du bas ne sert que lorsque l'anneau n'est plus à l'écran. Marge
+     haute et basse = barre de séance et dock ; deux seuils (hystérésis) pour
+     que la barre ne clignote pas quand l'anneau est à la limite. */
+  var restRingVisible = false;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      var entry = entries[entries.length - 1];
+      if (entry.intersectionRatio >= 0.5) restRingVisible = true;
+      else if (entry.intersectionRatio <= 0.15) restRingVisible = false;
+      document.body.classList.toggle('rest-ring-visible', restRingVisible);
+    }, { rootMargin: '-96px 0px -104px 0px', threshold: [0, 0.15, 0.3, 0.5, 0.75, 1] }).observe(restRingWrapEl);
   }
 
   function sendRestTimerNotification(exerciseName) {
@@ -16404,6 +16529,7 @@
     restTimerEndAt = null;
     restTimerBarEl.hidden = true;
     document.body.classList.remove('rest-timer-active');
+    updateRestRingTimer();
   }
 
   function stopRestTimer() { hideRestTimer(); }
@@ -16426,7 +16552,7 @@
     document.body.classList.add('rest-timer-active');
     /* hauteur réelle de la barre, lue par le CSS pour garder la série en
        cours visible au dessus d'elle (scroll-margin, lot 17) */
-    document.documentElement.style.setProperty('--rest-bar-h', restTimerBarEl.offsetHeight + 'px');
+    if (restTimerBarEl.offsetHeight) document.documentElement.style.setProperty('--rest-bar-h', restTimerBarEl.offsetHeight + 'px');
     tickRestTimer();
     restTimerIntervalId = setInterval(tickRestTimer, 250);
   }
@@ -16435,17 +16561,19 @@
     if (document.visibilityState === 'visible' && restTimerEndAt != null) tickRestTimer();
   });
 
-  document.getElementById('rest-timer-skip').addEventListener('click', stopRestTimer);
-  document.getElementById('rest-timer-minus15').addEventListener('click', function () {
+  /* mêmes gestionnaires pour la barre et pour l'anneau (refonte 5c) */
+  function adjustRestTimer(deltaMs) {
     if (restTimerEndAt == null) return;
-    restTimerEndAt -= 15000;
+    restTimerEndAt += deltaMs;
     tickRestTimer();
-  });
-  document.getElementById('rest-timer-plus15').addEventListener('click', function () {
-    if (restTimerEndAt == null) return;
-    restTimerEndAt += 15000;
-    tickRestTimer();
-  });
+  }
+  function stopRestTimerFromButton() { stopRestTimer(); }
+  document.getElementById('rest-timer-skip').addEventListener('click', stopRestTimerFromButton);
+  document.getElementById('rest-timer-minus15').addEventListener('click', function () { adjustRestTimer(-15000); });
+  document.getElementById('rest-timer-plus15').addEventListener('click', function () { adjustRestTimer(15000); });
+  document.getElementById('rest-ring-skip').addEventListener('click', stopRestTimerFromButton);
+  document.getElementById('rest-ring-minus15').addEventListener('click', function () { adjustRestTimer(-15000); });
+  document.getElementById('rest-ring-plus15').addEventListener('click', function () { adjustRestTimer(15000); });
 
   /* ============================================================
      LIENS VERS LE DÉTAIL D'UN CYCLE (lot 12) — depuis le panneau du jour
@@ -21155,7 +21283,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v186';
+  var APP_VERSION = 'v187';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
