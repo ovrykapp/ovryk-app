@@ -52,7 +52,9 @@ def fresh(b, d):
 def nav(page, target): page.click('.nav-btn[data-target="%s"]' % target); page.wait_for_timeout(300)
 def start_empty(page): nav(page, 'seance'); page.click('#seance-start-empty-btn'); page.wait_for_timeout(500)
 def start_routine(page, name):
-    nav(page, 'seance'); page.locator('#seance-routine-list .routine-row-main', has_text=name).first.click(); page.wait_for_timeout(700)
+    # étape 7 : la liste "Depuis une routine" est masquée ; même appel que le bouton d'autrefois (launchRoutineSession) via le crochet de test
+    rid = [r['id'] for r in json.loads(page.evaluate("() => localStorage.getItem('ovryk.routines')")) if r['name'] == name][0]
+    nav(page, 'seance'); page.evaluate("(id) => window.__ovrykTest.launchRoutine(id, 'onair')", rid); page.wait_for_timeout(700)
 def add_ex(page, name):
     page.click('#seance-add-exercise-btn'); page.wait_for_timeout(300)
     page.locator('#seance-exercise-picker .picker-row', has_text=name).first.click(); page.wait_for_timeout(400)
@@ -139,9 +141,9 @@ with sync_playwright() as p:
     start_routine(page, 'Jambes fab')
     validate_one(page)
     done_before = [s for s in live(page)['exercises'][0]['sets'] if s.get('done')]
-    nav(page, 'routine')
-    page.locator('.routine-row', has_text='Jambes fab').first.locator('.routine-action-btn.danger').click(); page.wait_for_timeout(200)
-    page.click('#confirm-modal-confirm'); page.wait_for_timeout(300)
+    # étape 7 : la suppression de routine n'est plus accessible à l'écran ; on retire routine et cycle dans le stockage, puis rechargement
+    page.evaluate("() => { localStorage.setItem('ovryk.routines', '[]'); localStorage.setItem('ovryk.forceCycles', '{}'); }")
+    page.reload(); page.wait_for_timeout(500)
     gone = json.loads(ls(page)['ovryk.routines']) == [] and BS not in cycles(page)
     nav(page, 'seance')
     lv = live(page)
@@ -150,7 +152,7 @@ with sync_playwright() as p:
     dn = last_done(page)
     check(gone and kept and dn and [s for s in dn['exercises'][0]['sets'] if s.get('done')] == done_before
           and ADV not in msg and cycles(page) == {} and not errors,
-          'S5 routine supprimée en cours de séance : séries validées conservées, séance terminée, aucun cycle avancé (%s)' % errors[:1])
+          'S5 routine et cycle retirés des données en cours de séance : séries validées conservées, séance terminée, aucun cycle avancé (%s)' % errors[:1])
     ctx.close()
 
     b.close()

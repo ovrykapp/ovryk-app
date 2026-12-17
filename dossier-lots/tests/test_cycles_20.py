@@ -45,7 +45,9 @@ def fresh(b, d):
 def nav(page, target): page.click('.nav-btn[data-target="%s"]' % target); page.wait_for_timeout(300)
 def start_empty(page): nav(page, 'seance'); page.click('#seance-start-empty-btn'); page.wait_for_timeout(500)
 def start_routine(page, name):
-    nav(page, 'seance'); page.locator('#seance-routine-list .routine-row-main', has_text=name).first.click(); page.wait_for_timeout(700)
+    # étape 7 : la liste "Depuis une routine" est masquée ; même appel que le bouton d'autrefois (launchRoutineSession) via le crochet de test
+    rid = [r['id'] for r in json.loads(page.evaluate("() => localStorage.getItem('ovryk.routines')")) if r['name'] == name][0]
+    nav(page, 'seance'); page.evaluate("(id) => window.__ovrykTest.launchRoutine(id, 'onair')", rid); page.wait_for_timeout(700)
 def add_ex(page, name):
     page.click('#seance-add-exercise-btn'); page.wait_for_timeout(300)
     page.locator('#seance-exercise-picker .picker-row', has_text=name).first.click(); page.wait_for_timeout(400)
