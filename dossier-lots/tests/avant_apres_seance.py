@@ -1,0 +1,111 @@
+"""Comparaison avant / après de l'écran Séance (refonte étape 5, rendu seulement).
+Rejoue sur l'export réel du 03/12 (copie locale, jamais l'app installée) les séances Back Squat et Deadlift
+lancées par mouvement, valide toutes les séries, termine, puis relève : séries (reps, pourcentage, charge, résultat),
+semaine et cycle utilisés, 1RM figé, clés ovryk.* des cycles après la séance. Deux variantes : séance normale
+et semaine de test (Back Squat en semaine de test : séries de montée et formulaire de test présents).
+Usage : python3 avant_apres_seance.py <index.html avant> <index.html après> [export.json]
+Code de sortie 0 si les deux relevés sont identiques."""
+import sys, json, copy
+from datetime import datetime, timezone
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+A = Path(sys.argv[1]).resolve(); B = Path(sys.argv[2]).resolve()
+EXPORT = Path(sys.argv[3] if len(sys.argv) > 3 else 'backups/ovryk-export-2026-12-03.json')
+DATA = json.load(open(EXPORT))['data']
+DATA_KEYS = ['exercises', 'routines', 'sessions', 'settings', 'forceCycles', 'meta']
+
+def launch(b, html, data):
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
+    page = ctx.new_page(); errs = []; page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(html.as_uri()); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
+    for k in DATA_KEYS:
+        if k in data: page.evaluate("([k, v]) => localStorage.setItem(k, v)", ['ovryk.' + k, json.dumps(data[k])])
+    page.reload(); page.wait_for_timeout(500); page.reload(); page.wait_for_timeout(500)
+    return ctx, page, errs
+
+def sets_of(sx):
+    rm = sx.get('oneRepMaxSnapshot')
+    return [{'reps': s.get('reps'), 'pct': s.get('percent1rm'), 'kg': s.get('weightKg', s.get('weight', round(rm * s['percent1rm'] / 100, 2) if rm and s.get('percent1rm') else None)), 'done': s.get('done'), 'result': s.get('result'),
+             'repsDone': s.get('repsDone')} for s in sx['sets']]
+
+def snap_raw(page):
+    l = [s for s in json.loads(page.evaluate("() => localStorage.getItem('ovryk.sessions')")) if s['status'] == 'in_progress']
+    return l[0]['exercises'] if l else []
+
+def snap_session(sess):
+    return [{'name': x['exerciseName'], 'cycleIdUsed': x.get('cycleIdUsed'), 'cycleWeekUsed': x.get('cycleWeekUsed'),
+             'snapshot': x.get('oneRepMaxSnapshot'), 'rest': x.get('restSeconds'), 'sets': sets_of(x)} for x in sess['exercises']]
+
+def run(html, move, test_week):
+    out = {}
+    d = copy.deepcopy(DATA)
+    if move == 'Deadlift':
+        # le Deadlift passe en tête de la carte du jour : une séance Back Squat terminée à l'instant est ajoutée à la copie
+        bs = [x for x in d['sessions'] if x.get('status') == 'completed' and any(e['exerciseId'] == 'ex-back-squat' for e in x['exercises'])][-1]
+        bs = copy.deepcopy(bs); now = datetime.now(timezone.utc).isoformat()
+        bs['id'] = 'fab-bs-maintenant'; bs['date'] = now; bs['completedAt'] = now; bs['startedAt'] = now
+        d['sessions'].append(bs)
+    if test_week:
+        from_id = 'ex-back-squat'
+        d['forceCycles'][from_id]['semaine_actuelle'] = 7   # semaine de test du cycle C6 (7 semaines)
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx, page, errs = launch(b, html, d)
+        page.click('.nav-btn[data-target="dashboard"]'); page.wait_for_timeout(300)
+        cta_text = page.inner_text('#today-card')
+        out['carte_du_jour_nomme'] = move.lower() in cta_text.lower()
+        page.click('#today-cta'); page.wait_for_timeout(900)
+        # une éventuelle fenêtre de choix de test : on garde le chemin par défaut (Faire le test)
+        choice = page.is_visible('#cycle-test-choice-modal-overlay')
+        out['choix_test_affiche'] = choice
+        if choice:
+            page.locator('#cycle-test-choice-modal-overlay button').first.click(); page.wait_for_timeout(500)
+        live = [s for s in json.loads(page.evaluate("() => localStorage.getItem('ovryk.sessions')")) if s['status'] == 'in_progress']
+        out['au_lancement'] = snap_session(live[0]) if live else None
+        out['formulaire_test'] = page.locator('.cycle-test-form').count()
+        out['boutons'] = {'ajuster': page.locator('button', has_text='Ajuster la charge').count(),
+                          'ajouter': page.locator('button', has_text='Ajouter une série').count(),
+                          'garder_1rm': page.locator('button', has_text='Garder mon 1RM actuel').count()}
+        out['chargement_par_cote'] = page.locator('text=Chargement par côté').count()
+        if not test_week:
+            for _ in range(40):
+                circles = page.locator('.live-card.is-open button.live-set-circle.is-current')
+                if circles.count() == 0: break
+                circles.first.click(); page.wait_for_timeout(250)
+                if page.is_visible('#confirm-modal-confirm'): break
+            out['apres_validation'] = [[x.get('done') for x in e['sets']] for e in snap_raw(page)]
+            page.click('#seance-finish-btn'); page.wait_for_timeout(300)
+            if page.is_visible('#confirm-modal-confirm'):
+                page.click('#confirm-modal-confirm'); page.wait_for_timeout(1000)
+            ls = {k: page.evaluate("(k) => localStorage.getItem(k)", 'ovryk.' + k) for k in DATA_KEYS}
+            done = [s for s in json.loads(ls['sessions']) if s['status'] == 'completed']
+            prev = [s for s in d['sessions'] if s['status'] == 'completed']
+            new = [s for s in done if s['id'] not in {x['id'] for x in prev}]
+            out['seance_terminee'] = snap_session(new[-1]) if new else None
+            fc = json.loads(ls['forceCycles'])
+            out['cycles_apres'] = {k: {'cycle': v['cycle_actif'], 'semaine': v['semaine_actuelle'], '1rm': v['one_rm_actuel'],
+                                       'attente': v.get('en_attente_de_validation')} for k, v in fc.items()}
+            out['routines_identiques'] = json.loads(ls['routines']) == DATA['routines']
+        out['erreurs_js'] = errs
+        ctx.close(); b.close()
+    return out
+
+bad = 0
+for label, move, tw in [('Back Squat normal', 'Back Squat', False), ('Deadlift normal', 'Deadlift', False), ('Back Squat semaine de test', 'Back Squat', True)]:
+    ra = run(A, move, tw); rb = run(B, move, tw)
+    same = json.dumps(ra, sort_keys=True) == json.dumps(rb, sort_keys=True)
+    n = len((ra.get('au_lancement') or [{}])[0].get('sets', []))
+    print(('ok     ' if same else 'ECHEC  ') + '%s : %d séries au lancement, relevés identiques avant et après' % (label, n))
+    if not same:
+        bad += 1
+        for k in ra:
+            if json.dumps(ra[k], sort_keys=True) != json.dumps(rb.get(k), sort_keys=True):
+                print('   différence sur', k, '\n   avant :', json.dumps(ra[k])[:300], '\n   après :', json.dumps(rb.get(k))[:300])
+    if label.endswith('normal'):
+        print('   séance terminée : %s' % (json.dumps([[s['kg'] for s in x['sets']] for x in (ra.get('seance_terminee') or [])])[:200]))
+        print('   cycles après : %s' % json.dumps(ra.get('cycles_apres')))
+    else:
+        print('   test : formulaire %d, Garder mon 1RM %d' % (ra['formulaire_test'], ra['boutons']['garder_1rm']))
+print('%d différence(s)' % bad)
+sys.exit(1 if bad else 0)
