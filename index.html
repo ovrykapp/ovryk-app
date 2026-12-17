@@ -12,10 +12,19 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.png" type="image/png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+  /* polices embarquées (assets/fonts, précachées par sw.js) : plus aucune
+     requête vers Google Fonts. Sous-ensemble latin, accents français
+     compris. Inter et Space Grotesk sont des polices variables. */
+  @font-face { font-family: 'Inter'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('assets/fonts/inter-var.woff2') format('woff2'); }
+  @font-face { font-family: 'Space Grotesk'; font-weight: 600 700; font-style: normal; font-display: swap; src: url('assets/fonts/space-grotesk-var.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 400; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-400.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 500; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-500.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 600; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-600.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 700; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-700.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 800; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-800.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-condensed-600.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-condensed-700.woff2') format('woff2'); }
   /* ============================================================
      DESIGN TOKENS
   ============================================================ */
@@ -4949,6 +4958,140 @@
     font-weight: 600;
     color: var(--home-text-2);
   }
+
+  /* ============================================================
+     REFONTE DESIGN, ÉTAPE 1 : thème global (maquettes Main, Cycle,
+     Progrès, Anneaux-Séance). Les tokens sémantiques de départ sont
+     redéfinis ici, en dernier, pour que tous les écrans en héritent ;
+     les écrans eux-mêmes sont repris étape par étape. Orange = action
+     et cycles (la maquette n'a plus de bleu).
+  ============================================================ */
+  :root {
+    --bg: #0B0B10;
+    --text: #F5F5F7;
+    --text-2: #A1A1AA;
+    --accent: #FF7A1A;
+    --accent-text: #FF8A3D;
+    --accent-soft: #FFB27A;
+    --on-accent: #1A0D03;
+    --glass: rgba(255, 255, 255, 0.07);
+    --glass-2: rgba(255, 255, 255, 0.06);
+    --glass-faint: rgba(255, 255, 255, 0.04);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-border-2: rgba(255, 255, 255, 0.10);
+    --glass-border-faint: rgba(255, 255, 255, 0.08);
+    --accent-fill: rgba(255, 122, 26, 0.14);
+    --accent-fill-2: rgba(255, 122, 26, 0.16);
+    --accent-line: rgba(255, 122, 26, 0.55);
+    --dock-bg: rgba(32, 32, 40, 0.78);
+    --glow: radial-gradient(circle, rgba(255, 122, 26, 0.30), rgba(255, 122, 26, 0) 65%);
+    --r-hero: 28px;
+    --r-card: 24px;
+    --r-row: 20px;
+    --r-dock: 26px;
+    --r-chip: 14px;
+    --font-ui: 'Inter', -apple-system, system-ui, sans-serif;
+    --font-num: 'Space Grotesk', 'Inter', sans-serif;
+    --font-session: 'Barlow', -apple-system, system-ui, sans-serif;
+    --font-session-title: 'Barlow Condensed', 'Barlow', sans-serif;
+
+    /* tokens sémantiques de départ, repointés sur la maquette */
+    --quartz: var(--bg);
+    --chalk: var(--text);
+    --neutral-600: var(--text-2);
+    --neutral-500: #71717A;
+    --neutral-300: #2A2A32;
+    --neutral-100: #17171D;
+    --neutral-200: #1F1F26;
+    --neutral-800: #1F1F26;
+    --rust: var(--accent);
+    --accent-500: var(--accent);
+    --accent-600: var(--accent);
+    --accent-800: var(--accent-text);
+    --orange-soft: var(--accent-text);
+    --orange-fill: var(--accent-fill-2);
+    --blue: var(--accent-text);
+    --blue-fill: var(--accent-fill-2);
+    --valid-green: #6FA372;
+    --font-display: var(--font-ui);
+    --font-mono: var(--font-ui);
+    --font-title: var(--font-ui);
+    --radius: 14px;
+    --radius-card: 20px;
+    --radius-sm: 10px;
+    --nav-height: 68px;
+    --nav-margin: 16px;
+  }
+  body { font-family: var(--font-ui); }
+  /* lueur orange en haut à gauche, derrière tous les écrans */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -170px;
+    left: -90px;
+    width: 480px;
+    height: 480px;
+    border-radius: 50%;
+    background: var(--glow);
+    pointer-events: none;
+    z-index: 0;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-ui);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-transform: none;
+  }
+  .view-header h1 { font-size: 34px; line-height: 1.15; }
+  .exercise-detail-hero-value { font-family: var(--font-num); font-weight: 700; }
+
+  /* dock flottant à 4 onglets */
+  .bottom-nav {
+    left: var(--nav-margin);
+    right: var(--nav-margin);
+    bottom: max(var(--nav-margin), env(safe-area-inset-bottom, 0px));
+    height: var(--nav-height);
+    min-height: var(--nav-height);
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-dock);
+    background: var(--dock-bg);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+    box-shadow: none;
+    align-items: center;
+    justify-content: space-around;
+    overflow: hidden;
+  }
+  .nav-btn {
+    flex: 0 0 72px;
+    width: 72px;
+    min-height: 0;
+    height: 100%;
+    gap: 3px;
+    padding: 0;
+    border-radius: 0;
+    color: var(--text-2);
+  }
+  .nav-btn span { font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .nav-btn svg { width: 24px; height: 24px; }
+  .nav-btn.active { color: var(--accent-text); }
+  .nav-btn[data-target="seance"],
+  .nav-btn[data-target="seance"].active,
+  .nav-btn[data-target="seance"]:active {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-2);
+  }
+  .nav-btn[data-target="seance"].active { color: var(--accent-text); }
+  .nav-btn[data-target="seance"] span { display: block; }
+  .nav-btn[data-target="seance"] svg { width: 24px; height: 24px; }
 </style>
 </head>
 <body>
@@ -5082,8 +5225,9 @@
         <div class="programme-title-row">
           <div>
             <span class="programme-header-sub" id="programme-week-sub"></span>
-            <h1>Programme</h1>
+            <h1>Cycles</h1>
           </div>
+          <button type="button" id="routine-exercises-btn" class="routine-action-btn">Exercices</button>
           <button type="button" id="routine-create-btn" class="programme-add-btn" aria-label="Nouvelle routine">
             <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
@@ -5730,24 +5874,20 @@
 
   <nav class="bottom-nav" id="bottom-nav">
     <button class="nav-btn active" data-target="dashboard" aria-current="page">
-      <svg viewBox="0 0 24 24" stroke-width="1.8"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
       <span>Accueil</span>
     </button>
     <button class="nav-btn" data-target="routine">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
-      <span>Programme</span>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <span>Cycles</span>
     </button>
     <button class="nav-btn" data-target="seance" aria-label="Séance">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><circle cx="4" cy="12" r="1.8"/><circle cx="20" cy="12" r="1.8"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="8.5" y1="8" x2="8.5" y2="16"/><line x1="15.5" y1="8" x2="15.5" y2="16"/></svg>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h2M20 12h2M5 7v10M8 5v14M16 5v14M19 7v10M8 12h8"/></svg>
       <span>Séance</span>
     </button>
     <button class="nav-btn" data-target="progression">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,17 9,11 13,15 21,7"/><polyline points="15,7 21,7 21,13"/></svg>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>
       <span>Progrès</span>
-    </button>
-    <button class="nav-btn" data-target="exercices">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C4 4.4 4.9 3.5 6 3.5h5.5v17H6c-1.1 0-2-.9-2-2z"/><path d="M20 5.5c0-1.1-.9-2-2-2h-5.5v17H18c1.1 0 2-.9 2-2z"/></svg>
-      <span>Exercices</span>
     </button>
   </nav>
 
@@ -7423,7 +7563,7 @@
      d'en-tête affichant ce libellé depuis le lot 01) */
   var VIEW_LABELS = {
     dashboard: 'Accueil',
-    routine: 'Programme',
+    routine: 'Cycles',
     seance: 'Séance',
     progression: 'Progrès',
     exercices: 'Exercices',
@@ -12769,6 +12909,8 @@
 
   /* ---- wiring ---- */
   document.getElementById('routine-create-btn').addEventListener('click', openNewRoutineChoicePage);
+  /* accès provisoire au catalogue (saisie des 1RM) tant que "Nouveau cycle" n'existe pas (étape 3) */
+  document.getElementById('routine-exercises-btn').addEventListener('click', function () { setActiveView('exercices'); });
   document.getElementById('new-routine-choice-cancel-btn').addEventListener('click', closeNewRoutineChoicePage);
   document.getElementById('new-routine-choice-cycles-btn').addEventListener('click', function () {
     closeNewRoutineChoicePage();
@@ -20258,7 +20400,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v178';
+  var APP_VERSION = 'v179';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

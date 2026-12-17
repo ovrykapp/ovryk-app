@@ -67,7 +67,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(800)
 
     onglets = page.query_selector_all(".nav-btn")
-    verifier(len(onglets) >= 5, "la barre de navigation a au moins 5 entrées (" + str(len(onglets)) + ")")
+    verifier(len(onglets) >= 4, "la barre de navigation a au moins 4 entrées (" + str(len(onglets)) + ")")
     for i, bouton in enumerate(onglets):
         cible = bouton.get_attribute("data-target") or ("onglet-" + str(i))
         bouton.click()
