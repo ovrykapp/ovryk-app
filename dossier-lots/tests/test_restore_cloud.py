@@ -25,7 +25,7 @@ def session(sid, day, ex='ex-fab-1'):
     return {'id': sid, 'status': 'completed', 'date': '2026-09-%02dT10:00:00.000Z' % day, 'completedAt': '2026-09-%02dT11:00:00.000Z' % day,
             'routineId': None, 'exercises': [{'exerciseId': ex, 'name': 'Mouvement fabrique', 'sets': [{'reps': 5, 'weight': 60, 'done': True}]}]}
 def dataset(tag, n_sessions, first_day):
-    return {'exercises': [{'id': 'ex-fab-1', 'name': 'Mouvement fabrique ' + tag, 'category': 'muscu'}],
+    return {'exercises': [{'id': 'ex-fab-1', 'name': 'Mouvement fabrique ' + tag, 'category': 'Lifting'}],
             'routines': [],
             'sessions': [session('s-%s-%d' % (tag, i), first_day + i) for i in range(n_sessions)],
             'settings': {'unit': 'kg', 'restTimerSeconds': 90, 'lastExportAt': None},
@@ -78,7 +78,7 @@ def fresh(b, local=LOCAL, clock=False):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block', accept_downloads=True)
     page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
     if clock: page.clock.install()
-    page.goto(URL); page.evaluate("() => localStorage.clear()")
+    page.goto(URL); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     if local is not None:
         for k, v in local.items(): page.evaluate("([k, v]) => localStorage.setItem('ovryk.' + k, v)", [k, json.dumps(v)])
     page.reload(); page.wait_for_timeout(300)
