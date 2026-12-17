@@ -3841,6 +3841,8 @@
     margin: 0 0 var(--space-3); padding: 10px 12px;
     border-radius: var(--radius-card); background: var(--orange-fill);
   }
+  .cycle-adjust-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 var(--space-3); }
+  .cycle-adjust-text { font-size: 12px; color: var(--blue); }
   .cycle-explication-meta { margin: 6px 0 0; font-size: 12px; color: var(--blue); }
   .cycle-explication { margin: 6px 0 8px; font-size: 13px; line-height: 1.5; color: var(--steel); }
   .live-cycle-reminder { margin: 0 0 var(--space-3); font-size: 12px; line-height: 1.45; color: var(--blue); }
@@ -5011,7 +5013,7 @@
       </div>
 
       <!-- refonte de l'accueil : la carte du jour devient le hero (état
-           cycle haltéro ou muscu pure, renderDashboardSessionCardPlan),
+           cycle haltéro ou Lifting sans cycle, renderDashboardSessionCardPlan),
            la liste des exercices passe dans "Au programme" en dessous. -->
       <div class="dash-session-card" id="dash-session-card" hidden>
         <div class="dash-hero-head">
@@ -5051,7 +5053,6 @@
       </button>
 
       <!-- état B : volume de la semaine, sorti du hero, en dernier -->
-      <section class="dash-volume-card" id="dash-volume-card" aria-label="Volume de la semaine" hidden></section>
 
       <div id="dash-day-panel" hidden></div>
 
@@ -5169,39 +5170,19 @@
     <section class="view" data-view="progression" id="view-progression">
       <div class="view-header">
         <h1>Progrès</h1>
-        <p>Volume hebdomadaire par groupe musculaire, historique et 1RM estimé par exercice.</p>
+        <p>Historique et 1RM estimé de tes mouvements Lifting.</p>
       </div>
 
       <div id="progression-groups-view">
         <div class="progression-top-actions">
           <button type="button" id="history-open-btn" class="btn-back">Historique</button>
-          <button type="button" id="progression-targets-toggle" class="btn-back">Objectifs hebdomadaires</button>
         </div>
-
-        <div class="progression-week-nav">
-          <button type="button" id="progression-weeks-prev" class="btn-back">‹ Précédent</button>
-          <span class="progression-week-range mono" id="progression-week-range"></span>
-          <button type="button" id="progression-weeks-next" class="btn-back">Suivant ›</button>
-        </div>
-
-        <div id="progression-group-rows"></div>
 
         <div class="view-header" style="margin-top:28px;">
           <h1 style="font-size:16px;">Lifting</h1>
           <p>Mouvements de force suivis individuellement.</p>
         </div>
         <div id="progression-lifting-list"></div>
-      </div>
-
-      <div id="progression-group-detail-view" hidden>
-        <div class="editor-topbar">
-          <button type="button" id="group-detail-back-btn" class="btn-back">
-            <svg viewBox="0 0 24 24"><polyline points="15,6 9,12 15,18"/></svg>
-            Progression
-          </button>
-        </div>
-        <div class="view-header"><h1 id="group-detail-title"></h1></div>
-        <div id="group-detail-exercise-list"></div>
       </div>
 
       <div id="progression-exercise-detail-view" hidden>
@@ -5285,28 +5266,6 @@
           <h1>Réglages</h1>
         </div>
         <p>Réglages et sauvegarde de tes données.</p>
-      </div>
-
-      <div class="settings-section" id="profile-goals-card">
-        <span class="settings-eyebrow">Objectifs</span>
-        <div class="settings-group">
-          <button type="button" id="profile-goals-toggle" class="settings-row is-button" aria-expanded="false" aria-controls="profile-goals-list">
-            <span class="settings-row-label">Objectifs hebdomadaires</span>
-            <span class="settings-row-value" id="profile-goals-summary"></span>
-            <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
-          </button>
-          <div class="settings-row-body" id="profile-goals-list" hidden></div>
-        </div>
-      </div>
-
-      <!-- lot 13, livraison 3 : affiché seulement s'il existe au moins un
-           cycle d'haltérophilie actif (renderProfileDeloadCard). -->
-      <div class="settings-section" id="profile-deload-section" hidden>
-        <span class="settings-eyebrow">Décharge de la muscu</span>
-        <div class="settings-group">
-          <div class="deload-mode-row" id="profile-deload-mode" role="radiogroup" aria-label="Décharge de la muscu"></div>
-        </div>
-        <p class="settings-note" id="profile-deload-note"></p>
       </div>
 
       <!-- lot 16, livraison 2 : connexion à la sauvegarde en ligne. Aucun
@@ -5980,6 +5939,18 @@
   */
 
   var CATEGORIES = ['Pecs', 'Dos', 'Épaules', 'Bras', 'Jambes', 'Abdos', 'Lifting'];
+  /* v173 : l'app ne montre que le Lifting. Les autres groupes restent dans
+     CATEGORIES et dans les données (exercices, routines, séances), seulement
+     masqués à l'écran ; l'historique garde les charges réelles. */
+  var VISIBLE_CATEGORIES = ['Lifting'];
+  function isVisibleCategory(category) { return VISIBLE_CATEGORIES.indexOf(category) !== -1; }
+  /* une seule catégorie visible : la rangée de filtres n'a plus de sens */
+  function hideSingleCategoryRow(rowId, hideParentGroup) {
+    if (VISIBLE_CATEGORIES.length > 1) return;
+    var row = document.getElementById(rowId);
+    row.hidden = true;
+    if (hideParentGroup) row.parentNode.hidden = true;
+  }
   var EQUIPMENT_LIST = ['Barre', 'Haltères', 'Poulie', 'Machine', 'Poids du corps', 'Autre'];
   /* lot 18 : salles, noms constants (pas de réglage). Défini ici, avant
      tout premier rendu de l'écran de séance au lancement. */
@@ -5997,253 +5968,6 @@
     return str.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   }
 
-  var DEFAULT_EXERCISE_DEFS = [
-    // Pecs
-    { name: 'Développé couché barre', category: 'Pecs', equipment: 'Barre' },
-    { name: 'Développé couché haltères', category: 'Pecs', equipment: 'Haltères' },
-    { name: 'Développé incliné barre', category: 'Pecs', equipment: 'Barre' },
-    { name: 'Développé incliné haltères', category: 'Pecs', equipment: 'Haltères' },
-    { name: 'Développé décliné barre', category: 'Pecs', equipment: 'Barre' },
-    { name: 'Écarté couché haltères', category: 'Pecs', equipment: 'Haltères' },
-    { name: 'Écarté à la poulie vis-à-vis', category: 'Pecs', equipment: 'Poulie' },
-    { name: 'Dips pecs', category: 'Pecs', equipment: 'Poids du corps' },
-    { name: 'Développé assis machine convergente', category: 'Pecs', equipment: 'Machine' },
-    { name: 'Développé couché machine convergente', category: 'Pecs', equipment: 'Machine' },
-    { name: 'Développé décliné haltères', category: 'Pecs', equipment: 'Haltères' },
-    { name: 'Développé incliné machine convergente', category: 'Pecs', equipment: 'Machine' },
-    { name: 'Dips prise large buste penché', category: 'Pecs', equipment: 'Poids du corps' },
-    { name: 'Écarté décliné haltères', category: 'Pecs', equipment: 'Haltères' },
-    { name: 'Écarté incliné haltères', category: 'Pecs', equipment: 'Haltères' },
-    { name: 'Écarté pectoraux machine', category: 'Pecs', equipment: 'Machine' },
-    { name: 'Pompes prise large au sol', category: 'Pecs', equipment: 'Poids du corps' },
-    { name: 'Développé couché machine', category: 'Pecs', equipment: 'Machine' },
-    // Dos
-    { name: 'Tractions pronation', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Tractions supination', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Rowing barre', category: 'Dos', equipment: 'Barre' },
-    { name: 'Rowing haltère unilatéral', category: 'Dos', equipment: 'Haltères' },
-    { name: 'Tirage horizontal à la poulie', category: 'Dos', equipment: 'Poulie', hasGripVariant: true },
-    { name: 'Tirage vertical', category: 'Dos', equipment: 'Poulie', hasGripVariant: true },
-    { name: 'Rowing T-bar', category: 'Dos', equipment: 'Machine' },
-    { name: 'Extension lombaire', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Pullover haltère', category: 'Dos', equipment: 'Haltères' },
-    { name: 'Pull over barre ou haltère', category: 'Dos', equipment: 'Barre' },
-    { name: 'Pull over en travers d’un banc', category: 'Dos', equipment: 'Haltères' },
-    { name: 'Pull over poulie basse', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Oiseau/Rowing haltères', category: 'Dos', equipment: 'Haltères' },
-    { name: 'Rowing assis machine coudes ouverts', category: 'Dos', equipment: 'Machine' },
-    { name: 'Rowing assis poulie basse coudes ouverts', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing poulie basse banc incliné coudes ouverts', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing poulie haute banc incliné coudes ouverts', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing debout poulie basse', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing à un bras haltère', category: 'Dos', equipment: 'Haltères' },
-    { name: 'Rowing à un bras machine', category: 'Dos', equipment: 'Machine' },
-    { name: 'Rowing assis machine', category: 'Dos', equipment: 'Machine' },
-    { name: 'Rowing assis poulie basse à un bras', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing assis poulie basse pronation', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing assis poulie basse supination', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing assis poulie basse prise neutre', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing poulie basse banc incliné', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing poulie haute à un bras', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing poulie haute prise neutre', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing poulie haute pronation', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing poulie haute supination', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing à un bras poulie basse', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Rowing inversé poids du corps', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Shrug barre', category: 'Dos', equipment: 'Barre' },
-    { name: 'Shrug haltères', category: 'Dos', equipment: 'Haltères' },
-    { name: 'Shrug machine', category: 'Dos', equipment: 'Machine' },
-    { name: 'Shrug machine à mollets', category: 'Dos', equipment: 'Machine' },
-    { name: 'Shrug machine convergente', category: 'Dos', equipment: 'Machine' },
-    { name: 'Shrug poulie', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Traction prise large devant barre fixe', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Traction prise large nuque barre fixe', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Traction prise neutre barre fixe', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Traction prise serrée pronation barre fixe', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Traction prise supination cambré barre fixe', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Pull over assis machine', category: 'Dos', equipment: 'Machine' },
-    { name: 'Traction machine convergente', category: 'Dos', equipment: 'Machine' },
-    { name: 'Traction poulie haute à un bras', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Traction poulie haute devant', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Traction poulie haute nuque', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Traction poulie haute prise neutre', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Traction poulie haute prise serrée pronation', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Traction poulie haute prise supination', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Pull over debout poulie haute', category: 'Dos', equipment: 'Poulie' },
-    { name: 'Traction machine', category: 'Dos', equipment: 'Machine' },
-    { name: 'Pull over Press barre ou haltère', category: 'Dos', equipment: 'Barre' },
-    { name: 'Traction prise supination non cambré barre fixe', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Extension au banc à lombaires 45°', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Extension au banc à lombaires 90°', category: 'Dos', equipment: 'Poids du corps' },
-    { name: 'Enroulement/Déroulement au banc à lombaires', category: 'Dos', equipment: 'Poids du corps' },
-    // Épaules
-    { name: 'Développé militaire barre', category: 'Épaules', equipment: 'Barre' },
-    { name: 'Développé militaire haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Élévations latérales haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Élévations frontales haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Oiseau (élévations arrière)', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Rowing menton', category: 'Épaules', equipment: 'Barre' },
-    { name: 'Arnold press', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Élévations latérales à la poulie', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Face pull', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Élévation latérale poulie', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Développé épaules haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Développé épaules machine convergente', category: 'Épaules', equipment: 'Machine' },
-    { name: 'Développé nuque barre', category: 'Épaules', equipment: 'Barre' },
-    { name: 'Oiseau poulie basse', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Élévation latérale haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Élévation latérale à un bras penché', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Élévation latérale à un bras banc incliné', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Développé épaules Arnold haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Développé épaules machine', category: 'Épaules', equipment: 'Machine' },
-    { name: 'Développé inversé poids du corps', category: 'Épaules', equipment: 'Poids du corps' },
-    { name: 'Oiseau haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Oiseau machine', category: 'Épaules', equipment: 'Machine' },
-    { name: 'Oiseau poulie haute', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Oiseau à un bras allongé', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Oiseau banc incliné haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Pompes indiennes', category: 'Épaules', equipment: 'Poids du corps' },
-    { name: 'Élévation frontale haltères', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Élévation frontale barre', category: 'Épaules', equipment: 'Barre' },
-    { name: 'Élévation frontale poulie', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Élévation frontale banc incliné', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Élévation latérale machine', category: 'Épaules', equipment: 'Machine' },
-    { name: 'L-Fly allongé poulie basse', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'L-Fly assis poulie basse', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'L-Fly haltère', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'L-Fly debout poulie', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Rotation externe debout barre', category: 'Épaules', equipment: 'Barre' },
-    { name: 'Rotation interne allongé poulie basse', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Rotation interne assis poulie basse', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Rotation interne haltère', category: 'Épaules', equipment: 'Haltères' },
-    { name: 'Rotation interne debout poulie', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Extension nuque barre ou haltère', category: 'Épaules', equipment: 'Barre' },
-    { name: 'Extension nuque poulie', category: 'Épaules', equipment: 'Poulie' },
-    { name: 'Extension nuque à un bras haltère', category: 'Épaules', equipment: 'Haltères' },
-    // Bras
-    { name: 'Curl biceps barre', category: 'Bras', equipment: 'Barre' },
-    { name: 'Curl biceps haltères', category: 'Bras', equipment: 'Haltères' },
-    { name: 'Curl incliné haltères', category: 'Bras', equipment: 'Haltères' },
-    { name: 'Curl marteau', category: 'Bras', equipment: 'Haltères' },
-    { name: 'Curl pupitre (Scott)', category: 'Bras', equipment: 'Machine' },
-    { name: 'Curl à la poulie', category: 'Bras', equipment: 'Poulie' },
-    { name: 'Extension triceps à la poulie', category: 'Bras', equipment: 'Poulie' },
-    { name: 'Extension triceps barre au front', category: 'Bras', equipment: 'Barre' },
-    { name: 'Dips triceps', category: 'Bras', equipment: 'Poids du corps' },
-    { name: 'Barre au front allongé poulie basse', category: 'Bras', equipment: 'Poulie' },
-    { name: 'Dips machine', category: 'Bras', equipment: 'Machine' },
-    { name: 'Dips entre deux bancs', category: 'Bras', equipment: 'Poids du corps' },
-    { name: 'Dips prise serrée', category: 'Bras', equipment: 'Poids du corps' },
-    { name: 'Extension triceps contre un mur', category: 'Bras', equipment: 'Poids du corps' },
-    { name: 'Magic tRYCeps', category: 'Bras', equipment: 'Autre' },
-    { name: 'Extension triceps machine', category: 'Bras', equipment: 'Machine' },
-    { name: 'Extension triceps bras 180° barre ou haltères', category: 'Bras', equipment: 'Barre' },
-    { name: 'Pompes prise serrée au sol', category: 'Bras', equipment: 'Poids du corps' },
-    { name: 'Tate Press haltères', category: 'Bras', equipment: 'Haltères' },
-    { name: 'Tate Press à un bras haltère', category: 'Bras', equipment: 'Haltères' },
-    { name: 'Kickback haltère', category: 'Bras', equipment: 'Haltères' },
-    { name: 'Kickback poulie', category: 'Bras', equipment: 'Poulie' },
-    { name: 'Curl au pupitre barre', category: 'Bras', equipment: 'Barre' },
-    { name: 'Curl araignée barre', category: 'Bras', equipment: 'Barre' },
-    { name: 'Curl au pupitre machine', category: 'Bras', equipment: 'Machine' },
-    { name: 'Curl concentré haltère', category: 'Bras', equipment: 'Haltères' },
-    { name: 'Curl inversé au pupitre barre', category: 'Bras', equipment: 'Barre' },
-    { name: 'Curl inversé barre', category: 'Bras', equipment: 'Barre' },
-    { name: 'Bobine Andrieux Extension', category: 'Bras', equipment: 'Autre' },
-    { name: 'Bobine Andrieux Flexion', category: 'Bras', equipment: 'Autre' },
-    { name: 'Extension des poignets barre', category: 'Bras', equipment: 'Barre' },
-    { name: 'Flexion des poignets barre', category: 'Bras', equipment: 'Barre' },
-    // Jambes
-    { name: 'Presse à cuisses', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Fentes haltères', category: 'Jambes', equipment: 'Haltères' },
-    { name: 'Fentes marchées', category: 'Jambes', equipment: 'Haltères' },
-    { name: 'Leg extension', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Leg curl', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Leg curl allongé', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Leg curl assis', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Soulevé de terre roumain haltères', category: 'Jambes', equipment: 'Haltères' },
-    { name: 'Hip thrust barre', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Reverse hyper', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Peach Builder', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Belt Squat', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Hip Thrust', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Multi Hip Extension', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Reverse Lunge', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Plate Loaded V Squat', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Standing Abductor', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Standing Hip Thrust', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Mollets debout', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Extension mollet assis', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Squat gobelet', category: 'Jambes', equipment: 'Haltères' },
-    { name: 'Soulevé de terre partiel barre', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Extension inversée machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Fente arrière glissée Valslide', category: 'Jambes', equipment: 'Autre' },
-    { name: 'Fente Smith machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Abducteurs allongé lest cheville', category: 'Jambes', equipment: 'Autre' },
-    { name: 'Abducteurs assis machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Abducteurs machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Abducteurs poulie', category: 'Jambes', equipment: 'Poulie' },
-    { name: 'Extension de la hanche machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Fente barre', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Fente en marchant barre ou haltères', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Fente en reculant barre ou haltères', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Hack squat machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Squat sumo barre', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Fente latérale barre', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Hack squat barre', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Montée sur banc barre ou haltères', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Squat ceinture de lest', category: 'Jambes', equipment: 'Autre' },
-    { name: 'Squat machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Squat machine à mollets', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Squat Smith machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Squat une jambe poids du corps', category: 'Jambes', equipment: 'Poids du corps' },
-    { name: 'Squat bulgare barre ou haltères', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Adducteurs assis machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Adducteurs machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Adducteurs poulie', category: 'Jambes', equipment: 'Poulie' },
-    { name: 'Flexion de la hanche à une jambe machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Sissy squat', category: 'Jambes', equipment: 'Poids du corps' },
-    { name: 'Sissy squat presse allongé', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Squat haltères', category: 'Jambes', equipment: 'Haltères' },
-    { name: 'Squat indien', category: 'Jambes', equipment: 'Poids du corps' },
-    { name: 'Glute Ham Raise', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Soulevé de terre jambes tendues barre ou haltères', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Good Morning barre', category: 'Jambes', equipment: 'Barre' },
-    { name: 'Soulevé de terre jambes tendues poulie', category: 'Jambes', equipment: 'Poulie' },
-    { name: 'Chameau machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Mollets assis jambes tendues machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Mollets assis machine', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Mollets presse à cuisses', category: 'Jambes', equipment: 'Machine' },
-    { name: 'Leg curl debout à une jambe poulie', category: 'Jambes', equipment: 'Poulie' },
-    // Abdos
-    { name: 'Crunch', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Relevé de jambes suspendu', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Planche (gainage)', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Russian twist', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Ab wheel rollout', category: 'Abdos', equipment: 'Autre' },
-    { name: 'Crunch à la poulie', category: 'Abdos', equipment: 'Poulie' },
-    { name: 'Mountain climbers', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Enroulement de bassin au sol avec Abmat', category: 'Abdos', equipment: 'Autre' },
-    { name: 'Enroulement de bassin suspendu barre fixe', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Obliques sur banc à lombaires', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Enroulement de bassin au sol', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Obliques avec Abmat', category: 'Abdos', equipment: 'Autre' },
-    { name: 'Obliques Swiss Ball', category: 'Abdos', equipment: 'Autre' },
-    { name: 'Obliques suspendu barre fixe', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Rotation machine', category: 'Abdos', equipment: 'Machine' },
-    { name: 'Vacuum', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Drapeau du dragon', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Flexion latérale haltère', category: 'Abdos', equipment: 'Haltères' },
-    { name: 'Gainage abdominal frontal', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Gainage abdominal oblique', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Rotation debout avec balais', category: 'Abdos', equipment: 'Autre' },
-    { name: 'Relevé de buste au sol ou banc incliné', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Relevé de genoux allongé au sol ou banc incliné', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Relevé de genoux sur banc', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Relevé de genoux suspendu barre fixe', category: 'Abdos', equipment: 'Poids du corps' },
-    { name: 'Superman au sol', category: 'Abdos', equipment: 'Poids du corps' }
-  ];
-
   var LIFTING_DEFS = [
     'Back Squat', 'Front Squat', 'Zercher Squat', 'Deadlift', 'Sumo Deadlift',
     'Squat Clean', 'Power Clean', 'Hang Power Clean', 'Clean Pull', 'Clean & Jerk',
@@ -6253,7 +5977,7 @@
     return { name: name, category: 'Lifting', equipment: 'Barre' };
   });
 
-  var DEFAULT_EXERCISES = DEFAULT_EXERCISE_DEFS.concat(LIFTING_DEFS).map(function (def) {
+  var DEFAULT_EXERCISES = LIFTING_DEFS.map(function (def) {
     var exercise = {
       id: 'ex-' + slugify(def.name),
       name: def.name,
@@ -6274,11 +5998,6 @@
      never shown, so it doesn't need to change) and new movements are
      appended, matched by id/name so a rename is never re-added as a
      duplicate under its new slug. */
-  var EXERCISE_RENAMES = [
-    { oldName: 'Extension des jambes', newName: 'Leg curl' },
-    { oldName: 'Tirage vertical (lat pulldown)', newName: 'Tirage vertical' }
-  ];
-
   /* v160 : 'Snatch' et 'Squat Snatch' étaient le même mouvement. L'ancien id
      est fusionné dans le nouveau partout où un exercice est référencé
      (routines, séances, cycles, équivalent de salle), puis retiré du
@@ -6378,8 +6097,6 @@
   /* the two poulie pulling movements gained a grip choice after some
      installs had already seeded their catalog — backfill the flag onto
      whatever's already stored, matched by name like the renames above */
-  var GRIP_VARIANT_EXERCISE_NAMES = ['Tirage horizontal à la poulie', 'Tirage vertical'];
-
   /* Splits Lifting movements into two base-mode families (see
      getBaseModePrescription): squat/deadlift-style barbell lifts get a
      fixed-load 3x5, the Olympic lift family gets light technique work with
@@ -6408,19 +6125,6 @@
   function migrateExerciseCatalog() {
     var stored = OvrykDB.getExercises();
     var changed = migrateExerciseMerges(stored);
-
-    EXERCISE_RENAMES.forEach(function (r) {
-      stored.forEach(function (ex) {
-        if (ex.name === r.oldName) { ex.name = r.newName; changed = true; }
-      });
-    });
-
-    stored.forEach(function (ex) {
-      if (GRIP_VARIANT_EXERCISE_NAMES.indexOf(ex.name) !== -1 && !ex.hasGripVariant) {
-        ex.hasGripVariant = true;
-        changed = true;
-      }
-    });
 
     stored.forEach(function (ex) {
       if (ex.category === 'Lifting' && !ex.liftBaseMode) {
@@ -6895,6 +6599,53 @@
     });
   }
 
+  /* v165 : ajustement de charge accepté en fin de séance, stocké sur le
+     cycle (ajustement_pct, points de % du 1RM, à partir de la semaine
+     ajustement_depuis_semaine). Ajouté à chaque série des semaines
+     restantes, allégée comprise, jamais au test ni aux séries
+     d'échauffement. Plafond 95 % (un % du gabarit déjà plus haut n'est
+     jamais baissé), plancher 20 kg. Une semaine modifiée à la main ne passe
+     pas par ici (getCycleWeekAt). */
+  function applyCycleAdjustment(cycle, weekNumber, week, sets) {
+    var pct = cycle.ajustement_pct;
+    var rm = cycle.one_rm_actuel;
+    if (!pct || week.isTestWeek || !(rm > 0) || weekNumber < (cycle.ajustement_depuis_semaine || 1)) return sets;
+    var floorPct = 20 / rm * 100;
+    return sets.map(function (s) {
+      if (s.warmup) return s;
+      var copy = {};
+      for (var k in s) { if (s.hasOwnProperty(k)) copy[k] = s[k]; }
+      var p = s.percent + pct;
+      if (pct > 0) p = Math.min(p, Math.max(s.percent, 95));
+      else p = Math.max(p, Math.min(s.percent, floorPct));
+      copy.percent = Math.round(p * 100) / 100;
+      return copy;
+    });
+  }
+
+  /* v165 : charge changée en séance sur une série d'un mouvement de cycle.
+     La série index passe à newKg (arrondi 2,5 kg, plancher 20 kg) et
+     chaque série suivante non faite est décalée du même écart en kg, ce
+     qui garde les pas entre séries. Séries faites (validées ou ratées) et
+     séries d'échauffement jamais touchées, sauf l'échauffement que l'on
+     règle lui-même. plannedPercent1rm garde le % prévu à la première
+     modification (comparé en fin de séance). % réel = kg / 1RM. */
+  function shiftCycleSessionSets(sets, index, newKg, oneRM) {
+    var target = sets[index];
+    var currentKg = computeWeightFromPercent(oneRM, target.percent1rm) || 0;
+    var diff = Math.max(20, Math.round(newKg / 2.5) * 2.5) - currentKg;
+    if (!diff) return false;
+    sets.forEach(function (s, i) {
+      if (i < index || s.done) return;
+      if (i > index && (s.warmup || target.warmup)) return;
+      var kg = computeWeightFromPercent(oneRM, s.percent1rm) || 0;
+      var shifted = Math.max(20, Math.round((kg + diff) / 2.5) * 2.5);
+      if (s.plannedPercent1rm == null) s.plannedPercent1rm = s.percent1rm;
+      s.percent1rm = Math.round(shifted / oneRM * 10000) / 100;
+    });
+    return true;
+  }
+
   function cycleLength(cycleKey) {
     var weeks = FORCE_CYCLES[cycleKey];
     return weeks ? weeks.length : 6;
@@ -6910,8 +6661,9 @@
     var override = cycle.semaines_modifiees && cycle.semaines_modifiees[weekNumber];
     if (!override) {
       var ramped = applyCycleRamp(cycle.cycle_actif, template, cycle.one_rm_actuel);
-      if (ramped === template.sets) return template;
-      override = ramped;
+      var adjusted = applyCycleAdjustment(cycle, weekNumber, template, ramped);
+      if (adjusted === template.sets) return template;
+      override = adjusted;
     }
     return {
       week: template.week,
@@ -7209,8 +6961,12 @@
     moveRoutine: function (id, direction) {
       var list = this.getRoutines();
       var from = list.findIndex(function (r) { return r.id === id; });
+      if (from === -1) return false;
+      /* v174 : les routines masquées (Lifting seul) sont sautées, pour que
+         le tap déplace la ligne visible d'un cran */
       var to = from + direction;
-      if (from === -1 || to < 0 || to >= list.length) return false;
+      while (to >= 0 && to < list.length && !isRoutineVisible(list[to])) to += direction;
+      if (to < 0 || to >= list.length) return false;
       var moved = list[from];
       list[from] = list[to];
       list[to] = moved;
@@ -7400,6 +7156,8 @@
       /* lot 07 : les pourcentages modifiés appartiennent au cycle qui se
          termine, jamais reportés sur le suivant. */
       cycle.semaines_modifiees = {};
+      /* v165 : idem pour l'ajustement de charge (nouveau 1RM) */
+      if (cycle.ajustement_pct != null) { cycle.ajustement_pct = null; cycle.ajustement_depuis_semaine = null; }
       this.saveForceCycles(map);
       return cycle;
     },
@@ -7424,6 +7182,17 @@
       this.saveForceCycles(map);
       return cycle;
     },
+    /* v165 : ajustement de fin de séance. Un nouvel ajustement remplace le
+       précédent ; null le retire. */
+    setForceCycleAdjustment: function (exerciseId, pct, fromWeek) {
+      var map = this.getForceCycles();
+      var cycle = map[exerciseId];
+      if (!cycle) return;
+      cycle.ajustement_pct = pct;
+      cycle.ajustement_depuis_semaine = pct == null ? null : fromWeek;
+      this.saveForceCycles(map);
+      return cycle;
+    },
     /* "Lancer ce cycle" : seul moment où cycle_actif/semaine_actuelle
        bougent après closeCycleAndDrawNext. */
     launchPendingCycle: function (exerciseId) {
@@ -7441,6 +7210,8 @@
          terminer, jamais reporté sur le suivant (même logique que
          semaines_modifiees juste au-dessus). */
       cycle.test_report_used = false;
+      /* v165 : l'ajustement appartient au cycle terminé */
+      if (cycle.ajustement_pct != null) { cycle.ajustement_pct = null; cycle.ajustement_depuis_semaine = null; }
       /* lot 08 : décalage par défaut, remplacé juste après par
          coordinateAndApplyOffsets (appelé par l'appelant de launchPendingCycle) —
          jamais celui de l'ancien cycle. */
@@ -7579,7 +7350,6 @@
     var settings = OvrykDB.getSettings();
     var settingsChanged = false;
     if (settings.defaultProgressionStep == null) { settings.defaultProgressionStep = 2.5; settingsChanged = true; }
-    if (!settings.defaultRepRange) { settings.defaultRepRange = { min: 8, max: 10 }; settingsChanged = true; }
     if (settings.j2OffsetPoints == null) { settings.j2OffsetPoints = 10; settingsChanged = true; }
     if (settings.heavyThreshold == null) { settings.heavyThreshold = 85; settingsChanged = true; }
     if (settings.maxHeavyCyclesPerWeek == null) { settings.maxHeavyCyclesPerWeek = 2; settingsChanged = true; }
@@ -7718,9 +7488,7 @@
       renderSeanceRoutineList();
     }
     if (target === 'profil') {
-      renderProfileGoalsCard();
       renderProfileNotificationsCard();
-      renderProfileDeloadCard();
       renderCloudSection();
       renderBarPlatesSummary();
       renderBackupReminder();
@@ -7734,7 +7502,6 @@
       /* progression-groups-view is only ever rendered once, at page load —
          without this it stays frozen on whatever the data looked like then,
          so a session finished afterwards never shows up until a full reload */
-      document.getElementById('progression-group-detail-view').hidden = true;
       document.getElementById('progression-exercise-detail-view').hidden = true;
       document.getElementById('progression-groups-view').hidden = false;
       renderProgressionGroups();
@@ -9042,6 +8809,27 @@
     }
     body.appendChild(intro);
 
+    /* v165 : ajustement accepté en fin de séance, retirable ici */
+    if (!isPreview && cycle.ajustement_pct) {
+      var adjKg = computeWeightFromPercent(cycle.one_rm_actuel, cycle.ajustement_pct);
+      var adjRow = document.createElement('div');
+      adjRow.className = 'cycle-adjust-row';
+      var adjText = document.createElement('span');
+      adjText.className = 'cycle-adjust-text mono';
+      adjText.textContent = 'Ajustement actif : ' + (adjKg > 0 ? '+' : '−') + formatKgFr(Math.abs(adjKg)) + ' kg';
+      adjRow.appendChild(adjText);
+      var adjRemove = document.createElement('button');
+      adjRemove.type = 'button';
+      adjRemove.className = 'cycle-week-edit-toggle';
+      adjRemove.textContent = 'Retirer';
+      adjRemove.addEventListener('click', function () {
+        OvrykDB.setForceCycleAdjustment(exerciseId, null);
+        openCycleDetailPage(exerciseId, null, cycleDetailReturnRefresh);
+      });
+      adjRow.appendChild(adjRemove);
+      body.appendChild(adjRow);
+    }
+
     var weeksTemplate = FORCE_CYCLES[cycle.cycle_actif];
     var hideKg = cycle.one_rm_actuel == null;
     weeksTemplate.forEach(function (templateWeek, idx) {
@@ -9241,7 +9029,7 @@
       }
     });
 
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var plannedCache = {};
     for (var day = todayNum; day <= 7; day++) {
       routines.forEach(function (r) {
@@ -9454,7 +9242,6 @@
   }
 
   var weekLoadAlertsExpanded = false;
-  var weekLoadGroupsExpanded = false;
 
   function buildWeekLoadAlertCard(alerts) {
     var card = document.createElement('div');
@@ -9561,57 +9348,6 @@
     return frag;
   }
 
-  function buildWeekLoadGroups(refDate) {
-    var frag = document.createDocumentFragment();
-    var counts = computeWeeklySeriesCounts();
-    var wk = weekKeyOf(refDate);
-    var targets = getMuscleGroupTargets();
-    var rows = PROGRESSION_GROUPS.map(function (g) {
-      var value = (counts[g.key] && counts[g.key][wk]) || 0;
-      var target = targets[g.key] || 0;
-      return { label: g.label, value: value, target: target, high: target > 0 && value > target * WEEK_LOAD_HIGH_RATIO };
-    });
-    var scale = rows.reduce(function (m, r) { return Math.max(m, r.value, r.target * WEEK_LOAD_HIGH_RATIO); }, 1);
-
-    var title = document.createElement('div');
-    title.className = 'week-load-section-title';
-    title.innerHTML = '<span>Séries par groupe musculaire</span><span class="week-load-section-aside">Validées, sur objectif</span>';
-    frag.appendChild(title);
-
-    var active = rows.filter(function (r) { return r.value > 0; });
-    if (active.length === 0) {
-      var empty = document.createElement('p');
-      empty.className = 'week-load-empty';
-      empty.textContent = 'Aucune série validée cette semaine.';
-      frag.appendChild(empty);
-    }
-    var shown = weekLoadGroupsExpanded ? rows : active;
-    shown.forEach(function (r) {
-      var row = document.createElement('div');
-      row.className = 'week-load-group-row';
-      row.innerHTML = '<span class="week-load-group-label">' + escapeHTML(r.label) + '</span>' +
-        '<span class="week-load-group-track"><span class="week-load-group-fill' + (r.high ? ' is-high' : '') + '" style="width:' + Math.round((r.value / scale) * 100) + '%; display:block"></span></span>' +
-        '<span class="week-load-group-value">' + r.value + '<span class="week-load-target"> / ' + r.target + '</span>' +
-        (r.high ? '<span class="week-load-high-tag">Élevé</span>' : '') + '</span>';
-      frag.appendChild(row);
-    });
-    if (!weekLoadGroupsExpanded && active.length < rows.length) {
-      var more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'week-load-more-btn';
-      more.textContent = 'Afficher tous les groupes';
-      more.addEventListener('click', function () { weekLoadGroupsExpanded = true; renderWeekLoadPage(); });
-      frag.appendChild(more);
-    }
-
-    var note = document.createElement('p');
-    note.className = 'week-load-note';
-    note.textContent = 'Un groupe est signalé Élevé au dessus de 1,3 fois son objectif hebdomadaire (Réglages, Objectifs). ' +
-      'Ce seuil est un repère, à ajuster selon ton niveau. Les mouvements d’haltérophilie ne comptent dans aucun groupe.';
-    frag.appendChild(note);
-    return frag;
-  }
-
   function renderWeekLoadPage() {
     var refDate = new Date();
     var summary = getWeekLoadSummary(refDate);
@@ -9620,12 +9356,11 @@
     body.innerHTML = '';
     if (summary.visibleAlerts.length) body.appendChild(buildWeekLoadAlertCard(summary.visibleAlerts));
     body.appendChild(buildWeekLoadDays(summary.entries, refDate));
-    body.appendChild(buildWeekLoadGroups(refDate));
+    /* v175 : séries par groupe musculaire masquées (Lifting seul) */
   }
 
   function openWeekLoadPage() {
     weekLoadAlertsExpanded = false;
-    weekLoadGroupsExpanded = false;
     renderWeekLoadPage();
     document.getElementById('week-load-page').hidden = false;
     document.getElementById('week-load-body').scrollTop = 0;
@@ -10699,6 +10434,7 @@
     var q = normalizeSearch(exerciseFilterState.search.trim());
 
     var filtered = all.filter(function (ex) {
+      if (!isVisibleCategory(ex.category)) return false;
       if (exerciseFilterState.category !== 'all' && ex.category !== exerciseFilterState.category) return false;
       if (exerciseFilterState.equipment !== 'all' && ex.equipment !== exerciseFilterState.equipment) return false;
       if (q && normalizeSearch(ex.name).indexOf(q) === -1) return false;
@@ -10762,7 +10498,7 @@
   }
 
   function renderExerciseFilters() {
-    buildChipRow('category-filter-row', CATEGORIES, exerciseFilterState.category, function (val) {
+    buildChipRow('category-filter-row', VISIBLE_CATEGORIES, exerciseFilterState.category, function (val) {
       exerciseFilterState.category = val;
       exerciseFilterState.search = '';
       document.getElementById('exercise-search').value = '';
@@ -10770,6 +10506,7 @@
       renderExerciseFilters();
       renderExerciseList();
     });
+    hideSingleCategoryRow('category-filter-row', true);
     buildChipRow('equipment-filter-row', EQUIPMENT_LIST, exerciseFilterState.equipment, function (val) {
       exerciseFilterState.equipment = val;
       renderExerciseFilters();
@@ -10822,7 +10559,9 @@
 
   var categorySelect = document.getElementById('new-exercise-category');
   var equipmentSelect = document.getElementById('new-exercise-equipment');
-  populateSelect(categorySelect, CATEGORIES);
+  populateSelect(categorySelect, VISIBLE_CATEGORIES);
+  /* un seul groupe possible : Lifting par défaut, le champ est masqué */
+  if (VISIBLE_CATEGORIES.length === 1) categorySelect.parentNode.hidden = true;
   populateSelect(equipmentSelect, EQUIPMENT_LIST);
 
   document.getElementById('add-exercise-form').addEventListener('submit', function (e) {
@@ -10884,10 +10623,9 @@
     if (exercise && exercise.category === 'Lifting') {
       return { id: 'set-' + OvrykDB.generateId(), repType: 'fixed', reps: 5, percent1rm: 60 };
     }
-    /* R5 : plage par défaut des réglages au lieu de null, pour qu'un
-       exercice tout juste ajouté ait déjà un objectif affichable */
-    var range = OvrykDB.getSettings().defaultRepRange || { min: 8, max: 10 };
-    return { id: 'set-' + OvrykDB.generateId(), repType: 'range', repsMin: range.min, repsMax: range.max, weightKg: null };
+    /* v178 : plus de plage de reps muscu ; un exercice hors Lifting ne peut
+       plus être ajouté, ce repli ne sert qu'à ne pas planter */
+    return { id: 'set-' + OvrykDB.generateId(), repType: 'range', repsMin: 8, repsMax: 10, weightKg: null };
   }
 
   var DEFAULT_SET_COUNT = 1;
@@ -10920,7 +10658,7 @@
      (la section de la semaine a été retirée, hors lot, voir LOT-02.md).
      Démarrer/Dupliquer/Supprimer intacts (voir buildRoutineRow). */
   function renderRoutineList() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var section = document.getElementById('programme-no-day-section');
     var listEl = document.getElementById('routine-list');
     listEl.innerHTML = '';
@@ -10944,7 +10682,7 @@
     main.type = 'button';
     main.className = 'routine-row-main';
     main.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-      '<span class="routine-row-count mono">' + routine.exercises.length + ' ex.</span>';
+      '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
     main.addEventListener('click', function () { openRoutineEditor(routine.id, false); });
     row.appendChild(main);
 
@@ -11074,7 +10812,7 @@
      apparaître ensemble sur la même routine. */
   function getRoutineCycleBadges(routine) {
     var halterophile = false, muscu = false;
-    routine.exercises.forEach(function (rex) {
+    getVisibleRexList(routine).forEach(function (rex) {
       var exercise = OvrykDB.getExerciseById(rex.exerciseId);
       var isCycleMovement = !!(exercise && exercise.category === 'Lifting' && OvrykDB.getForceCycle(rex.exerciseId));
       if (isCycleMovement) halterophile = true; else muscu = true;
@@ -11204,7 +10942,7 @@
     var top = document.createElement('div');
     top.className = 'programme-day-panel-top';
     top.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-      '<span class="routine-row-count mono">' + routine.exercises.length + ' ex.</span>';
+      '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
     card.appendChild(top);
 
     /* lot 12 : accès au détail du cycle de chaque mouvement piloté par un
@@ -11264,7 +11002,7 @@
       return;
     }
 
-    var routines = OvrykDB.getRoutines().filter(function (r) {
+    var routines = getVisibleRoutines().filter(function (r) {
       return r.weekdays && r.weekdays.indexOf(programmeSelectedDay) !== -1;
     });
     panel.innerHTML = '';
@@ -11288,7 +11026,7 @@
      (renderRoutineList). L'ancienne liste verticale de la semaine
      (7 lignes Lun à Dim) a été retirée hors lot, voir LOT-02.md. */
   function renderProgrammeWeek() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var emptyState = document.getElementById('programme-empty-state');
 
     if (routines.length === 0) {
@@ -11378,7 +11116,7 @@
     var muscuList = [];
     var seenLifting = {};
     var seenMuscu = {};
-    routine.exercises.forEach(function (rex) {
+    routine.exercises.filter(isLiftingRex).forEach(function (rex) {
       var exercise = OvrykDB.getExerciseById(rex.exerciseId);
       if (!exercise) return;
       if (exercise.category === 'Lifting') {
@@ -11594,6 +11332,33 @@
   }
 
   /* ---- superset / circuit grouping — shared by Routine and Séance ---- */
+  /* v174 : Lifting seul. Une ligne de routine dont l'exercice n'est pas
+     Lifting (ou n'existe plus) est masquée à l'écran, jamais retirée de la
+     routine : routine.exercises garde tout, seuls l'affichage, la
+     construction de séance et les comptes passent par ces fonctions. */
+  function isLiftingRex(rex) {
+    var exercise = rex && OvrykDB.getExerciseById(rex.exerciseId);
+    return !!(exercise && isVisibleCategory(exercise.category));
+  }
+  function getVisibleRexList(routine) { return routine.exercises.filter(isLiftingRex); }
+  /* une routine sans exercice (en cours de création) reste visible ; une
+     routine dont aucune ligne n'est Lifting est masquée, pas supprimée */
+  function isRoutineVisible(routine) {
+    return routine.exercises.length === 0 || routine.exercises.some(isLiftingRex);
+  }
+  function getVisibleRoutines() { return OvrykDB.getRoutines().filter(isRoutineVisible); }
+  function neighbourVisibleIndex(list, index, dir) {
+    for (var i = index + dir; i >= 0 && i < list.length; i += dir) {
+      if (isLiftingRex(list[i])) return i;
+    }
+    return -1;
+  }
+  function visibleSegments(list) {
+    return findConsecutiveGroups(list).filter(function (seg) {
+      return seg.type === 'single' ? isLiftingRex(seg.item) : seg.members.some(isLiftingRex);
+    });
+  }
+
   function findConsecutiveGroups(list) {
     var segments = [];
     var i = 0;
@@ -11742,19 +11507,19 @@
 
     var nameInput = document.getElementById('routine-name-input');
     if (document.activeElement !== nameInput) nameInput.value = routine.name;
-    updateRoutineSaveState(nameInput.value, routine.exercises.length);
+    updateRoutineSaveState(nameInput.value, getVisibleRexList(routine).length);
     renderRoutineWeekdayBtn(routine);
 
     var listEl = document.getElementById('routine-exercise-list');
     listEl.innerHTML = '';
 
-    if (routine.exercises.length === 0) {
+    if (getVisibleRexList(routine).length === 0) {
       listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
         '<h2>Aucun exercice</h2><p>Ajoute un exercice pour programmer ses séries.</p></div>';
       return;
     }
 
-    findConsecutiveGroups(routine.exercises).forEach(function (seg) {
+    visibleSegments(routine.exercises).forEach(function (seg) {
       if (seg.type === 'group') {
         listEl.appendChild(buildRoutineExerciseGroupWrapper(routine, seg.members, seg.startIndex));
       } else {
@@ -11780,9 +11545,10 @@
       }
     ));
 
-    members.forEach(function (member, i) {
-      var isLast = i === members.length - 1;
-      wrapper.appendChild(buildRoutineExerciseBlock(routine, member, startIndex + i, routine.exercises.length, !isLast));
+    var shown = members.filter(isLiftingRex);
+    shown.forEach(function (member, i) {
+      var isLast = i === shown.length - 1;
+      wrapper.appendChild(buildRoutineExerciseBlock(routine, member, startIndex + members.indexOf(member), routine.exercises.length, !isLast));
       if (!isLast) wrapper.appendChild(buildGroupLink());
     });
 
@@ -11790,8 +11556,8 @@
   }
 
   function moveExercise(routine, index, dir) {
-    var target = index + dir;
-    if (target < 0 || target >= routine.exercises.length) return;
+    var target = neighbourVisibleIndex(routine.exercises, index, dir);
+    if (target === -1) return;
     var tmp = routine.exercises[index];
     routine.exercises[index] = routine.exercises[target];
     routine.exercises[target] = tmp;
@@ -11970,7 +11736,7 @@
     var listEl = document.getElementById('routine-exercise-list');
     if (!editorBody || !listEl) return;
 
-    var segments = findConsecutiveGroups(routine.exercises);
+    var segments = visibleSegments(routine.exercises);
     var draggedSegmentPos = -1;
     segments.forEach(function (seg, i) {
       if (seg.type === 'single' && seg.item === rex) draggedSegmentPos = i;
@@ -12113,7 +11879,7 @@
     upBtn.className = 'rex-move-btn';
     upBtn.setAttribute('aria-label', 'Monter');
     upBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="5,15 12,8 19,15"/></svg>';
-    upBtn.disabled = index === 0 || !!rex.groupId;
+    upBtn.disabled = neighbourVisibleIndex(routine.exercises, index, -1) === -1 || !!rex.groupId;
     upBtn.addEventListener('click', function () { moveExercise(routine, index, -1); });
 
     var downBtn = document.createElement('button');
@@ -12121,7 +11887,7 @@
     downBtn.className = 'rex-move-btn';
     downBtn.setAttribute('aria-label', 'Descendre');
     downBtn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="5,9 12,16 19,9"/></svg>';
-    downBtn.disabled = index === total - 1 || !!rex.groupId;
+    downBtn.disabled = neighbourVisibleIndex(routine.exercises, index, 1) === -1 || !!rex.groupId;
     downBtn.addEventListener('click', function () { moveExercise(routine, index, 1); });
 
     var removeBtn = document.createElement('button');
@@ -12179,7 +11945,7 @@
       groupBtn.className = 'rex-move-btn';
       groupBtn.setAttribute('aria-label', 'Grouper avec le suivant');
       groupBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 12h8"/><rect x="2" y="8" width="8" height="8" rx="4"/><rect x="14" y="8" width="8" height="8" rx="4"/></svg>';
-      groupBtn.disabled = index === total - 1;
+      groupBtn.disabled = !nextRex || !isLiftingRex(nextRex);
       groupBtn.addEventListener('click', function () {
         groupWithNext(routine.exercises, index, function () { OvrykDB.updateRoutine(routine); }, renderRoutineEditor);
       });
@@ -12446,80 +12212,6 @@
     });
     setsSection.appendChild(setsWrap);
     body.appendChild(setsSection);
-
-    /* ---- palier de montée : champ de l'exercice, partagé entre routines —
-       lecture seule à l'ouverture (getExerciseProgressionStep), aucune
-       écriture tant que l'utilisateur ne touche pas un bouton. */
-    var stepSection = document.createElement('div');
-    stepSection.className = 'rex-settings-section';
-    var stepLabel = document.createElement('div');
-    stepLabel.className = 'form-label';
-    stepLabel.textContent = 'Palier de montée';
-    stepSection.appendChild(stepLabel);
-
-    var stepValues = [1, 2, 2.5, 5];
-    var rawStep = exercise ? exercise.progressionStep : null;
-    var displayStep = getExerciseProgressionStep(exercise);
-    var stepToggle = document.createElement('div');
-    stepToggle.className = 'rep-type-toggle rex-settings-step-row';
-    stepValues.forEach(function (v) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'rep-type-btn' + (displayStep === v ? ' active' : '');
-      btn.textContent = String(v).replace('.', ',') + ' kg';
-      btn.addEventListener('click', function () {
-        if (!exercise) return;
-        OvrykDB.updateExerciseProgressionStep(exercise.id, v);
-        renderRoutineExerciseSettingsPage();
-      });
-      stepToggle.appendChild(btn);
-    });
-    stepSection.appendChild(stepToggle);
-
-    if (rawStep != null && stepValues.indexOf(rawStep) === -1) {
-      var stepNote = document.createElement('p');
-      stepNote.className = 'rex-settings-scope-note';
-      stepNote.textContent = 'Valeur actuelle non standard : ' + rawStep + ' kg. Choisis un palier ci-dessus pour la changer.';
-      stepSection.appendChild(stepNote);
-    }
-
-    var stepScopeNote = document.createElement('p');
-    stepScopeNote.className = 'rex-settings-scope-note';
-    stepScopeNote.textContent = "S'applique à cet exercice dans toutes tes routines.";
-    stepSection.appendChild(stepScopeNote);
-    body.appendChild(stepSection);
-
-    /* ---- progression automatique : champ de l'exercice, partagé entre
-       routines — même principe, lecture seule tant que rien n'est touché. */
-    var autoSection = document.createElement('div');
-    autoSection.className = 'rex-settings-section';
-    var autoOn = getExerciseAutoProgression(exercise);
-    autoSection.appendChild(buildToggleRow('Progression automatique', autoOn, function () {
-      if (!exercise) return;
-      OvrykDB.updateExerciseAutoProgression(exercise.id, !autoOn);
-      renderRoutineExerciseSettingsPage();
-    }));
-
-    var autoInfo = document.createElement('div');
-    autoInfo.className = 'rex-settings-info-box';
-    var autoInfoTitle = document.createElement('span');
-    autoInfoTitle.className = 'rex-settings-info-title';
-    autoInfoTitle.textContent = 'Progression automatique';
-    var autoInfoText = document.createElement('p');
-    autoInfoText.className = 'rex-settings-info-text';
-    autoInfoText.style.margin = '0';
-    autoInfoText.textContent = autoOn
-      ? 'Tu fais le haut de la plage sur toutes les séries, la charge monte du palier et les reps repartent au bas de la plage.'
-      : 'Désactivée pour cet exercice : la prochaine séance garde la même charge, sans suggestion de montée.';
-    autoInfo.appendChild(autoInfoTitle);
-    autoInfo.appendChild(autoInfoText);
-    autoSection.appendChild(autoInfo);
-
-    var autoScopeNote = document.createElement('p');
-    autoScopeNote.className = 'rex-settings-scope-note';
-    autoScopeNote.textContent = "S'applique à cet exercice dans toutes tes routines.";
-    autoSection.appendChild(autoScopeNote);
-    body.appendChild(autoSection);
 
     /* ---- lot 19 : machine à On Air, propre à CE créneau. Lecture seule à
        l'ouverture ; l'écran de choix n'écrit qu'à "Enregistrer". Jamais
@@ -12946,7 +12638,7 @@
   }
 
   function renderPickerFilters() {
-    buildChipRow('picker-category-row', CATEGORIES, pickerState.category, function (val) {
+    buildChipRow('picker-category-row', VISIBLE_CATEGORIES, pickerState.category, function (val) {
       pickerState.category = val;
       pickerState.search = '';
       document.getElementById('picker-search').value = '';
@@ -12954,6 +12646,7 @@
       renderPickerFilters();
       renderPickerList();
     });
+    hideSingleCategoryRow('picker-category-row', false);
   }
 
   function togglePickerSelection(exerciseId) {
@@ -12975,6 +12668,7 @@
     var all = OvrykDB.getExercises();
     var q = normalizeSearch(pickerState.search.trim());
     var filtered = all.filter(function (ex) {
+      if (!isVisibleCategory(ex.category)) return false;
       if (pickerState.category !== 'all' && ex.category !== pickerState.category) return false;
       if (q && normalizeSearch(ex.name).indexOf(q) === -1) return false;
       return true;
@@ -13484,84 +13178,12 @@
     return { weight: bestSet.weight, reps: bestSet.reps };
   }
 
-  /* R5 — double progression (muscu uniquement, jamais les mouvements de
-     cycle) : la décision se prend une fois pour tout l'exercice, à partir
-     de l'ensemble des séries déjà faites la dernière fois, pas série par
-     série. Ne lit que des séances déjà stockées, n'en modifie aucune.
-       - exercise.autoProgression === false, ou aucune série exploitable
-         la dernière fois : pas de changement, objectif neutre (repsMin).
-       - Toutes les séries faites ont atteint repsMax : charge +
-         progressionStep, objectif = repsMin (repart en bas de plage).
-       - Sinon : charge inchangée, objectif = pire repsActual + 1, plafonné
-         à repsMax.
-     Jamais de baisse automatique de charge, dans aucun cas. */
-  /* lecture seule, jamais d'écriture : utilisées à la fois par la
-     construction de séance (ci-dessous) et par l'écran de réglage d'un
-     exercice muscu (lot 09, livraison 2) pour afficher la valeur réelle ou
-     la valeur par défaut sans jamais rien écrire tant que rien n'est
-     modifié. */
-  function getExerciseProgressionStep(exercise) {
-    if (exercise && exercise.progressionStep != null) return exercise.progressionStep;
-    var settings = OvrykDB.getSettings();
-    return settings.defaultProgressionStep != null ? settings.defaultProgressionStep : 2.5;
-  }
-  function getExerciseAutoProgression(exercise) {
-    return !exercise || exercise.autoProgression !== false;
-  }
-
-  function computeRangeProgressionDecision(pastSex, exercise) {
-    var step = getExerciseProgressionStep(exercise);
-    var autoProgression = getExerciseAutoProgression(exercise);
-
-    var doneSets = pastSex.sets.filter(function (s) {
-      return s.repType === 'range' && s.done && s.repsActual != null && s.repsMin != null && s.repsMax != null;
-    });
-
-    if (!autoProgression || doneSets.length === 0) {
-      return { weightDelta: 0, targetReps: null };
-    }
-
-    var allHitTop = doneSets.every(function (s) { return s.repsActual >= s.repsMax; });
-    if (allHitTop) {
-      return { weightDelta: step, targetReps: doneSets[0].repsMin };
-    }
-
-    var weakest = doneSets.reduce(function (min, s) { return s.repsActual < min.repsActual ? s : min; }, doneSets[0]);
-    return { weightDelta: 0, targetReps: Math.min(weakest.repsActual + 1, weakest.repsMax) };
-  }
-
-  /* R5, baisse suggérée (jamais imposée) : les deux dernières séances
-     terminées de ce mouvement ont chacune au moins une série sous repsMin.
-     Ne regarde que l'historique, n'écrit jamais rien. */
-  function hasBelowRangeSet(sex) {
-    return sex.sets.some(function (s) {
-      return s.repType === 'range' && s.done && s.repsActual != null && s.repsMin != null && s.repsActual < s.repsMin;
-    });
-  }
-
-  function checkDeloadSuggestion(exerciseId, replacesId) {
-    var candidates = [];
-    OvrykDB.getSessions().forEach(function (s) {
-      if (activeSession && s.id === activeSession.id) return;
-      if (s.status !== 'completed') return;
-      var sex = findSexForSlot(s, exerciseId, replacesId || null);
-      /* lot 13 : une séance allégée est sautée, on regarde les précédentes */
-      if (sex && !sex.deload && sex.sets.some(function (set) { return set.done; })) {
-        candidates.push({ date: s.date, sex: sex });
-      }
-    });
-    candidates.sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
-    if (candidates.length < 2) return false;
-    return hasBelowRangeSet(candidates[0].sex) && hasBelowRangeSet(candidates[1].sex);
-  }
-
-  function applyRangeProgression(clone, decision) {
+  /* v178 : plus de double progression (muscu) ; une série en plage repart
+     simplement de son bas de plage */
+  function applyRangeProgression(clone) {
     if (clone.repType !== 'range') return;
     clone.repsActual = null;
     clone.targetReps = clone.repsMin != null ? clone.repsMin : null;
-    if (!decision) return;
-    if (decision.weightDelta) clone.weightKg = round05((clone.weightKg || 0) + decision.weightDelta);
-    if (decision.targetReps != null) clone.targetReps = decision.targetReps;
   }
 
   function cloneSetsFromPastSex(pastSex, exercise) {
@@ -13570,7 +13192,6 @@
        (R5 figée : même charge, mêmes reps cibles) et la séance suivante
        repart du nombre de séries d'origine (séries retirées remises). */
     var isDeloadRef = !!pastSex.deload;
-    var decision = (isLifting || isDeloadRef) ? null : computeRangeProgressionDecision(pastSex, exercise);
     var sourceSets = isDeloadRef && Array.isArray(pastSex.deloadRemovedSets)
       ? pastSex.sets.concat(pastSex.deloadRemovedSets)
       : pastSex.sets;
@@ -13589,7 +13210,7 @@
       if (isDeloadRef) {
         if (clone.repType === 'range') clone.repsActual = null;
       } else {
-        applyRangeProgression(clone, decision);
+        applyRangeProgression(clone);
       }
       /* série à reps fixes : le cercle écrit repsActual, qui ne doit pas
          devenir le préremplissage de la séance suivante (set.reps, la
@@ -13613,35 +13234,6 @@
       }
       return clone;
     });
-  }
-
-  /* ============================================================
-     DÉCHARGE DE LA MUSCU (lot 13, livraison 3, R8). Un seul mécanisme,
-     partagé par le mode automatique (à la construction d'une séance,
-     buildSessionFromRoutine) et le bouton manuel "Alléger cette séance".
-     settings.deloadMuscuMode : 'off', 'auto' ou 'manual' ; absent ou
-     inconnu = 'off', y compris pour les données d'avant ce lot (rien n'est
-     écrit par migrateSchema). Sans cycle d'haltérophilie actif, le mode
-     effectif est toujours 'off' : un programme de muscu seule n'a jamais
-     de décharge, et la valeur stockée est conservée telle quelle. */
-  function getDeloadMuscuMode() {
-    var mode = OvrykDB.getSettings().deloadMuscuMode;
-    return mode === 'auto' || mode === 'manual' ? mode : 'off';
-  }
-
-  /* cycle de force présent, pas en attente de validation, sur un exercice
-     qui existe encore. */
-  function hasActiveHalteroCycle() {
-    /* livraison 2 : cycles hors programme exclus (isCycleInProgramme) */
-    var cycles = getProgrammeForceCycles();
-    return Object.keys(cycles).some(function (exerciseId) {
-      var cycle = cycles[exerciseId];
-      return !!(cycle && !cycle.en_attente_de_validation && FORCE_CYCLES[cycle.cycle_actif] && OvrykDB.getExerciseById(exerciseId));
-    });
-  }
-
-  function getEffectiveDeloadMuscuMode() {
-    return hasActiveHalteroCycle() ? getDeloadMuscuMode() : 'off';
   }
 
   /* cycles actifs en semaine allégée (drapeau deload) pour la semaine
@@ -13668,63 +13260,6 @@
       if (week && week.deload) list.push({ exerciseId: exerciseId, cycleId: cycle.cycle_actif, weekNumber: weekNumber });
     });
     return list;
-  }
-
-  /* R8 : un tiers des séries en moins, arrondi, minimum 2 (3 donne 2,
-     4 donne 3, 6 donne 4 ; 1 et 2 inchangés). */
-  function computeDeloadKeepCount(n) {
-    return Math.max(Math.min(n, 2), n - Math.round(n / 3));
-  }
-
-  /* exercice de muscu (getExerciseType), jamais un mouvement de cycle ni
-     une séance légère R12, pas déjà allégé, et dont les séries à retirer
-     (les dernières) ne sont pas validées : une série validée n'est jamais
-     retirée. */
-  function isDeloadEligibleSex(sex) {
-    if (!sex || !Array.isArray(sex.sets) || sex.deload) return false;
-    if (sex.cycleIdUsed || sex.cycleWeekUsed != null || sex.isLightSession) return false;
-    var exercise = OvrykDB.getExerciseById(sex.exerciseId);
-    if (!exercise || getExerciseType(exercise) !== 'muscu') return false;
-    var keep = computeDeloadKeepCount(sex.sets.length);
-    if (keep >= sex.sets.length) return false;
-    return sex.sets.slice(keep).every(function (set) { return set && !set.done; });
-  }
-
-  /* source : { exerciseId, cycleId, weekNumber } (mode auto) ou 'manual'.
-     Ne modifie que l'objet séance reçu ; l'appelant enregistre (ou pas). */
-  function applyMuscuDeload(session, source) {
-    var count = 0;
-    (Array.isArray(session.exercises) ? session.exercises : []).forEach(function (sex) {
-      if (!isDeloadEligibleSex(sex)) return;
-      sex.deloadRemovedSets = sex.sets.splice(computeDeloadKeepCount(sex.sets.length));
-      sex.deload = true;
-      sex.deloadSource = source;
-      if (sex.deloadIgnored) sex.deloadIgnored = false;
-      count++;
-    });
-    return count;
-  }
-
-  /* "Ignorer" : remet les séries retirées en fin de liste, n'enlève jamais
-     rien. */
-  function ignoreMuscuDeload(session) {
-    var count = 0;
-    (Array.isArray(session.exercises) ? session.exercises : []).forEach(function (sex) {
-      if (!sex || !sex.deload) return;
-      sex.sets = sex.sets.concat(Array.isArray(sex.deloadRemovedSets) ? sex.deloadRemovedSets : []);
-      sex.deload = false;
-      sex.deloadIgnored = true;
-      sex.deloadRemovedSets = null;
-      count++;
-    });
-    return count;
-  }
-
-  /* mode auto seulement : premier cycle allégé de la semaine, ou null. */
-  function getAutoDeloadSource(refDate) {
-    if (getEffectiveDeloadMuscuMode() !== 'auto') return null;
-    var list = getDeloadCyclesForWeek(refDate);
-    return list.length ? list[0] : null;
   }
 
   /* lot 18, livraison 3 : construction d'une carte à partir d'une ligne
@@ -13833,7 +13368,7 @@
       durationSeconds: null,
       notes: '',
       gym: gym,
-      exercises: routine.exercises.map(function (rex) {
+      exercises: routine.exercises.filter(isLiftingRex).map(function (rex) {
         return buildSessionExerciseFromRex(routine, rex, gym, now, lastSession);
       })
     };
@@ -13841,8 +13376,6 @@
        construction (aucune série validée). Une séance déjà commencée n'est
        jamais allégée automatiquement. Aucune écriture ici : la séance n'est
        enregistrée que par startSession. */
-    var deloadSource = getAutoDeloadSource(now);
-    if (deloadSource) applyMuscuDeload(session, deloadSource);
     return session;
   }
 
@@ -13869,7 +13402,7 @@
 
   /* ---- start screen ---- */
   function renderSeanceRoutineList() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var listEl = document.getElementById('seance-routine-list');
     listEl.innerHTML = '';
 
@@ -13893,7 +13426,7 @@
       main.type = 'button';
       main.className = 'routine-row-main';
       main.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-        '<span class="routine-row-count mono">' + routine.exercises.length + ' ex.</span>';
+        '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
       main.addEventListener('click', function () { launchRoutineSession(routine, null, getSeanceStartGym()); });
       wrap.appendChild(main);
 
@@ -14032,8 +13565,6 @@
       liveSessionIndex = computeInitialLiveExerciseIndex();
     }
 
-    var deloadBar = buildLiveDeloadBar();
-    if (deloadBar) listEl.appendChild(deloadBar);
     listEl.appendChild(buildLiveProgress());
     /* livraison 5 : supersets et circuits encadrés (même découpage que
        l'éditeur, findConsecutiveGroups), et point d'insertion du
@@ -14077,55 +13608,6 @@
     } else if (document.body.classList.contains('rest-timer-active')) {
       keepCurrentSetAboveRestBar(listEl);
     }
-  }
-
-  /* lot 13, livraison 3 : bandeau de décharge de la muscu. Séance allégée
-     (auto ou manuel) : texte et "Ignorer". Mode manuel sans allègement :
-     "Alléger cette séance" si au moins un exercice de muscu est allégeable.
-     Écrit seulement au clic. Mode effectif 'off' : rien, sauf "Ignorer"
-     sur une séance déjà allégée (toujours possible de revenir). */
-  function buildLiveDeloadBar() {
-    var deloaded = activeSession.exercises.filter(function (sex) { return sex && sex.deload; });
-    var mode = getEffectiveDeloadMuscuMode();
-    var wrap = document.createElement('div');
-    wrap.className = 'live-deload-notice';
-    var text = document.createElement('p');
-    text.className = 'live-deload-notice-text';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'live-deload-btn';
-
-    if (deloaded.length) {
-      var source = deloaded[0].deloadSource;
-      if (source && typeof source === 'object' && source.cycleId) {
-        var ex = OvrykDB.getExerciseById(source.exerciseId);
-        text.textContent = 'Séance allégée : semaine allégée du ' + cycleLabel(source.cycleId) +
-          (ex ? ' (' + ex.name + ')' : '') + '. Muscu : un tiers des séries en moins, charges inchangées.';
-      } else {
-        text.textContent = 'Séance allégée. Muscu : un tiers des séries en moins, charges inchangées.';
-      }
-      btn.textContent = 'Ignorer';
-      btn.addEventListener('click', function () {
-        cancelScheduledLiveRender();
-        ignoreMuscuDeload(activeSession);
-        persistActiveSession();
-        renderSeanceActiveView();
-      });
-    } else if (mode === 'manual' && activeSession.exercises.some(isDeloadEligibleSex)) {
-      text.textContent = 'Décharge manuelle : un tiers des séries de muscu en moins, charges inchangées.';
-      btn.textContent = 'Alléger cette séance';
-      btn.addEventListener('click', function () {
-        cancelScheduledLiveRender();
-        applyMuscuDeload(activeSession, 'manual');
-        persistActiveSession();
-        renderSeanceActiveView();
-      });
-    } else {
-      return null;
-    }
-    wrap.appendChild(text);
-    wrap.appendChild(btn);
-    return wrap;
   }
 
   /* amène une carte en haut de l'écran (marge haute de .live-card). Si le
@@ -14325,7 +13807,7 @@
       /* livraison 5 : avis R12 dans l'en-tête de la carte, sous le
          compteur de séries (avant : dans le corps haltérophilie). */
       if (sex.isLightSession) body.appendChild(buildLightSessionNotice());
-      body.appendChild(sex.category === 'Lifting' ? buildHalteroLiveBody(sex, index) : buildMuscuLiveBody(sex, index));
+      body.appendChild(buildHalteroLiveBody(sex, index));
       card.appendChild(body);
     }
     return card;
@@ -14455,6 +13937,14 @@
     var oneRM = sex.oneRepMaxSnapshot;
     if (oneRM == null) return;
     var currentKg = computeWeightFromPercent(oneRM, set.percent1rm) || 0;
+    /* v165 : mouvement de cycle, les séries suivantes suivent le même écart */
+    if (sex.cycleIdUsed) {
+      if (shiftCycleSessionSets(sex.sets, sex.sets.indexOf(set), currentKg + delta, oneRM)) {
+        persistActiveSession();
+        renderSeanceActiveView();
+      }
+      return;
+    }
     var newKg = Math.max(0, currentKg + delta);
     set.percent1rm = Math.round((newKg / oneRM) * 100);
     persistActiveSession();
@@ -14897,6 +14387,11 @@
     return -1;
   }
 
+  function getMuscuDefaultReps(set) {
+    if (set.repType === 'range') return set.targetReps != null ? set.targetReps : set.repsMin;
+    return set.reps;
+  }
+
   function buildLiveObjectiveCard(set, isHigherWeight, deloadSuggested) {
     var card = document.createElement('div');
     card.className = 'live-objective-card';
@@ -14935,15 +14430,6 @@
     return card;
   }
 
-  function formatPrevMuscuSetText(lastSex, setIndex) {
-    if (!lastSex || !lastSex.sets[setIndex]) return '-';
-    var s = lastSex.sets[setIndex];
-    if (!s.done) return '-';
-    var reps = getMuscuSetReps(s);
-    if (reps == null || s.weightKg == null) return '-';
-    return s.weightKg + ' x ' + reps;
-  }
-
   /* lot 17, livraison 3 : cercle de validation à droite de chaque série.
      Série en cours : kg et reps saisis dans la ligne, préremplis (poids
      prescrit, reps cibles) ; taper le cercle écrit la valeur affichée, ou
@@ -14971,11 +14457,6 @@
     if (liveRenderTimeoutId) { clearTimeout(liveRenderTimeoutId); liveRenderTimeoutId = null; }
   }
 
-  function getMuscuDefaultReps(set) {
-    if (set.repType === 'range') return set.targetReps != null ? set.targetReps : set.repsMin;
-    return set.reps;
-  }
-
   function buildLiveSetCircle(state, label, isCycle) {
     var el = document.createElement(state === 'upcoming' ? 'span' : 'button');
     el.className = 'live-set-circle is-' + state + (isCycle ? ' is-cycle' : '');
@@ -14987,160 +14468,6 @@
     }
     el.innerHTML = '<span class="live-set-circle-dot"><svg viewBox="0 0 24 24"><polyline points="5,13 10,18 19,7"/></svg></span>';
     return el;
-  }
-
-  function validateMuscuSet(sex, set, kgInput, repsInput) {
-    cancelScheduledLiveRender();
-    var kg = parseFloat(kgInput.value);
-    if (!isNaN(kg) && kg >= 0) set.weightKg = kg;
-    var reps = parseInt(repsInput.value, 10);
-    var hasReps = !isNaN(reps) && reps >= 0;
-    /* les reps faites vont toujours dans repsActual, série en plage ou à
-       reps fixes ; set.reps (prescription) n'est jamais écrit ici. */
-    if (hasReps) set.repsActual = reps;
-    else if (set.repsActual == null && getMuscuDefaultReps(set) != null) set.repsActual = getMuscuDefaultReps(set);
-    set.done = true;
-    persistActiveSession();
-    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90);
-    advanceAfterSetValidated(sex);
-    renderSeanceActiveView();
-  }
-
-  function buildMuscuSetRow(sex, set, setIndex, currentIndex, lastSex) {
-    var row = document.createElement('div');
-    var isDone = !!set.done;
-    var isCurrent = setIndex === currentIndex;
-    row.className = 'live-set-row muscu-set-row' +
-      (isDone ? ' is-done' : '') + (isCurrent ? ' is-current' : '') + (!isDone && !isCurrent ? ' is-upcoming' : '');
-
-    var numEl = document.createElement('div');
-    numEl.className = 'live-set-col-n';
-    numEl.textContent = String(setIndex + 1);
-    row.appendChild(numEl);
-
-    var prevEl = document.createElement('div');
-    prevEl.className = 'live-set-col-prev mono';
-    prevEl.textContent = formatPrevMuscuSetText(lastSex, setIndex);
-    row.appendChild(prevEl);
-
-    var circleEl = document.createElement('div');
-    circleEl.className = 'live-set-col-check';
-
-    if (isDone) {
-      var kgDone = document.createElement('div');
-      kgDone.className = 'live-set-col-kg';
-      kgDone.textContent = set.weightKg != null ? formatKgFr(set.weightKg) : '-';
-      row.appendChild(kgDone);
-
-      var repsDone = document.createElement('div');
-      repsDone.className = 'live-set-col-reps';
-      var repsDoneValue = getMuscuSetReps(set);
-      repsDone.textContent = repsDoneValue != null ? repsDoneValue : '-';
-      row.appendChild(repsDone);
-
-      var doneCircle = buildLiveSetCircle('done', 'Dé-valider la série ' + (setIndex + 1), false);
-      doneCircle.addEventListener('click', function () {
-        cancelScheduledLiveRender();
-        set.done = false;
-        persistActiveSession();
-        renderSeanceActiveView();
-      });
-      circleEl.appendChild(doneCircle);
-    } else if (isCurrent) {
-      var kgEl = document.createElement('div');
-      kgEl.className = 'live-set-col-kg';
-      var kgInput = document.createElement('input');
-      kgInput.type = 'number';
-      kgInput.inputMode = 'decimal';
-      kgInput.className = 'live-set-input';
-      kgInput.min = '0';
-      kgInput.step = '0.5';
-      kgInput.value = set.weightKg != null ? set.weightKg : '';
-      kgInput.setAttribute('aria-label', 'Charge de la série ' + (setIndex + 1));
-      kgInput.addEventListener('change', function () {
-        var v = parseFloat(kgInput.value);
-        if (isNaN(v) || v < 0) { kgInput.value = set.weightKg != null ? set.weightKg : ''; return; }
-        set.weightKg = v;
-        persistActiveSession();
-        scheduleLiveRender();
-      });
-      kgEl.appendChild(kgInput);
-      row.appendChild(kgEl);
-
-      var repsEl = document.createElement('div');
-      repsEl.className = 'live-set-col-reps';
-      var repsInput = document.createElement('input');
-      repsInput.type = 'number';
-      repsInput.inputMode = 'numeric';
-      repsInput.className = 'live-set-input';
-      repsInput.min = '0';
-      repsInput.setAttribute('aria-label', 'Reps de la série ' + (setIndex + 1));
-      var defaultReps = getMuscuDefaultReps(set);
-      if (set.repType === 'range') {
-        repsInput.placeholder = defaultReps != null ? String(defaultReps) : '';
-        if (set.repsActual != null) repsInput.value = set.repsActual;
-      } else {
-        var shownReps = getMuscuSetReps(set);
-        repsInput.value = shownReps != null ? shownReps : '';
-      }
-      repsInput.addEventListener('change', function () {
-        var v = parseInt(repsInput.value, 10);
-        if (set.repType === 'range') {
-          set.repsActual = isNaN(v) || v < 0 ? null : v;
-        } else {
-          if (isNaN(v) || v < 0) {
-            var backReps = getMuscuSetReps(set);
-            repsInput.value = backReps != null ? backReps : '';
-            return;
-          }
-          set.repsActual = v;
-        }
-        persistActiveSession();
-      });
-      repsEl.appendChild(repsInput);
-      row.appendChild(repsEl);
-
-      var currentCircle = buildLiveSetCircle('current', 'Valider la série ' + (setIndex + 1), false);
-      currentCircle.addEventListener('click', function () { validateMuscuSet(sex, set, kgInput, repsInput); });
-      circleEl.appendChild(currentCircle);
-    } else {
-      var kgPreview = document.createElement('div');
-      kgPreview.className = 'live-set-col-kg';
-      kgPreview.textContent = set.weightKg != null ? formatKgFr(set.weightKg) : '-';
-      row.appendChild(kgPreview);
-
-      var repsPreview = document.createElement('div');
-      repsPreview.className = 'live-set-col-reps';
-      var previewReps = getMuscuDefaultReps(set);
-      repsPreview.textContent = previewReps != null ? previewReps : '-';
-      row.appendChild(repsPreview);
-
-      circleEl.appendChild(buildLiveSetCircle('upcoming', '', false));
-    }
-
-    row.appendChild(circleEl);
-    return row;
-  }
-
-  function buildMuscuSetsTable(sex, currentIndex) {
-    var table = document.createElement('div');
-    table.className = 'live-set-table muscu-set-table';
-
-    var header = document.createElement('div');
-    header.className = 'live-set-row live-set-header';
-    header.innerHTML = '<div class="live-set-col-n">Série</div>' +
-      '<div class="live-set-col-prev">Précédent</div>' +
-      '<div class="live-set-col-kg">Kg</div>' +
-      '<div class="live-set-col-reps">Reps</div>' +
-      '<div class="live-set-col-check" aria-hidden="true"></div>';
-    table.appendChild(header);
-
-    var lastSex = getLastLoggedSex(sex.exerciseId, sex.replacesExerciseId);
-    sex.sets.forEach(function (set, setIndex) {
-      table.appendChild(buildMuscuSetRow(sex, set, setIndex, currentIndex, lastSex));
-    });
-
-    return table;
   }
 
   /* lot 17, livraison 1 : une seule carte de chargement pour la muscu et
@@ -15242,68 +14569,6 @@
     if (equipment === 'Haltères') return buildLoadCardShell('Chargement', '2 haltères de ' + formatKgFr(targetWeight) + ' kg');
     if (equipment === 'Machine' || equipment === 'Poulie') return buildLoadCardShell('Chargement', 'Charge ' + formatKgFr(targetWeight) + ' kg');
     return buildLoadCardShell('Chargement', formatKgFr(targetWeight) + ' kg au total');
-  }
-
-  function buildMuscuLiveBody(sex, index) {
-    var frag = document.createDocumentFragment();
-    var currentIndex = getCurrentSetIndex(sex);
-    var currentSet = currentIndex !== -1 ? sex.sets[currentIndex] : null;
-    var refSet = currentSet || sex.sets[sex.sets.length - 1];
-
-    if (currentSet) {
-      var lastSexForCompare = getLastLoggedSex(sex.exerciseId, sex.replacesExerciseId);
-      var lastSetForCompare = lastSexForCompare ? lastSexForCompare.sets[currentIndex] : null;
-      var isHigherWeight = !!(lastSetForCompare && lastSetForCompare.weightKg != null &&
-        currentSet.weightKg != null && currentSet.weightKg > lastSetForCompare.weightKg);
-      var deloadSuggested = checkDeloadSuggestion(sex.exerciseId, sex.replacesExerciseId);
-      frag.appendChild(buildLiveObjectiveCard(currentSet, isHigherWeight, deloadSuggested));
-    }
-    frag.appendChild(buildMuscuSetsTable(sex, currentIndex));
-
-    if (refSet) {
-      var exerciseForLoadCard = OvrykDB.getExerciseById(sex.exerciseId);
-      var loadCard = buildEquipmentLoadCard(exerciseForLoadCard, refSet.weightKg);
-      if (loadCard) frag.appendChild(loadCard);
-    }
-
-    /* lot 17 : "Valider la série" est remplacé par le cercle de la ligne ;
-       la suppression de la série en cours reste, à côté de l'ajout. */
-    var setActions = document.createElement('div');
-    setActions.className = 'live-validate-row';
-
-    var addSetBtn = document.createElement('button');
-    addSetBtn.type = 'button';
-    addSetBtn.className = 'btn-back live-validate-btn';
-    addSetBtn.textContent = '+ Ajouter une série';
-    addSetBtn.addEventListener('click', function () {
-      cancelScheduledLiveRender();
-      var base = sex.sets[sex.sets.length - 1];
-      sex.sets.push(base ? cloneSessionSet(base) : createSessionSet(OvrykDB.getExerciseById(sex.exerciseId)));
-      persistActiveSession();
-      renderSeanceActiveView();
-    });
-    setActions.appendChild(addSetBtn);
-
-    if (currentSet) {
-      var delCurrentBtn = document.createElement('button');
-      delCurrentBtn.type = 'button';
-      delCurrentBtn.className = 'set-remove-btn live-validate-delete';
-      delCurrentBtn.setAttribute('aria-label', 'Supprimer la série ' + (currentIndex + 1));
-      delCurrentBtn.innerHTML = '<svg viewBox="0 0 24 24"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>';
-      delCurrentBtn.disabled = sex.sets.length <= 1;
-      delCurrentBtn.addEventListener('click', function () {
-        if (sex.sets.length <= 1) return;
-        cancelScheduledLiveRender();
-        var idx = sex.sets.indexOf(currentSet);
-        if (idx !== -1) sex.sets.splice(idx, 1);
-        persistActiveSession();
-        renderSeanceActiveView();
-      });
-      setActions.appendChild(delCurrentBtn);
-    }
-    frag.appendChild(setActions);
-
-    return frag;
   }
 
   /* saisie manuelle du 1RM : état local non persisté (pas un champ du
@@ -15979,7 +15244,7 @@
   }
 
   function renderSeancePickerFilters() {
-    buildChipRow('seance-picker-category-row', CATEGORIES, seancePickerState.category, function (val) {
+    buildChipRow('seance-picker-category-row', VISIBLE_CATEGORIES, seancePickerState.category, function (val) {
       seancePickerState.category = val;
       seancePickerState.search = '';
       document.getElementById('seance-picker-search').value = '';
@@ -15987,12 +15252,14 @@
       renderSeancePickerFilters();
       renderSeancePickerList();
     });
+    hideSingleCategoryRow('seance-picker-category-row', false);
   }
 
   function renderSeancePickerList() {
     var all = OvrykDB.getExercises();
     var q = normalizeSearch(seancePickerState.search.trim());
     var filtered = all.filter(function (ex) {
+      if (!isVisibleCategory(ex.category)) return false;
       if (seancePickerState.category !== 'all' && ex.category !== seancePickerState.category) return false;
       if (q && normalizeSearch(ex.name).indexOf(q) === -1) return false;
       return true;
@@ -16127,9 +15394,28 @@
        départ, envoi en ligne) ni laisser la séance affichée après coup. */
     try { downloadOvrykExport(); } catch (e) { /* l'export est un bonus, jamais bloquant pour la séance */ }
 
+    /* v165 : dernière série faite à une charge différente de la charge
+       prévue (plannedPercent1rm, posé par shiftCycleSessionSets). Jamais
+       après un test soumis ni sur une semaine de test. */
+    var adjustPrompts = [];
+    var seenAdjust = {};
+    activeSession.exercises.forEach(function (sex) {
+      if (!sex.cycleIdUsed || seenAdjust[sex.exerciseId] || cycleTestSubmittedIds[sex.exerciseId]) return;
+      var weeks = FORCE_CYCLES[sex.cycleIdUsed];
+      if (!weeks || !weeks[sex.cycleWeekUsed - 1] || weeks[sex.cycleWeekUsed - 1].isTestWeek) return;
+      var doneSets = sex.sets.filter(function (s) { return s.done && !s.warmup; });
+      var last = doneSets[doneSets.length - 1];
+      if (!last || last.plannedPercent1rm == null) return;
+      var diffKg = computeWeightFromPercent(sex.oneRepMaxSnapshot, last.percent1rm) - computeWeightFromPercent(sex.oneRepMaxSnapshot, last.plannedPercent1rm);
+      if (!diffKg) return;
+      seenAdjust[sex.exerciseId] = true;
+      adjustPrompts.push({ exerciseId: sex.exerciseId, name: sex.exerciseName, cycleId: sex.cycleIdUsed, fromWeek: sex.cycleWeekUsed + 1, diffKg: diffKg });
+    });
+
     var finishedId = activeSession.id;
     activeSession = null;
     showSeanceStart();
+    askCycleAdjustments(adjustPrompts);
 
     /* lot 16, livraison 5 : envoi en ligne éventuel, après tout le reste
        (séance enregistrée, cycles avancés, écran affiché), hors de cette
@@ -16137,6 +15423,33 @@
     setTimeout(function () {
       try { maybeAutoCloudUpload(finishedId); } catch (e) { /* jamais bloquant pour la séance */ }
     }, 0);
+  }
+
+  /* v165 : une confirmation par mouvement, l'une après l'autre. Non : rien
+     ne change. Oui : écart en points de % du 1RM du cycle, à partir de la
+     semaine suivante. Ignoré si le cycle a changé entre temps ou s'il ne
+     reste que le test. */
+  function askCycleAdjustments(prompts) {
+    var next = prompts.shift();
+    if (!next) return;
+    var cycle = OvrykDB.getForceCycle(next.exerciseId);
+    var weeks = cycle ? FORCE_CYCLES[cycle.cycle_actif] : null;
+    var hasRemaining = !!weeks && weeks.slice(next.fromWeek - 1).some(function (w) { return !w.isTestWeek; });
+    if (!cycle || cycle.cycle_actif !== next.cycleId || cycle.en_attente_de_validation || !(cycle.one_rm_actuel > 0) || !hasRemaining) {
+      askCycleAdjustments(prompts);
+      return;
+    }
+    var label = (next.diffKg > 0 ? '+' : '−') + formatKgFr(Math.abs(next.diffKg)) + ' kg';
+    showConfirmModal(
+      next.name + ' : ' + label + ' sur la dernière série. Appliquer cet écart aux prochaines semaines de ce cycle ?',
+      function () {
+        OvrykDB.setForceCycleAdjustment(next.exerciseId, Math.round(next.diffKg / cycle.one_rm_actuel * 10000) / 100, next.fromWeek);
+        askCycleAdjustments(prompts);
+      },
+      function () { askCycleAdjustments(prompts); },
+      'Oui',
+      'Non'
+    );
   }
 
   document.getElementById('seance-cancel-btn').addEventListener('click', cancelActiveSession);
@@ -16840,54 +16153,10 @@
   /* ============================================================
      PROGRESSION — weekly volume by muscle group + per-exercise detail
   ============================================================ */
-  var PROGRESSION_GROUPS = [
-    { key: 'pecs', label: 'Pecs' },
-    { key: 'dos', label: 'Dos' },
-    { key: 'epaules', label: 'Épaules' },
-    { key: 'bras', label: 'Bras' },
-    { key: 'quadriceps', label: 'Quadriceps' },
-    { key: 'ischios', label: 'Ischios' },
-    { key: 'fessiers', label: 'Fessiers' },
-    { key: 'mollets', label: 'Mollets' },
-    { key: 'abdominaux', label: 'Abdominaux' }
-  ];
 
-  var DEFAULT_TARGETS = {
-    pecs: 12, dos: 12, epaules: 11, bras: 12,
-    quadriceps: 3, ischios: 3, fessiers: 3, mollets: 8, abdominaux: 9
-  };
 
-  var JAMBES_GROUP_MAP = {
-    'ex-presse-a-cuisses': 'quadriceps',
-    'ex-fentes-halteres': 'quadriceps',
-    'ex-fentes-marchees': 'quadriceps',
-    'ex-extension-des-jambes': 'quadriceps',
-    'ex-squat-gobelet': 'quadriceps',
-    'ex-leg-curl-allonge': 'ischios',
-    'ex-leg-curl-assis': 'ischios',
-    'ex-souleve-de-terre-roumain-halteres': 'ischios',
-    'ex-hip-thrust-barre': 'fessiers',
-    'ex-mollets-debout': 'mollets'
-  };
 
-  var NUM_WEEKS_SHOWN = 6;
-  var weekWindowOffset = 0;
-  var currentGroupKey = null;
-  var currentGroupLabel = null;
   var exerciseDetailOrigin = 'main';
-
-  function getProgressionGroup(exercise) {
-    if (!exercise) return null;
-    switch (exercise.category) {
-      case 'Pecs': return 'pecs';
-      case 'Dos': return 'dos';
-      case 'Épaules': return 'epaules';
-      case 'Bras': return 'bras';
-      case 'Abdos': return 'abdominaux';
-      case 'Jambes': return JAMBES_GROUP_MAP[exercise.id] || 'quadriceps';
-      default: return null;
-    }
-  }
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -16926,108 +16195,6 @@
 
   function round05(n) { return Math.round(n * 2) / 2; }
 
-  /* lot 14, livraison 1 : lecture seule. Ancien ensureMuscleGroupTargets
-     écrivait les valeurs par défaut dans les réglages dès qu'un objectif
-     manquait, à l'ouverture de Réglages et de Progrès. La valeur lue est
-     la même (stockée si elle existe, sinon DEFAULT_TARGETS, un 0 stocké
-     est gardé) ; l'écriture n'a plus lieu qu'au premier changement d'un
-     objectif (changeMuscleGroupTarget), qui écrit alors l'objet complet,
-     exactement l'état que l'ancien code produisait. */
-  function getMuscleGroupTargets() {
-    var stored = OvrykDB.getSettings().muscleGroupTargets || {};
-    var targets = {};
-    PROGRESSION_GROUPS.forEach(function (g) {
-      targets[g.key] = stored[g.key] != null ? stored[g.key] : DEFAULT_TARGETS[g.key];
-    });
-    return targets;
-  }
-
-  /* ============================================================
-     PROFIL — weekly goals card (steppers) + notifications card
-     (toggles). Goals edit the same settings.muscleGroupTargets that
-     drives the Progression bars, so both stay in sync.
-  ============================================================ */
-  function buildStepperRow(label, value, onChange) {
-    var row = document.createElement('div');
-    row.className = 'profile-stepper-row';
-
-    var labelEl = document.createElement('span');
-    labelEl.className = 'profile-row-label';
-    labelEl.textContent = label;
-
-    var stepper = document.createElement('div');
-    stepper.className = 'profile-stepper';
-
-    var minusBtn = document.createElement('button');
-    minusBtn.type = 'button';
-    minusBtn.className = 'profile-stepper-btn';
-    minusBtn.setAttribute('aria-label', 'Diminuer');
-    minusBtn.textContent = '−';
-    minusBtn.addEventListener('click', function () { onChange(-1); });
-
-    var valueEl = document.createElement('span');
-    valueEl.className = 'profile-stepper-value mono';
-    valueEl.textContent = String(value);
-
-    var plusBtn = document.createElement('button');
-    plusBtn.type = 'button';
-    plusBtn.className = 'profile-stepper-btn';
-    plusBtn.setAttribute('aria-label', 'Augmenter');
-    plusBtn.textContent = '+';
-    plusBtn.addEventListener('click', function () { onChange(1); });
-
-    stepper.appendChild(minusBtn);
-    stepper.appendChild(valueEl);
-    stepper.appendChild(plusBtn);
-    row.appendChild(labelEl);
-    row.appendChild(stepper);
-    return row;
-  }
-
-  /* écrit l'objet complet des objectifs (valeurs lues, dont les valeurs
-     par défaut) avec le seul groupe modifié : même état qu'avant la
-     livraison 1, mais seulement quand on change un objectif. */
-  function changeMuscleGroupTarget(groupKey, delta) {
-    var targets = getMuscleGroupTargets();
-    var v = (targets[groupKey] || 0) + delta;
-    targets[groupKey] = v < 0 ? 0 : v;
-    var settings = OvrykDB.getSettings();
-    settings.muscleGroupTargets = targets;
-    OvrykDB.saveSettings(settings);
-  }
-
-  /* "Objectifs hebdomadaires" : ligne repliée par défaut, qui déplie les
-     9 compteurs. État en mémoire seulement (jamais enregistré). */
-  var profileGoalsExpanded = false;
-
-  function setProfileGoalsExpanded(expanded) {
-    profileGoalsExpanded = !!expanded;
-    renderProfileGoalsCard();
-  }
-
-  function renderProfileGoalsCard() {
-    var targets = getMuscleGroupTargets();
-    var list = document.getElementById('profile-goals-list');
-    var toggle = document.getElementById('profile-goals-toggle');
-    var total = PROGRESSION_GROUPS.reduce(function (sum, g) { return sum + (targets[g.key] || 0); }, 0);
-    document.getElementById('profile-goals-summary').textContent = total + (total > 1 ? ' séries' : ' série');
-    toggle.setAttribute('aria-expanded', profileGoalsExpanded ? 'true' : 'false');
-    toggle.classList.toggle('is-open', profileGoalsExpanded);
-    list.hidden = !profileGoalsExpanded;
-    list.innerHTML = '';
-    if (!profileGoalsExpanded) return;
-    PROGRESSION_GROUPS.forEach(function (g) {
-      list.appendChild(buildStepperRow(g.label, targets[g.key], function (delta) {
-        changeMuscleGroupTarget(g.key, delta);
-        renderProfileGoalsCard();
-        renderProgressionGroups();
-      }));
-    });
-  }
-
-  document.getElementById('profile-goals-toggle').addEventListener('click', function () {
-    setProfileGoalsExpanded(!profileGoalsExpanded);
-  });
 
   /* lot 14 : seul "Repos terminé" est affiché, c'est le seul réglage lu
      (sendRestTimerNotification, startRestTimer). "Rappel de séance" et
@@ -17116,89 +16283,14 @@
   /* lot 13, livraison 3 : réglage de décharge de la muscu. Masqué sans
      cycle d'haltérophilie actif (la valeur stockée n'est jamais touchée).
      Lecture seule à l'affichage, écriture au changement de choix. */
-  var DELOAD_MODE_CHOICES = [
-    { key: 'off', label: 'Aucune', note: 'Les séances de muscu ne changent jamais.' },
-    { key: 'auto', label: 'Automatique', note: 'En semaine allégée d\u2019un cycle d\u2019haltérophilie, chaque exercice de muscu perd un tiers de ses séries (3 deviennent 2), charges inchangées. Bouton Ignorer dans la séance.' },
-    { key: 'manual', label: 'Manuelle', note: 'Un bouton Alléger cette séance apparaît dans la séance de muscu en cours. Même allègement, bouton Ignorer pour revenir.' }
-  ];
-
-  function renderProfileDeloadCard() {
-    var section = document.getElementById('profile-deload-section');
-    if (!hasActiveHalteroCycle()) { section.hidden = true; return; }
-    var mode = getDeloadMuscuMode();
-    var row = document.getElementById('profile-deload-mode');
-    row.innerHTML = '';
-    DELOAD_MODE_CHOICES.forEach(function (choice) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'deload-mode-btn' + (choice.key === mode ? ' is-active' : '');
-      btn.setAttribute('role', 'radio');
-      btn.setAttribute('aria-checked', choice.key === mode ? 'true' : 'false');
-      btn.textContent = choice.label;
-      btn.addEventListener('click', function () {
-        if (getDeloadMuscuMode() === choice.key) return;
-        var settings = OvrykDB.getSettings();
-        settings.deloadMuscuMode = choice.key;
-        OvrykDB.saveSettings(settings);
-        renderProfileDeloadCard();
-      });
-      row.appendChild(btn);
-    });
-    document.getElementById('profile-deload-note').textContent =
-      DELOAD_MODE_CHOICES.filter(function (c) { return c.key === mode; })[0].note;
-    section.hidden = false;
-  }
-
-  function computeWeeklySeriesCounts() {
-    var counts = {};
-    OvrykDB.getSessions().forEach(function (session) {
-      var wk = weekKeyOf(session.date);
-      session.exercises.forEach(function (sex) {
-        var exercise = OvrykDB.getExerciseById(sex.exerciseId);
-        var group = getProgressionGroup(exercise);
-        if (!group) return;
-        var doneCount = sex.sets.filter(function (s) { return s.done; }).length;
-        if (doneCount === 0) return;
-        counts[group] = counts[group] || {};
-        counts[group][wk] = (counts[group][wk] || 0) + doneCount;
-      });
-    });
-    return counts;
-  }
-
-  function getWeekWindow() {
-    var currentStart = startOfWeek(new Date());
-    var weeks = [];
-    for (var i = NUM_WEEKS_SHOWN - 1; i >= 0; i--) {
-      weeks.push(addDays(currentStart, -7 * (i + weekWindowOffset)));
-    }
-    return weeks;
-  }
 
   /* ---- targets panel ---- */
   /* ---- main groups view ---- */
+  /* v175 : Lifting seul. Les rangées par groupe musculaire, la navigation
+     par semaines et les objectifs hebdomadaires sont masqués (le calcul
+     par groupe, getMuscleGroupTargets et muscleGroupTargets restent en
+     place, rien n'est effacé). */
   function renderProgressionGroups() {
-    var targets = getMuscleGroupTargets();
-    var counts = computeWeeklySeriesCounts();
-    var weeks = getWeekWindow();
-    var currentWk = weekKeyOf(new Date());
-
-    document.getElementById('progression-week-range').textContent =
-      formatShortDate(weeks[0]) + ' – ' + formatShortDate(weeks[weeks.length - 1]);
-    document.getElementById('progression-weeks-next').disabled = weekWindowOffset === 0;
-
-    var rowsEl = document.getElementById('progression-group-rows');
-    rowsEl.innerHTML = '';
-
-    PROGRESSION_GROUPS.forEach(function (g) {
-      var target = targets[g.key] || 0;
-      var weeklyActuals = weeks.map(function (w) {
-        return (counts[g.key] && counts[g.key][weekKeyOf(w)]) || 0;
-      });
-      var currentActual = (counts[g.key] && counts[g.key][currentWk]) || 0;
-      rowsEl.appendChild(buildGroupRow(g, target, weeks, weeklyActuals, currentActual, currentWk));
-    });
-
     var liftingListEl = document.getElementById('progression-lifting-list');
     liftingListEl.innerHTML = '';
     var liftingExercises = OvrykDB.getExercises()
@@ -17207,69 +16299,6 @@
     liftingExercises.forEach(function (ex) {
       liftingListEl.appendChild(buildProgressionExerciseRow(ex, 'main'));
     });
-  }
-
-  function buildGroupRow(g, target, weeks, weeklyActuals, currentActual, currentWk) {
-    var row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'mgroup-row';
-
-    var header = document.createElement('div');
-    header.className = 'mgroup-header';
-    var name = document.createElement('span');
-    name.className = 'mgroup-name';
-    name.textContent = g.label;
-    var current = document.createElement('span');
-    current.className = 'mgroup-current';
-    var hit = target > 0 && currentActual >= target;
-    current.innerHTML = '<span class="' + (hit ? 'hit' : '') + '">' + currentActual + ' / ' + target + '</span> séries · sem.';
-    header.appendChild(name);
-    header.appendChild(current);
-    row.appendChild(header);
-
-    var weeksWrap = document.createElement('div');
-    weeksWrap.className = 'mgroup-weeks';
-    var scaleMax = Math.max(target * 1.3, Math.max.apply(null, weeklyActuals.concat([1])));
-
-    weeks.forEach(function (w, idx) {
-      var actual = weeklyActuals[idx];
-      var isCurrent = weekKeyOf(w) === currentWk;
-      weeksWrap.appendChild(buildWeekBarCol(actual, target, scaleMax, w, isCurrent));
-    });
-    row.appendChild(weeksWrap);
-
-    row.addEventListener('click', function () { openGroupDetail(g.key, g.label); });
-    return row;
-  }
-
-  function buildWeekBarCol(actual, target, scaleMax, weekDate, isCurrent) {
-    var col = document.createElement('div');
-    col.className = 'week-bar-col';
-
-    var track = document.createElement('div');
-    track.className = 'week-bar-track';
-    var trackHeightPx = 56;
-
-    /* light accent tint for every week, full accent only for the current
-       one — matches the V1 design's bar treatment; the target tick still
-       marks the goal line without needing a second fill color */
-    var fillH = scaleMax > 0 ? (actual / scaleMax) * trackHeightPx : 0;
-    var fillDiv = document.createElement('div');
-    fillDiv.className = 'week-bar-fill' + (isCurrent ? ' is-current' : '');
-    fillDiv.style.height = fillH + 'px';
-    track.appendChild(fillDiv);
-
-    if (target > 0 && target <= scaleMax) {
-      var tick = document.createElement('div');
-      tick.className = 'week-bar-target-tick';
-      tick.style.bottom = ((target / scaleMax) * trackHeightPx) + 'px';
-      track.appendChild(tick);
-    }
-
-    /* no date label / "Actu." tag under the bar — out of spec; the week
-       navigator at the top of the screen is the only time reference */
-    col.appendChild(track);
-    return col;
   }
 
   function countSessionsForExercise(exerciseId) {
@@ -17305,44 +16334,6 @@
     });
     return row;
   }
-
-  /* ---- group detail view ---- */
-  function openGroupDetail(groupKey, groupLabel) {
-    currentGroupKey = groupKey;
-    currentGroupLabel = groupLabel;
-    document.getElementById('progression-groups-view').hidden = true;
-    document.getElementById('progression-group-detail-view').hidden = false;
-    document.getElementById('progression-exercise-detail-view').hidden = true;
-    renderGroupDetail();
-    scrollMainToTop();
-  }
-
-  function renderGroupDetail() {
-    document.getElementById('group-detail-title').textContent = currentGroupLabel;
-    var listEl = document.getElementById('group-detail-exercise-list');
-    listEl.innerHTML = '';
-
-    var exercises = OvrykDB.getExercises()
-      .filter(function (e) { return getProgressionGroup(e) === currentGroupKey; })
-      .sort(function (a, b) { return a.name.localeCompare(b.name, 'fr'); });
-
-    if (exercises.length === 0) {
-      listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
-        '<h2>Aucun exercice</h2><p>Aucun exercice du catalogue n\'est rattaché à ce groupe.</p></div>';
-      return;
-    }
-
-    exercises.forEach(function (ex) {
-      listEl.appendChild(buildProgressionExerciseRow(ex, 'group'));
-    });
-  }
-
-  document.getElementById('group-detail-back-btn').addEventListener('click', function () {
-    document.getElementById('progression-group-detail-view').hidden = true;
-    document.getElementById('progression-groups-view').hidden = false;
-    renderProgressionGroups();
-    scrollMainToTop();
-  });
 
   /* ---- exercise detail view ---- */
   /* lot 18, livraison 2b : un enregistrement pour plusieurs cartes du même
@@ -17621,19 +16612,6 @@
         selected: pendingMode === 'force',
         onSelect: function () { exerciseTypePageState.pendingMode = 'force'; renderExerciseTypePage(); }
       }));
-      body.appendChild(buildExerciseTypeCard({
-        title: 'Accessoire et muscu',
-        sub: 'Développé couché, tractions, gainage',
-        meta: 'Double progression · Reps comptées · Repos ' + formatRestPickerLabel(restByType.muscu),
-        selectable: false,
-        selected: false,
-        locked: true
-      }));
-      var lockedNote = document.createElement('p');
-      lockedNote.className = 'exercise-type-note';
-      lockedNote.textContent = 'Cet exercice est un mouvement : il pilote un cycle ou du travail technique, pas la double progression.';
-      body.appendChild(lockedNote);
-
       var cycle = OvrykDB.getForceCycle(exercise.id);
       var resultBox = document.createElement('div');
       resultBox.className = 'exercise-type-result';
@@ -17654,18 +16632,6 @@
           '</div>';
       }
       body.appendChild(resultBox);
-    } else {
-      body.appendChild(buildExerciseTypeCard({
-        title: 'Accessoire et muscu',
-        sub: 'Développé couché, tractions, gainage',
-        meta: 'Double progression · Reps comptées · Repos ' + formatRestPickerLabel(restByType.muscu),
-        selectable: false,
-        selected: true
-      }));
-      var muscuNote = document.createElement('p');
-      muscuNote.className = 'exercise-type-note';
-      muscuNote.textContent = 'Cet exercice utilise la double progression (R5) : charge et repos classiques, pas de cycle ni de pourcentage du 1RM.';
-      body.appendChild(muscuNote);
     }
 
     document.getElementById('exercise-type-save-btn').hidden = !isLifting;
@@ -17957,9 +16923,6 @@
       var built = buildSessionExerciseFromRex(routine, rex, nextGym, now, lastSession);
       built.groupId = sex.groupId || null;
       built.groupType = sex.groupType || null;
-      /* allègement déjà appliqué à ce créneau : appliqué de même à la
-         nouvelle carte (même source). */
-      if (sex.deload && sex.deloadSource) applyMuscuDeload({ exercises: [built] }, sex.deloadSource);
       return built;
     });
   }
@@ -18390,7 +17353,6 @@
     if (!exercise) return;
 
     document.getElementById('progression-groups-view').hidden = true;
-    document.getElementById('progression-group-detail-view').hidden = true;
     document.getElementById('progression-exercise-detail-view').hidden = false;
     scrollMainToTop();
 
@@ -18537,10 +17499,7 @@
 
   document.getElementById('exercise-detail-back-btn').addEventListener('click', function () {
     document.getElementById('progression-exercise-detail-view').hidden = true;
-    if (exerciseDetailOrigin === 'group' && currentGroupKey) {
-      document.getElementById('progression-group-detail-view').hidden = false;
-      renderGroupDetail();
-    } else if (exerciseDetailOrigin === 'exercices') {
+    if (exerciseDetailOrigin === 'exercices') {
       /* lot 10 : la fiche est accessible depuis l'onglet Exercices — revient
          sur cet onglet au lieu de Progrès, même principe que le cas
          "group" ci-dessus (setActiveView gère déjà tout l'affichage et le
@@ -18554,22 +17513,6 @@
   });
 
   /* ---- wiring ---- */
-  document.getElementById('progression-targets-toggle').addEventListener('click', function () {
-    setActiveView('profil');
-    setProfileGoalsExpanded(true);
-    var card = document.getElementById('profile-goals-card');
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  document.getElementById('progression-weeks-prev').addEventListener('click', function () {
-    weekWindowOffset += 1;
-    renderProgressionGroups();
-  });
-  document.getElementById('progression-weeks-next').addEventListener('click', function () {
-    if (weekWindowOffset > 0) {
-      weekWindowOffset -= 1;
-      renderProgressionGroups();
-    }
-  });
 
   renderProgressionGroups();
 
@@ -18591,7 +17534,7 @@
 
   function estimateRoutineDurationMinutes(routine) {
     var totalSeconds = 0;
-    routine.exercises.forEach(function (rex) {
+    getVisibleRexList(routine).forEach(function (rex) {
       var restSeconds = rex.restSeconds || 90;
       totalSeconds += rex.sets.length * (restSeconds + 40);
     });
@@ -18618,6 +17561,9 @@
     session.exercises.forEach(function (sex) {
       /* lecture tolérante : un exercice sans liste de séries compte zéro (rien n'est réécrit) */
       if (!Array.isArray(sex.sets)) return;
+      /* v175 : volume du Lifting seul ; les séries muscu restent dans la séance */
+      var category = sex.category || (OvrykDB.getExerciseById(sex.exerciseId) || {}).category;
+      if (!isVisibleCategory(category)) return;
       sex.sets.forEach(function (set) { if (set.done) volume += computeSetVolume(sex, set); });
     });
     return volume;
@@ -18628,7 +17574,7 @@
      once every routine in the rotation has a session, this naturally cycles
      through them instead of ever repeating today's routine tomorrow. */
   function computeNextRoutine() {
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     if (routines.length === 0) return null;
     var scored = routines.map(function (r) {
       var last = getLastCompletedSessionForRoutine(r.id);
@@ -18650,7 +17596,6 @@
     if (sourceRoutine) {
       var badges = getRoutineCycleBadges(sourceRoutine);
       if (badges.halterophile) badgesEl.innerHTML += '<span class="day-badge-tag is-halterophilie">Haltéro</span>';
-      if (badges.muscu) badgesEl.innerHTML += '<span class="day-badge-tag is-muscu">Muscu</span>';
     }
 
     document.getElementById('dash-session-title').textContent = session.routineName || 'Séance libre';
@@ -18683,7 +17628,8 @@
      construirait maintenant (même calcul que getPlannedSessionItems :
      cycle, mode de base, reprise et double progression, allègement,
      salle), sans rien écrire. État A : au moins un mouvement piloté par
-     un cycle (cycleWeekUsed). État B : muscu pure. ---- */
+     un cycle (cycleWeekUsed). État B : Lifting sans cycle (v177, plus de
+     muscu pure ni de badge Muscu à l'Accueil). ---- */
   var DASH_VOLUME_SCALE = 20;
   var DASH_ARROW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13,6 19,12 13,18"/></svg>';
 
@@ -18796,39 +17742,6 @@
     center.hidden = false;
   }
 
-  /* volume de la semaine des groupes travaillés aujourd'hui : séries
-     validées cette semaine (computeWeeklySeriesCounts, comme Progrès)
-     plus les séries de la séance construite. Échelle fixe de 20 séries.
-     État B seulement, dans sa propre carte sous "Prochaine séance". */
-  function renderDashVolumeCard(session) {
-    var card = document.getElementById('dash-volume-card');
-    var added = {}, order = [];
-    session.exercises.forEach(function (sex) {
-      var group = getProgressionGroup(OvrykDB.getExerciseById(sex.exerciseId));
-      if (!group) return;
-      if (!(group in added)) { added[group] = 0; order.push(group); }
-      added[group] += getDashWorkSets(sex).length;
-    });
-    if (!order.length) { card.hidden = true; card.innerHTML = ''; return; }
-    var counts = computeWeeklySeriesCounts();
-    var wk = weekKeyOf(new Date());
-    var rows = order.map(function (group) {
-      var label = (PROGRESSION_GROUPS.filter(function (g) { return g.key === group; })[0] || { label: group }).label;
-      var doneCount = (counts[group] && counts[group][wk]) || 0;
-      var donePct = Math.min(100, doneCount / DASH_VOLUME_SCALE * 100);
-      var addPct = Math.min(100 - donePct, added[group] / DASH_VOLUME_SCALE * 100);
-      return '<div class="dash-volume-row">' +
-        '<span class="dash-volume-label">' + escapeHTML(label) + '</span>' +
-        '<span class="dash-volume-bar" role="img" aria-label="' + escapeHTML(label + ' : ' + doneCount + ' séries faites cette semaine, ' + added[group] + ' de plus aujourd\'hui') + '">' +
-        '<span class="dash-volume-done" style="width:' + donePct.toFixed(1) + '%"></span>' +
-        '<span class="dash-volume-add" style="left:' + donePct.toFixed(1) + '%;width:' + addPct.toFixed(1) + '%"></span></span>' +
-        '<span class="dash-volume-value" aria-hidden="true">' + doneCount + ' <span class="dash-volume-plus">+' + added[group] + '</span></span>' +
-        '</div>';
-    }).join('');
-    card.innerHTML = '<div class="dash-volume-head"><span class="dash-volume-title">Volume de la semaine</span><span class="dash-volume-unit">séries</span></div>' + rows;
-    card.hidden = false;
-  }
-
   /* cartes "Au programme" : mêmes classes que l'ancienne liste
      (dash-session-ex-row, -name, -sub, -value). Une carte de cycle ouvre
      le détail du cycle (lot 12), lecture seule ; les autres sont inertes. */
@@ -18876,7 +17789,7 @@
      7 jours à venir. Masquée si aucune routine n'a de jour. */
   function renderDashNextSession() {
     var card = document.getElementById('dash-next-session');
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var todayNum = currentWeekdayNum();
     var found = null;
     for (var offset = 1; offset <= 7 && !found; offset++) {
@@ -18910,7 +17823,6 @@
     var startGym = getSeanceStartGym();
     var session = buildSessionFromRoutine(routine, startGym);
     var cycleSex = session.exercises.filter(function (sex) { return sex.cycleWeekUsed != null; })[0] || null;
-    var hasLifting = session.exercises.some(function (sex) { return sex.category === 'Lifting'; });
     var cardEl = document.getElementById('dash-session-card');
     cardEl.classList.toggle('is-cycle-day', !!cycleSex);
     cardEl.classList.toggle('is-muscu-day', !cycleSex);
@@ -18918,7 +17830,7 @@
     var badgesEl = document.getElementById('dash-session-badges');
     var chip = cycleSex
       ? cycleLabel(cycleSex.cycleIdUsed) + ' · Semaine ' + cycleSex.cycleWeekUsed + ' sur ' + cycleLength(cycleSex.cycleIdUsed)
-      : (hasLifting ? 'Sans cycle' : 'Muscu pure · Sans cycle');
+      : 'Sans cycle';
     badgesEl.innerHTML = '<span class="dash-hero-chip">' + escapeHTML(chip) + '</span>';
 
     if (cycleSex) {
@@ -18939,7 +17851,6 @@
       center.hidden = true;
       center.innerHTML = '';
       renderDashNextSession();
-      renderDashVolumeCard(session);
     }
 
     renderDashProgramme(routine, session);
@@ -18985,12 +17896,11 @@
     var emptyEl = document.getElementById('dash-hero');
     var cardEl = document.getElementById('dash-session-card');
     var panelEl = document.getElementById('dash-day-panel');
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     /* "Au programme", "Prochaine séance" et le volume n'existent qu'avec la
        carte du jour (renderDashboardSessionCardPlan les réaffiche) */
     document.getElementById('dash-programme').hidden = true;
     document.getElementById('dash-next-session').hidden = true;
-    document.getElementById('dash-volume-card').hidden = true;
 
     if (routines.length === 0) {
       emptyEl.hidden = false;
@@ -19040,7 +17950,7 @@
   function renderDashboardDayPanel(day) {
     var panel = document.getElementById('dash-day-panel');
     var todayNum = currentWeekdayNum();
-    var routines = OvrykDB.getRoutines().filter(function (r) {
+    var routines = getVisibleRoutines().filter(function (r) {
       return r.weekdays && r.weekdays.indexOf(day) !== -1;
     });
     panel.innerHTML = '';
@@ -19067,7 +17977,7 @@
      faites, sans "/N". */
   function renderDashboardWeekSummary() {
     var tilesEl = document.getElementById('dash-week-tiles');
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     if (routines.length === 0) { tilesEl.hidden = true; return; }
 
     var weekStart = startOfWeek(new Date());
@@ -19099,7 +18009,7 @@
   function renderDashboardWeekStrip(containerId, selectedDay) {
     var el = document.getElementById(containerId);
     el.innerHTML = '';
-    var routines = OvrykDB.getRoutines();
+    var routines = getVisibleRoutines();
     var sessions = OvrykDB.getSessions();
     var monday = startOfWeek(new Date());
     var today = new Date();
@@ -19370,7 +18280,7 @@
     var blocker = getBackupBlocker(payload);
     if (blocker) {
       showDataIOStatus('Export impossible : ' + blocker, true);
-      return;
+      return false;
     }
     var json = JSON.stringify(payload, null, 2);
     var blob = new Blob([json], { type: 'application/json' });
@@ -19390,6 +18300,7 @@
     renderDataSafetyRows();
 
     showDataIOStatus('Export téléchargé.', false);
+    return true;
   }
 
   /* ============================================================
@@ -19539,6 +18450,157 @@
     return null;
   }
 
+
+  /* ============================================================
+     SUPPRESSION DE LA MUSCU (v178). L'app ne garde que le Lifting.
+     * purgeMuscuFromData : fonction pure, ne modifie pas son argument.
+       Garde tout ce qui touche un exercice Lifting (charges réelles de
+       l'historique comprises) ; retire les exercices hors Lifting (créés
+       par toi compris), les routines 100 % muscu, les lignes muscu des
+       routines mixtes, les séances 100 % muscu, les séries muscu des
+       séances mixtes, les cycles d'un exercice hors Lifting et les
+       réglages muscu.
+     * runMuscuPurgeIfNeeded : une seule fois (drapeau ovryk.muscuPurge).
+       Chiffres exacts, ta confirmation, export JSON téléchargé, copie de
+       sécurité IndexedDB (annulable depuis Réglages), puis écriture et
+       rechargement. Sans ton accord rien n'est supprimé.
+     * validateBackupFile applique la même fonction à tout ce qui entre
+       (fichier importé, sauvegarde en ligne) : une ancienne sauvegarde ne
+       ramène pas la muscu.
+     ============================================================ */
+  var MUSCU_PURGE_FLAG_KEY = 'ovryk.muscuPurge';
+  var MUSCU_SETTING_KEYS = ['muscleGroupTargets', 'defaultRepRange', 'deloadMuscuMode'];
+
+  function purgeMuscuFromData(data) {
+    var counts = { exercises: 0, routines: 0, routineLines: 0, sessions: 0, sessionLines: 0, sets: 0, cycles: 0, settings: 0 };
+    var liftIds = {};
+    var exercises = data.exercises.filter(function (ex) {
+      if (ex && ex.category === 'Lifting') { liftIds[ex.id] = true; return true; }
+      counts.exercises++;
+      return false;
+    });
+
+    function shallowCopy(obj) {
+      var copy = {};
+      for (var k in obj) { if (Object.prototype.hasOwnProperty.call(obj, k)) copy[k] = obj[k]; }
+      return copy;
+    }
+
+    var routines = [];
+    data.routines.forEach(function (r) {
+      var kept = r.exercises.filter(function (rex) { return liftIds[rex.exerciseId]; });
+      if (r.exercises.length > 0 && kept.length === 0) { counts.routines++; return; }
+      if (kept.length === r.exercises.length) { routines.push(r); return; }
+      counts.routineLines += r.exercises.length - kept.length;
+      var copy = shallowCopy(r);
+      copy.exercises = kept;
+      routines.push(copy);
+    });
+
+    var sessions = [];
+    data.sessions.forEach(function (sess) {
+      var kept = sess.exercises.filter(function (sex) {
+        return liftIds[sex.exerciseId] || (!sex.exerciseId && sex.category === 'Lifting');
+      });
+      var removed = sess.exercises.filter(function (sex) { return kept.indexOf(sex) === -1; });
+      removed.forEach(function (sex) { counts.sets += sex.sets.length; });
+      counts.sessionLines += removed.length;
+      if (sess.exercises.length > 0 && kept.length === 0) { counts.sessions++; counts.sessionLines -= removed.length; return; }
+      if (removed.length === 0) { sessions.push(sess); return; }
+      var copy = shallowCopy(sess);
+      copy.exercises = kept;
+      sessions.push(copy);
+    });
+
+    var forceCycles = {};
+    var cycleSource = isPlainObject(data.forceCycles) ? data.forceCycles : {};
+    Object.keys(cycleSource).forEach(function (id) {
+      if (liftIds[id]) forceCycles[id] = cycleSource[id]; else counts.cycles++;
+    });
+
+    var settings = isPlainObject(data.settings) ? shallowCopy(data.settings) : data.settings;
+    if (isPlainObject(settings)) {
+      MUSCU_SETTING_KEYS.forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(settings, key)) { delete settings[key]; counts.settings++; }
+      });
+    }
+
+    var out = shallowCopy(data);
+    out.exercises = exercises;
+    out.routines = routines;
+    out.sessions = sessions;
+    out.forceCycles = forceCycles;
+    out.settings = settings;
+    return { data: out, counts: counts };
+  }
+
+  function muscuPurgeTotal(c) {
+    return c.exercises + c.routines + c.routineLines + c.sessions + c.sessionLines + c.sets + c.cycles + c.settings;
+  }
+
+  function showMuscuPurgeMessage(text) {
+    showConfirmModal(text, null, null, 'Compris', false);
+  }
+
+  function runMuscuPurgeIfNeeded() {
+    if (localStorage.getItem(MUSCU_PURGE_FLAG_KEY) !== null) return;
+    var payload = collectAllOvrykData();
+    /* données illisibles : on ne conclut rien, on ne pose pas le drapeau */
+    if (getBackupBlocker(payload)) return;
+    var result = purgeMuscuFromData(payload.data);
+    var c = result.counts;
+    if (muscuPurgeTotal(c) === 0) {
+      localStorage.setItem(MUSCU_PURGE_FLAG_KEY, JSON.stringify({ at: new Date().toISOString(), counts: c }));
+      return;
+    }
+    var items = [
+      c.exercises + ' exercice' + (c.exercises > 1 ? 's' : '') + ' hors Lifting, avec leurs charges, 1RM, départs et réglages',
+      c.routines + ' routine' + (c.routines > 1 ? 's' : '') + ' 100 % muscu',
+      c.routineLines + ' ligne' + (c.routineLines > 1 ? 's' : '') + ' muscu dans des routines mixtes',
+      c.sessions + ' séance' + (c.sessions > 1 ? 's' : '') + ' 100 % muscu de l\'historique',
+      c.sets + ' série' + (c.sets > 1 ? 's' : '') + ' muscu au total (dont ' + c.sessionLines + ' exercice' + (c.sessionLines > 1 ? 's' : '') + ' muscu dans des séances mixtes)'
+    ];
+    showConfirmModal('L\'app ne garde plus que le Lifting. Supprimer définitivement la muscu de cet appareil ?', function () {
+      executeMuscuPurge();
+    }, null, 'Exporter puis supprimer', 'Plus tard', {
+      items: items,
+      note: ['Un export JSON complet est téléchargé avant toute suppression, puis une copie de sécurité est faite dans l\'app (Réglages, Annuler la dernière restauration).',
+        'Le Lifting, ses cycles, ses 1RM et son historique ne changent pas.']
+    });
+  }
+
+  function executeMuscuPurge() {
+    var payload = collectAllOvrykData();
+    if (getBackupBlocker(payload)) {
+      showMuscuPurgeMessage('Les données de cet appareil sont illisibles. Rien n\'a été supprimé.');
+      return;
+    }
+    if (!downloadOvrykExport()) {
+      showMuscuPurgeMessage('L\'export n\'a pas pu être téléchargé. Rien n\'a été supprimé.');
+      return;
+    }
+    saveRestorePoint('Avant la suppression de la muscu', function (err) {
+      if (err) {
+        showMuscuPurgeMessage('La copie de sécurité n\'a pas pu être faite. Rien n\'a été supprimé.');
+        return;
+      }
+      var fresh = collectAllOvrykData();
+      var result = purgeMuscuFromData(fresh.data);
+      var d = result.data;
+      var ok = OvrykDB.saveExercises(d.exercises) !== false;
+      ok = ok && OvrykDB.saveRoutines(d.routines) !== false;
+      ok = ok && OvrykDB.saveSessions(d.sessions) !== false;
+      ok = ok && OvrykDB.saveSettings(isPlainObject(d.settings) ? d.settings : DEFAULT_SETTINGS) !== false;
+      ok = ok && OvrykDB.saveForceCycles(d.forceCycles) !== false;
+      if (!ok) {
+        showMuscuPurgeMessage('Une écriture a échoué. Réglages, Annuler la dernière restauration remet l\'état d\'avant ; l\'export téléchargé contient tout.');
+        return;
+      }
+      localStorage.setItem(MUSCU_PURGE_FLAG_KEY, JSON.stringify({ at: new Date().toISOString(), counts: result.counts }));
+      window.location.reload();
+    });
+  }
+
   /* fichier lu : { error } ou { data, fileSummary, exportedAt }.
      N'écrit rien. Ancien format brut (les listes à la racine) accepté comme
      l'import d'avant ce lot. */
@@ -19572,10 +18634,16 @@
         (crash.blocksStart ? ' Il empêcherait l’app de démarrer.' : ' Une sauvegarde faite par Ovryk en a toujours un.') +
         ' Rien n’a été importé.' };
     }
+    /* v178 : la muscu n'entre plus, ni par fichier ni par la sauvegarde en
+       ligne. Le fichier d'origine n'est pas touché. */
+    var stripped = purgeMuscuFromData(data);
+    data = stripped.data;
+    if (getBackupShapeError(data) === 'vide') return { error: 'cette sauvegarde ne contient que de la muscu, rien à restaurer. Rien n’a été importé.' };
     return {
       data: data,
       fileSummary: summarizeOvrykData(data),
-      exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null
+      exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null,
+      muscuStripped: stripped.counts
     };
   }
 
@@ -21184,11 +20252,13 @@
 
   setActiveView(initialTarget);
 
+  /* v178 : une seule fois, après le premier rendu de toute l'app */
+  runMuscuPurgeIfNeeded();
 })();
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v171';
+  var APP_VERSION = 'v178';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
