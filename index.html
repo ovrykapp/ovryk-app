@@ -5531,6 +5531,89 @@
     cursor: pointer;
   }
   .rest-ring-btn.is-skip { border-color: var(--accent); color: var(--accent-text); text-transform: uppercase; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5d : chargement par côté, Ajuster la charge,
+     Ajouter une série, crayon de note (maquette Anneaux-Seance).
+     Rendu seulement : aucun calcul de charge ni de disques ne change.
+  ============================================================ */
+  .live-card .live-plate-card {
+    margin: 16px 0 0;
+    padding: 16px;
+    border-radius: 22px;
+    background: var(--glass-faint);
+  }
+  .live-card .live-plate-label {
+    font-family: var(--font-session);
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    color: var(--text-2);
+    margin-bottom: 6px;
+  }
+  .live-card .live-plate-summary { font-family: var(--font-session); font-size: 22px; line-height: 26px; color: var(--text); }
+  .live-card .live-plate-visual { margin-top: 10px; }
+  .live-card .plate { background: var(--glass-2); border: 1.5px solid rgba(245, 245, 247, 0.85); border-radius: 0; }
+  .live-card .haltero-charge-toggle {
+    margin: 12px 0 0;
+    min-height: 56px;
+    border: 1.5px dashed rgba(255, 255, 255, 0.28);
+    border-radius: 24px;
+    color: var(--accent-text);
+    font-family: var(--font-session);
+    font-size: 16px;
+    letter-spacing: 0.06em;
+  }
+  .live-card .live-add-set-btn {
+    margin-top: 8px;
+    min-height: 56px;
+    padding: 0 22px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 24px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-session);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+  .live-card .haltero-note-wrap { margin: 8px 0 0; }
+  .live-card .haltero-note-toggle {
+    width: 56px;
+    height: 56px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 28px;
+    background: transparent;
+    color: var(--text-2);
+  }
+  .live-card .haltero-note-toggle svg { width: 24px; height: 24px; }
+  .live-card .haltero-note-input {
+    background: var(--glass-faint);
+    border: 1px solid var(--glass-border);
+    border-radius: 22px;
+    color: var(--text);
+    font-family: var(--font-session);
+    font-size: 16px;
+  }
+  /* panneau de réglage ouvert (pourcentages, pas de charge) */
+  .live-card .haltero-charge-card { margin: 8px 0 0; padding: 16px; border-radius: 22px; background: var(--glass-faint); }
+  .live-card .haltero-charge-label { font-family: var(--font-session); font-size: 13px; letter-spacing: 0.14em; color: var(--text-2); }
+  .live-card .haltero-charge-kg { font-family: var(--font-num); color: var(--text); }
+  .live-card .haltero-charge-unit { color: var(--text-2); }
+  .live-card .haltero-charge-sub { font-family: var(--font-session); font-size: 15px; color: var(--text-2); }
+  .live-card .haltero-charge-step,
+  .live-card .haltero-percent-pill {
+    min-height: 48px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 16px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-session);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .live-card .haltero-percent-pill.active { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--on-accent); }
 </style>
 </head>
 <body>
@@ -15217,18 +15300,19 @@
 
     frag.appendChild(buildHalteroSetsTable(sex, currentIndex, index));
     if (currentSet && counterMode) frag.appendChild(buildHalteroCounterCard(sex, currentSet));
-    if (currentSet) frag.appendChild(buildHalteroChargeToggle(sex, currentSet));
-
+    /* refonte 5d : même contenu, nouvel ordre (maquette) : chargement par
+       côté, puis Ajuster la charge, puis Ajouter une série, puis le crayon */
     var refSet = currentSet || sex.sets[sex.sets.length - 1];
     if (refSet) {
       var halteroLoadCard = buildEquipmentLoadCard(OvrykDB.getExerciseById(sex.exerciseId),
         computeWeightFromPercent(sex.oneRepMaxSnapshot, refSet.percent1rm));
       if (halteroLoadCard) frag.appendChild(halteroLoadCard);
     }
+    if (currentSet) frag.appendChild(buildHalteroChargeToggle(sex, currentSet));
 
     var addSetBtn = document.createElement('button');
     addSetBtn.type = 'button';
-    addSetBtn.className = 'btn-back';
+    addSetBtn.className = 'btn-back live-add-set-btn';
     addSetBtn.style.width = '100%';
     addSetBtn.textContent = '+ Ajouter une série';
     addSetBtn.addEventListener('click', function () {
@@ -21320,7 +21404,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v188';
+  var APP_VERSION = 'v189';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

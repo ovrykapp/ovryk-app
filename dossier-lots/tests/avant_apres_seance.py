@@ -91,7 +91,47 @@ def run(html, move, test_week):
         ctx.close(); b.close()
     return out
 
+def run_ajust(html):
+    """Back Squat : Ajuster la charge (+2,5 kg puis un pourcentage), + Ajouter une série, toutes les séries validées, fin de séance.
+    Les clics passent par le DOM (texte des boutons) pour ne pas dépendre de la mise en page."""
+    out = {}
+    with sync_playwright() as p:
+        b = p.chromium.launch(); ctx, page, errs = launch(b, html, copy.deepcopy(DATA))
+        page.click('.nav-btn[data-target="dashboard"]'); page.wait_for_timeout(300)
+        page.click('#today-cta'); page.wait_for_timeout(900)
+        jsclick = "(t) => { const b = [...document.querySelectorAll('.live-card.is-open button')].find(x => x.textContent.trim().toLowerCase().includes(t)); if (b) b.click(); return !!b; }"
+        out['ouvre_ajuster'] = page.evaluate(jsclick, 'ajuster la charge'); page.wait_for_timeout(300)
+        out['plus_2_5'] = page.evaluate(jsclick, '+2,5'); page.wait_for_timeout(300)
+        out['pourcentages'] = page.locator('.haltero-percent-pill').count()
+        out['apres_ajust'] = snap_session(json.loads(page.evaluate("() => localStorage.getItem('ovryk.sessions')")) and [s for s in json.loads(page.evaluate("() => localStorage.getItem('ovryk.sessions')")) if s['status'] == 'in_progress'][0])
+        out['ajoute'] = page.evaluate(jsclick, 'ajouter une série'); page.wait_for_timeout(300)
+        out['nb_series'] = len(snap_raw(page)[0]['sets'])
+        out['chargement_par_cote'] = page.locator('text=Chargement par côté').count()
+        for _ in range(40):
+            if not page.evaluate("() => { const c = document.querySelector('.live-card.is-open button.live-set-circle.is-current'); if (c) c.click(); return !!c; }"): break
+            page.wait_for_timeout(200)
+        out['apres_validation'] = [[x.get('done') for x in e['sets']] for e in snap_raw(page)]
+        page.click('#seance-finish-btn'); page.wait_for_timeout(300)
+        if page.is_visible('#confirm-modal-confirm'): page.click('#confirm-modal-confirm'); page.wait_for_timeout(1000)
+        ss = json.loads(page.evaluate("() => localStorage.getItem('ovryk.sessions')"))
+        ids = {x['id'] for x in DATA['sessions']}
+        new = [x for x in ss if x['id'] not in ids and x['status'] == 'completed']
+        out['seance_terminee'] = snap_session(new[-1]) if new else None
+        out['cycles_apres'] = {k: [v['cycle_actif'], v['semaine_actuelle'], v['one_rm_actuel']] for k, v in json.loads(page.evaluate("() => localStorage.getItem('ovryk.forceCycles')")).items()}
+        out['erreurs_js'] = errs
+        ctx.close(); b.close()
+    return out
+
 bad = 0
+ra = run_ajust(A); rb = run_ajust(B)
+same = json.dumps(ra, sort_keys=True) == json.dumps(rb, sort_keys=True)
+print(('ok     ' if same else 'ECHEC  ') + 'Back Squat avec Ajuster la charge et + Ajouter une série : %d séries, relevés identiques avant et après' % ra['nb_series'])
+if not same:
+    bad += 1
+    for k in ra:
+        if json.dumps(ra[k], sort_keys=True) != json.dumps(rb.get(k), sort_keys=True):
+            print('   différence sur', k, '\n   avant :', json.dumps(ra[k])[:300], '\n   après :', json.dumps(rb.get(k))[:300])
+print('   ajusté : %s ; boutons trouvés : %s %s %s' % ([x['kg'] for x in (ra['seance_terminee'] or [{'sets': []}])[0]['sets']], ra['ouvre_ajuster'], ra['plus_2_5'], ra['ajoute']))
 for label, move, tw in [('Back Squat normal', 'Back Squat', False), ('Deadlift normal', 'Deadlift', False), ('Back Squat semaine de test', 'Back Squat', True)]:
     ra = run(A, move, tw); rb = run(B, move, tw)
     same = json.dumps(ra, sort_keys=True) == json.dumps(rb, sort_keys=True)
