@@ -5216,6 +5216,91 @@
   .movement-row-meta { color: var(--text-2); text-align: right; font-size: 14px; }
   .movement-row-bar { display: block; height: 4px; border-radius: 2px; background: var(--glass-border); }
   .movement-row-fill { display: block; height: 4px; border-radius: 2px; background: var(--accent); }
+
+  /* ============================================================
+     REFONTE DESIGN, ÉTAPE 3 : écran Cycles (maquette Cycle) et page
+     Nouveau cycle.
+  ============================================================ */
+  .cycles-sub { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+  #view-routine .programme-title-row { align-items: flex-start; gap: 8px; }
+  #view-routine .view-header h1 { font-size: 34px; }
+  .cycles-picker {
+    display: flex;
+    gap: 0;
+    padding: 4px;
+    margin-bottom: 14px;
+    border-radius: 22px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cycles-picker::-webkit-scrollbar { display: none; }
+  .cycles-picker[hidden], .cycles-note[hidden], .cycles-test-card[hidden], .cycles-actions[hidden] { display: none; }
+  .cycles-picker-tab {
+    flex: 1 0 auto;
+    min-width: 72px;
+    height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: var(--text-2);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .cycles-picker-tab.is-active { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .cycles-weeks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .cycle-week-row {
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-radius: var(--r-row);
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border-2);
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .cycle-week-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: var(--glass-border-2);
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .cycle-week-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cycle-week-title { font-size: 15px; font-weight: 600; }
+  .cycle-week-detail { font-size: 13px; color: var(--text-2); }
+  .cycle-week-kg { font-family: var(--font-num); font-size: 18px; font-weight: 600; white-space: nowrap; }
+  .cycle-week-row.is-done { background: var(--glass-faint); border-color: var(--glass-border-faint); }
+  .cycle-week-row.is-done .cycle-week-badge { background: var(--accent-fill-2); color: var(--accent-text); }
+  .cycle-week-row.is-done .cycle-week-kg { color: var(--text-2); }
+  .cycle-week-row.is-current { background: var(--accent-fill); border-color: var(--accent-line); }
+  .cycle-week-row.is-current .cycle-week-badge { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .cycle-week-row.is-current .cycle-week-detail { color: var(--accent-soft); }
+  .cycle-week-row.is-current .cycle-week-kg { color: var(--accent-text); font-weight: 700; }
+  .cycles-note { margin: 0 0 14px; font-size: 14px; color: var(--text-2); }
+  .cycles-test-card {
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    border-radius: var(--r-card);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+  }
+  .cycles-test-card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; letter-spacing: 0; }
+  .cycles-test-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+  .cycles-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .new-cycle-row { margin-bottom: 8px; min-height: 56px; justify-content: center; }
 </style>
 </head>
 <body>
@@ -5290,9 +5375,9 @@
 
       <div class="dash-hero" id="dash-hero" hidden>
         <span class="dash-hero-eyebrow">Commence ici</span>
-        <h1 class="dash-hero-title">Crée ta première routine</h1>
-        <p class="dash-hero-sub">Construis un programme d'exercices pour démarrer tes séances en un tap.</p>
-        <button type="button" class="btn-primary" id="dash-hero-cta">Créer une routine</button>
+        <h1 class="dash-hero-title">Lance ton premier cycle</h1>
+        <p class="dash-hero-sub">Choisis un mouvement : l'app tire un cycle et prépare tes séances.</p>
+        <button type="button" class="btn-primary" id="dash-hero-cta">Nouveau cycle</button>
       </div>
 
       <!-- refonte de l'accueil : la carte du jour devient le hero (état
@@ -5337,17 +5422,6 @@
 
       <!-- état B : volume de la semaine, sorti du hero, en dernier -->
 
-      <div class="dash-week-tiles" id="dash-week-tiles" hidden>
-        <div class="dash-tile">
-          <span class="dash-tile-label">Séances cette semaine</span>
-          <span class="dash-tile-value" id="dash-week-count"></span>
-        </div>
-        <div class="dash-tile">
-          <span class="dash-tile-label">Volume cette semaine</span>
-          <span class="dash-tile-value" id="dash-week-volume"></span>
-        </div>
-      </div>
-
       <div class="dash-next-test" id="dash-next-test" role="button" tabindex="0" aria-label="Voir le cycle de ce mouvement" hidden>
         <span class="dash-next-test-eyebrow">Prochain test 1RM</span>
         <div class="dash-next-test-row">
@@ -5362,31 +5436,27 @@
       <div class="view-header no-divider">
         <div class="programme-title-row">
           <div>
-            <span class="programme-header-sub" id="programme-week-sub"></span>
-            <h1>Cycles</h1>
+            <h1 id="cycles-title">Cycles</h1>
+            <p class="cycles-sub" id="cycles-sub"></p>
           </div>
+          <!-- provisoire, jusqu'à l'étape 7 : accès au catalogue (saisie des 1RM) -->
           <button type="button" id="routine-exercises-btn" class="routine-action-btn">Exercices</button>
-          <button type="button" id="routine-create-btn" class="programme-add-btn" aria-label="Nouvelle routine">
+          <button type="button" id="cycle-new-btn" class="programme-add-btn" aria-label="Nouveau cycle">
             <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
         </div>
       </div>
 
-      <div class="dash-week-strip" id="programme-week-strip"></div>
-
-      <div id="programme-day-panel" hidden></div>
-
-      <div class="data-io-block" id="programme-cycles-card" hidden>
-        <div class="programme-cycles-header">
-          <span class="dash-section-eyebrow">CYCLES EN COURS</span>
-          <button type="button" class="routine-action-btn" id="programme-coordination-btn" hidden>Coordination</button>
-        </div>
-        <div id="programme-cycles-body"></div>
+      <div class="cycles-picker" id="cycles-picker" role="tablist" aria-label="Mouvements" hidden></div>
+      <div class="cycles-weeks" id="cycles-weeks"></div>
+      <p class="cycles-note" id="cycles-note" hidden></p>
+      <div class="cycles-test-card" id="cycles-test-card" hidden>
+        <h2>Test 1RM en fin de cycle</h2>
+        <p>Ton nouveau 1RM recalcule les cycles suivants. L'historique garde les charges réellement soulevées.</p>
       </div>
-
-      <div id="programme-no-day-section" hidden>
-        <span class="dash-section-eyebrow">MES SÉANCES</span>
-        <div id="routine-list"></div>
+      <div class="cycles-actions" id="cycles-actions" hidden>
+        <button type="button" class="routine-action-btn" id="cycles-detail-btn">Détail et réglages</button>
+        <button type="button" class="routine-action-btn" id="programme-coordination-btn" hidden>Coordination</button>
       </div>
 
       <button type="button" class="week-load-entry" id="programme-week-load-btn" hidden>
@@ -5397,7 +5467,14 @@
         <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
       </button>
 
-      <div id="programme-empty-state" hidden></div>
+      <!-- provisoire, jusqu'à l'étape 7 : les routines existantes -->
+      <div id="programme-no-day-section" hidden>
+        <div class="programme-cycles-header">
+          <span class="dash-section-eyebrow">MES SÉANCES</span>
+          <button type="button" class="routine-action-btn" id="routine-create-btn">Nouvelle routine</button>
+        </div>
+        <div id="routine-list"></div>
+      </div>
     </section>
 
     <section class="view" data-view="seance" id="view-seance">
@@ -5979,6 +6056,19 @@
       <span class="fullscreen-page-action" aria-hidden="true"></span>
     </div>
     <div class="fullscreen-page-body" id="cycle-end-body"></div>
+  </div>
+
+  <div id="new-cycle-page" class="fullscreen-page" hidden>
+    <div class="fullscreen-page-topbar">
+      <button type="button" id="new-cycle-cancel-btn" class="fullscreen-page-action cancel">Annuler</button>
+      <span class="fullscreen-page-title">Nouveau cycle</span>
+      <span class="fullscreen-page-action" aria-hidden="true"></span>
+    </div>
+    <div class="fullscreen-page-body">
+      <p class="activate-cycles-intro">Choisis un mouvement. L'app tire un cycle parmi les 17 et te le montre avant de l'enregistrer.</p>
+      <div id="new-cycle-list"></div>
+      <p class="cycles-note" id="new-cycle-unavailable" hidden></p>
+    </div>
   </div>
 
   <div id="activate-cycles-page" class="fullscreen-page" hidden>
@@ -9836,7 +9926,7 @@
     ensureForceCyclesBackupToday();
     OvrykDB.setCycleStartOffset(exerciseId, next);
     renderCoordinationPage();
-    renderProgrammeCyclesCard();
+    renderCyclesScreen();
     renderExerciseList();
     renderCycleAlertBanner();
   }
@@ -10632,8 +10722,9 @@
   }
 
   function openCyclesDrawnPage() {
-    document.getElementById('cycles-drawn-title').textContent =
-      'Tes ' + cyclesDrawnBatch.length + ' cycle' + (cyclesDrawnBatch.length > 1 ? 's' : '');
+    document.getElementById('cycles-drawn-title').textContent = cyclesDrawnBatch.length === 1
+      ? 'Ton cycle'
+      : 'Tes ' + cyclesDrawnBatch.length + ' cycles';
     renderCyclesDrawnCards();
     document.getElementById('cycles-drawn-page').hidden = false;
   }
@@ -11112,223 +11203,203 @@
     return bar;
   }
 
-  /* reprend les mêmes données que renderDashboardForceCycles (cycleLength,
-     getCycleWeek) sans y toucher — cette liste-là ne part de l'accueil qu'au
-     lot 03, pas ici. Seuls les cycles déjà actifs apparaissent, pas le mode
-     base : la maquette ne montre que des cycles en cours. */
-  function renderProgrammeCyclesCard() {
-    var card = document.getElementById('programme-cycles-card');
-    var body = document.getElementById('programme-cycles-body');
-    /* livraison 2 : cycles hors programme masqués (isCycleInProgramme) */
-    var cycles = getProgrammeForceCycles();
-    var exerciseIds = Object.keys(cycles);
+  /* ---- refonte, étape 3 : écran Cycles (maquette Cycle) ---- */
 
-    /* lot 07, point d'entrée : aucun cycle actif, la carte propose d'en
-       activer plutôt que de disparaître (seulement quand il y a au moins une
-       routine — sinon renderProgrammeWeek masque déjà toute la carte). */
-    if (exerciseIds.length === 0) {
-      body.innerHTML = '';
-      var emptyBtn = document.createElement('button');
-      emptyBtn.type = 'button';
-      emptyBtn.className = 'btn-add';
-      emptyBtn.style.width = '100%';
-      emptyBtn.textContent = 'Activer des cycles';
-      emptyBtn.addEventListener('click', openActivateCyclesPage);
-      body.appendChild(emptyBtn);
+  /* mouvement affiché (identifiant d'exercice), gardé en mémoire seulement */
+  var cyclesSelectedId = null;
+
+  function setCyclesSelectedId(exerciseId) { cyclesSelectedId = exerciseId; }
+
+  /* ligne d'une semaine : pastille (coche, numéro), titre, détail, charge */
+  function buildCycleWeekRow(cycle, weekNumber, state) {
+    var week = getCycleWeekAt(cycle, weekNumber);
+    var title = 'Semaine ' + weekNumber + (state === 'current' ? ', en cours' : '');
+    var detail = week.phase + (week.deload && !week.isTestWeek ? ', allégée' : '');
+    var right = '';
+    if (week.isTestWeek) {
+      right = 'Test';
+    } else {
+      var maxPercent = Math.max.apply(null, week.sets.map(function (set) { return set.percent; }));
+      var kg = computeWeightFromPercent(cycle.one_rm_actuel, maxPercent);
+      right = kg != null ? formatKgFr(kg) + ' kg' : '';
+    }
+    var badge = state === 'done'
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="Terminée"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+      : String(weekNumber);
+    var row = document.createElement('div');
+    row.className = 'cycle-week-row is-' + state;
+    row.innerHTML = '<span class="cycle-week-badge">' + badge + '</span>' +
+      '<span class="cycle-week-text"><span class="cycle-week-title">' + escapeHTML(title) + '</span>' +
+      '<span class="cycle-week-detail">' + escapeHTML(detail) + '</span></span>' +
+      '<span class="cycle-week-kg">' + escapeHTML(right) + '</span>';
+    return row;
+  }
+
+  function renderCyclesScreen() {
+    var list = getMovementPriorityList();
+    var pickerEl = document.getElementById('cycles-picker');
+    var weeksEl = document.getElementById('cycles-weeks');
+    var noteEl = document.getElementById('cycles-note');
+    var testEl = document.getElementById('cycles-test-card');
+    var actionsEl = document.getElementById('cycles-actions');
+    var titleEl = document.getElementById('cycles-title');
+    var subEl = document.getElementById('cycles-sub');
+    weeksEl.innerHTML = '';
+    pickerEl.innerHTML = '';
+    noteEl.hidden = true;
+
+    if (list.length === 0) {
+      titleEl.textContent = 'Cycles';
+      subEl.textContent = '';
+      pickerEl.hidden = true;
+      testEl.hidden = true;
+      actionsEl.hidden = true;
       document.getElementById('programme-coordination-btn').hidden = true;
-      card.hidden = false;
+      weeksEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
+        '<h2>Aucun cycle</h2>' +
+        '<p>Choisis un mouvement avec le bouton +. L\'app tire un cycle et prépare tes semaines.</p></div>';
       return;
     }
 
-    body.innerHTML = '';
-    exerciseIds.forEach(function (exerciseId) {
-      var cycle = cycles[exerciseId];
-      var exercise = OvrykDB.getExerciseById(exerciseId);
+    var entry = list.filter(function (e) { return e.exerciseId === cyclesSelectedId; })[0] || list[0];
+    cyclesSelectedId = entry.exerciseId;
 
-      var row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'programme-cycle-row';
-      var top = document.createElement('div');
-      top.className = 'programme-cycle-row-top';
-
-      /* lot 08 : un cycle gelé (coordonné mais pas encore démarré) ne doit
-         jamais afficher sa semaine_actuelle (1, gelée) comme "en cours" —
-         pas de barre de progression non plus, rien n'a encore commencé. */
-      if (isBeforeForceCycleStart(exercise)) {
-        var weeksUntilStart = getWeeksUntilForceCycleStart(exercise);
-        top.innerHTML = '<span class="programme-cycle-name">' + escapeHTML(exercise ? exercise.name : exerciseId) + '</span>' +
-          '<span class="programme-cycle-status">Démarre dans ' + weeksUntilStart + (weeksUntilStart > 1 ? ' semaines' : ' semaine') + '</span>';
-        row.appendChild(top);
-        row.addEventListener('click', function () { openCycleDetailPage(exerciseId); });
-        body.appendChild(row);
-        return;
-      }
-
-      var total = cycleLength(cycle.cycle_actif);
-      var week = getCycleWeek(cycle);
-      var statusText = 'Semaine ' + cycle.semaine_actuelle + ' sur ' + total +
-        (week.isTestWeek ? ' · Teste ton 1RM' : ' · ' + week.phase);
-      top.innerHTML = '<span class="programme-cycle-name">' + escapeHTML(exercise ? exercise.name : exerciseId) + '</span>' +
-        '<span class="programme-cycle-status">' + escapeHTML(statusText) + '</span>';
-      row.appendChild(top);
-      row.appendChild(buildCycleProgressBar(cycle.semaine_actuelle, total));
-      row.addEventListener('click', function () { openCycleDetailPage(exerciseId); });
-      body.appendChild(row);
+    list.forEach(function (e) {
+      var tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'cycles-picker-tab' + (e.exerciseId === entry.exerciseId ? ' is-active' : '');
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', e.exerciseId === entry.exerciseId ? 'true' : 'false');
+      tab.textContent = e.exercise.name;
+      tab.addEventListener('click', function () {
+        cyclesSelectedId = e.exerciseId;
+        renderCyclesScreen();
+      });
+      pickerEl.appendChild(tab);
     });
+    pickerEl.hidden = false;
 
+    var cycle = entry.cycle;
+    var total = cycleLength(cycle.cycle_actif);
+    titleEl.textContent = 'Cycle ' + entry.exercise.name;
+    subEl.textContent = cycleLabel(cycle.cycle_actif) + ', ' + cycleDurationLabel(cycle.cycle_actif) + ', 1RM de départ ' + formatKgFr(cycle.one_rm_actuel) + ' kg';
+
+    for (var w = 1; w <= total; w++) {
+      var state = entry.pending ? 'done' : (entry.future ? 'next' : (w < cycle.semaine_actuelle ? 'done' : (w === cycle.semaine_actuelle ? 'current' : 'next')));
+      weeksEl.appendChild(buildCycleWeekRow(cycle, w, state));
+    }
+
+    if (entry.pending) {
+      noteEl.textContent = 'Cycle terminé. Le prochain cycle attend d\'être lancé.';
+      noteEl.hidden = false;
+    } else if (entry.future) {
+      var startText = formatForceCycleStartDateFr(entry.exercise);
+      noteEl.textContent = 'Ce cycle n\'a pas encore démarré' + (startText ? ' : départ le ' + startText : '') + '.';
+      noteEl.hidden = false;
+    }
+
+    testEl.hidden = false;
+    actionsEl.hidden = false;
+    var detailBtn = document.getElementById('cycles-detail-btn');
+    detailBtn.textContent = entry.pending ? 'Voir le cycle terminé' : 'Détail et réglages';
+    detailBtn.onclick = function () {
+      if (entry.pending) openCycleEndPage(entry.exerciseId);
+      else openCycleDetailPage(entry.exerciseId, null, renderProgrammeWeek);
+    };
     document.getElementById('programme-coordination-btn').hidden = false;
-    card.hidden = false;
   }
 
   document.getElementById('programme-coordination-btn').addEventListener('click', openCoordinationPage);
 
-  /* jour sélectionné dans la bande de Programme (1 à 7, ou null) — état
-     propre à cet écran, jamais partagé avec l'Accueil qui n'a pas de
-     notion de sélection. Remis à null en quittant l'onglet n'est pas fait
-     exprès : rester sélectionné au retour est le comportement le plus
-     simple et le moins surprenant. */
-  var programmeSelectedDay = null;
+  /* ---- Nouveau cycle : on choisit un mouvement, l'app tire le cycle ---- */
 
-  /* bande de 7 jours de Programme : réutilise renderDashboardWeekStrip
-     (même fonction que l'Accueil, pas une copie), puis ajoute le clic
-     uniquement ici — l'Accueil ne pose jamais cet écouteur. */
-  function renderProgrammeWeekStrip() {
-    renderDashboardWeekStrip('programme-week-strip', programmeSelectedDay);
-    var cells = document.querySelectorAll('#programme-week-strip .dash-week-day');
-    cells.forEach(function (cell) {
-      cell.addEventListener('click', function () {
-        var day = Number(cell.dataset.weekday);
-        programmeSelectedDay = (programmeSelectedDay === day) ? null : day;
-        renderProgrammeWeekStrip();
-        renderProgrammeDayPanel();
-      });
+  /* mouvements proposés : Lifting avec un 1RM, sans cycle (actif ou en
+     attente) et sans départ futur. Les autres sont listés en dessous avec
+     la raison, jamais créés ni modifiés ici. */
+  function getNewCycleChoices() {
+    var eligible = [], blocked = [];
+    OvrykDB.getExercises().forEach(function (ex) {
+      if (ex.category !== 'Lifting') return;
+      if (OvrykDB.getForceCycle(ex.id)) return;
+      if (!(toFiniteNumberOrNaN(ex.oneRepMax) > 0)) { blocked.push({ exercise: ex, reason: 'pas de 1RM' }); return; }
+      if (isBeforeForceCycleStart(ex)) {
+        var startText = formatForceCycleStartDateFr(ex);
+        blocked.push({ exercise: ex, reason: 'départ' + (startText ? ' le ' + startText : ' à venir') });
+        return;
+      }
+      eligible.push(ex);
     });
+    var byName = function (a, b) { return a.name.localeCompare(b.name, 'fr'); };
+    eligible.sort(byName);
+    blocked.sort(function (a, b) { return byName(a.exercise, b.exercise); });
+    return { eligible: eligible, blocked: blocked };
   }
 
-  /* carte compacte du panneau du jour : nom, nombre d'exercices, un seul
-     bouton. "Reprendre la séance" si cette routine précise a la séance en
-     cours ; "Démarrer" sinon, désactivé si une AUTRE routine a une séance
-     en cours — startSession() n'a aucune protection contre une deuxième
-     séance en parallèle, donc le garde-fou est ici.
-
-     startable (optionnel, true par défaut) : à false, aucun bouton — la
-     carte affiche seulement readOnlyLabel à la place (utilisé par
-     l'Accueil pour un jour ≠ aujourd'hui, une séance étant toujours datée
-     du jour réel). Programme (seul appelant d'origine) ne passe rien et
-     garde exactement son comportement actuel. */
-  function buildProgrammeDayPanelCard(routine, startable, readOnlyLabel, onCycleClosed) {
-    var card = document.createElement('div');
-    card.className = 'programme-day-panel-card';
-
-    var top = document.createElement('div');
-    top.className = 'programme-day-panel-top';
-    top.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-      '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
-    card.appendChild(top);
-
-    /* lot 12 : accès au détail du cycle de chaque mouvement piloté par un
-       cycle (Programme et Accueil partagent cette carte). onCycleClosed
-       rafraîchit l'écran d'origine au retour (Désactiver le cycle). */
-    var cycleLinks = getRoutineCycleLinks(routine);
-    if (cycleLinks.length) {
-      var linksEl = document.createElement('div');
-      linksEl.className = 'programme-day-panel-cycles';
-      cycleLinks.forEach(function (link) { linksEl.appendChild(buildCycleLinkButton(link, onCycleClosed)); });
-      card.appendChild(linksEl);
+  function renderNewCycleList() {
+    var listEl = document.getElementById('new-cycle-list');
+    var noteEl = document.getElementById('new-cycle-unavailable');
+    var choices = getNewCycleChoices();
+    listEl.innerHTML = '';
+    if (choices.eligible.length === 0) {
+      listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
+        '<h2>Aucun mouvement disponible</h2>' +
+        '<p>Un mouvement doit avoir un 1RM et ne pas avoir déjà de cycle. Renseigne un 1RM dans Exercices.</p></div>';
     }
-
-    if (startable === false) {
-      var readOnly = document.createElement('p');
-      readOnly.className = 'programme-day-panel-hint';
-      readOnly.textContent = readOnlyLabel || '';
-      card.appendChild(readOnly);
-      return card;
-    }
-
-    var active = OvrykDB.getActiveSession();
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn-add routine-row-start';
-    if (active && active.routineId === routine.id) {
-      btn.textContent = 'Reprendre la séance';
-      btn.addEventListener('click', function () { setActiveView('seance'); });
-    } else {
-      btn.textContent = 'Démarrer';
-      btn.disabled = !!active;
-      btn.addEventListener('click', function () {
-        launchRoutineSession(routine, function () { setActiveView('seance'); }, getSeanceStartGym());
-      });
-    }
-    card.appendChild(btn);
-    var gymNote = active ? null : buildPendingGymNote();
-    if (gymNote) card.appendChild(gymNote);
-
-    if (active && active.routineId !== routine.id) {
-      var hint = document.createElement('p');
-      hint.className = 'programme-day-panel-hint';
-      hint.textContent = 'Une autre séance est déjà en cours.';
-      card.appendChild(hint);
-    }
-
-    return card;
-  }
-
-  /* "Mes séances" en dessous n'est jamais filtrée par ce panneau (demande
-     explicite) : ce panneau est purement additif, au-dessus. */
-  function renderProgrammeDayPanel() {
-    var panel = document.getElementById('programme-day-panel');
-    if (programmeSelectedDay == null) {
-      panel.hidden = true;
-      panel.innerHTML = '';
-      return;
-    }
-
-    var routines = getVisibleRoutines().filter(function (r) {
-      return r.weekdays && r.weekdays.indexOf(programmeSelectedDay) !== -1;
+    choices.eligible.forEach(function (ex) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'movement-row new-cycle-row';
+      row.innerHTML = '<span class="movement-row-top"><span class="movement-row-name">' + escapeHTML(ex.name) + '</span>' +
+        '<span class="movement-row-meta">1RM ' + escapeHTML(formatKgFr(ex.oneRepMax)) + ' kg</span></span>';
+      row.addEventListener('click', function () { startNewCycleFor(ex.id); });
+      listEl.appendChild(row);
     });
-    panel.innerHTML = '';
-
-    if (routines.length === 0) {
-      var rest = document.createElement('div');
-      rest.className = 'programme-day-panel-rest';
-      rest.textContent = 'Repos';
-      panel.appendChild(rest);
-    } else {
-      routines.forEach(function (routine) {
-        panel.appendChild(buildProgrammeDayPanelCard(routine, undefined, undefined, renderProgrammeWeek));
-      });
+    noteEl.hidden = choices.blocked.length === 0;
+    if (choices.blocked.length) {
+      noteEl.textContent = 'Pas proposés : ' + choices.blocked.map(function (b) { return b.exercise.name + ' (' + b.reason + ')'; }).join(', ') + '.';
     }
-
-    panel.hidden = false;
   }
 
-  /* point d'entrée unique de l'écran Programme : bande de la semaine,
-     panneau du jour, carte des cycles puis liste "Mes séances"
-     (renderRoutineList). L'ancienne liste verticale de la semaine
-     (7 lignes Lun à Dim) a été retirée hors lot, voir LOT-02.md. */
+  function openNewCyclePage() {
+    renderNewCycleList();
+    document.getElementById('new-cycle-page').hidden = false;
+  }
+
+  function closeNewCyclePage() {
+    document.getElementById('new-cycle-page').hidden = true;
+    scrollMainToTop();
+  }
+
+  /* tire le cycle puis passe par la même page d'aperçu, de validation et de
+     coordination qu'avant (cyclesDrawnBatch, handleValidateCyclesDrawn).
+     Rien n'est écrit avant "Valider". */
+  function startNewCycleFor(exerciseId) {
+    var exercise = OvrykDB.getExerciseById(exerciseId);
+    if (!exercise || OvrykDB.getForceCycle(exerciseId) || !(toFiniteNumberOrNaN(exercise.oneRepMax) > 0)) return;
+    cyclesDrawnBatch = [{
+      exerciseId: exerciseId,
+      exercise: exercise,
+      oneRM: exercise.oneRepMax,
+      cycleId: tirerProchainCycle(null, [])
+    }];
+    cyclesSelectedId = exerciseId;
+    closeNewCyclePage();
+    openCyclesDrawnPage();
+  }
+
+  document.getElementById('cycle-new-btn').addEventListener('click', openNewCyclePage);
+  document.getElementById('new-cycle-cancel-btn').addEventListener('click', closeNewCyclePage);
+
+  /* point d'entrée unique de l'écran Cycles (nom conservé : appelé de
+     partout après une modification de routine ou de cycle) : mouvement
+     choisi et ses semaines, puis, jusqu'à l'étape 7, la charge de la
+     semaine et les routines existantes. */
   function renderProgrammeWeek() {
     var routines = getVisibleRoutines();
-    var emptyState = document.getElementById('programme-empty-state');
-
-    if (routines.length === 0) {
-      document.getElementById('programme-week-strip').innerHTML = '';
-      document.getElementById('programme-day-panel').hidden = true;
-      document.getElementById('programme-cycles-card').hidden = true;
-      document.getElementById('programme-no-day-section').hidden = true;
-      document.getElementById('programme-week-load-btn').hidden = true;
-      emptyState.hidden = false;
-      emptyState.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
-        '<h2>Aucune routine créée</h2>' +
-        '<p>Crée un programme avec ses exercices et leurs séries programmées pour pouvoir démarrer une séance.</p></div>';
-      return;
-    }
-
-    emptyState.hidden = true;
-    renderProgrammeWeekStrip();
-    renderProgrammeDayPanel();
-    renderProgrammeCyclesCard();
+    renderCyclesScreen();
     renderRoutineList();
-    renderProgrammeWeekLoadEntry();
+    if (getMovementPriorityList().length > 0 || routines.length > 0) renderProgrammeWeekLoadEntry();
+    else document.getElementById('programme-week-load-btn').hidden = true;
   }
 
   /* ---- editor ---- */
@@ -18184,6 +18255,13 @@
     return last;
   }
 
+  /* "26 octobre" : date de départ d'un cycle dont le départ est futur */
+  function formatForceCycleStartDateFr(exercise) {
+    if (!exercise || !exercise.forceCycleStartDate) return '';
+    var d = new Date(exercise.forceCycleStartDate + 'T00:00:00');
+    return isFinite(d.getTime()) ? formatDayMonthFr(d) : '';
+  }
+
   /* âge d'un cycle : date la plus ancienne de son historique de 1RM, null
      si l'historique est vide (alors l'ordre de création fait foi) */
   function getForceCycleOldestTime(cycle) {
@@ -18210,6 +18288,7 @@
         exercise: exercise,
         cycle: cycle,
         pending: !!cycle.en_attente_de_validation,
+        future: !cycle.en_attente_de_validation && isBeforeForceCycleStart(exercise),
         lastTime: getLastCompletedSessionTimeForExercise(exerciseId),
         oldest: getForceCycleOldestTime(cycle),
         index: index
@@ -18217,7 +18296,9 @@
     });
     var num = function (v, whenNull) { return v === null ? whenNull : v; };
     list.sort(function (a, b) {
-      if (a.pending !== b.pending) return a.pending ? 1 : -1;
+      /* en cours d'abord, puis départ futur, puis en attente de validation */
+      var ra = a.pending ? 2 : (a.future ? 1 : 0), rb = b.pending ? 2 : (b.future ? 1 : 0);
+      if (ra !== rb) return ra - rb;
       var la = num(a.lastTime, -Infinity), lb = num(b.lastTime, -Infinity);
       if (la !== lb) return la < lb ? -1 : 1;
       var oa = num(a.oldest, Infinity), ob = num(b.oldest, Infinity);
@@ -18364,6 +18445,10 @@
       if (entry.pending) {
         meta = 'Cycle terminé, à lancer';
         ratio = 1;
+      } else if (entry.future) {
+        var startText = formatForceCycleStartDateFr(entry.exercise);
+        meta = '1RM ' + formatKgFr(entry.cycle.one_rm_actuel) + ' kg, départ' + (startText ? ' le ' + startText : ' à venir');
+        ratio = 0;
       } else {
         meta = '1RM ' + formatKgFr(entry.cycle.one_rm_actuel) + ' kg, semaine ' + entry.cycle.semaine_actuelle + ' sur ' + total;
         ratio = Math.max(0, Math.min(1, entry.cycle.semaine_actuelle / total));
@@ -18412,12 +18497,12 @@
       return;
     }
 
-    var today = movements.filter(function (m) { return !m.pending; })[0];
+    var today = movements.filter(function (m) { return !m.pending && !m.future; })[0];
     if (today) {
       renderTodayCard(today);
       return;
     }
-    if (movements.length > 0) return; /* tous les cycles attendent leur validation */
+    if (movements.length > 0) return; /* tous les cycles attendent leur validation ou leur départ */
 
     /* aucun cycle mais des routines Lifting : ancienne carte, inchangée */
     var todayNum = currentWeekdayNum();
@@ -18426,73 +18511,6 @@
     renderDashboardSessionCardPlan(todaysRoutines.length ? todaysRoutines[0] : computeNextRoutine());
   }
 
-  /* Les deux tuiles "Séances cette semaine" / "Volume cette semaine" (lot 03).
-     Prévues = nombre de jours distincts couverts par au moins une routine
-     (somme des weekdays). Sans aucun jour programmé nulle part, pas de
-     valeur par défaut : la tuile n'affiche que le nombre de séances
-     faites, sans "/N". */
-  function renderDashboardWeekSummary() {
-    var tilesEl = document.getElementById('dash-week-tiles');
-    var routines = getVisibleRoutines();
-    if (routines.length === 0) { tilesEl.hidden = true; return; }
-
-    var weekStart = startOfWeek(new Date());
-    var weekSessions = OvrykDB.getSessions().filter(function (s) {
-      return s.status === 'completed' && new Date(s.date) >= weekStart;
-    });
-
-    var scheduledDays = {};
-    routines.forEach(function (r) { (r.weekdays || []).forEach(function (d) { scheduledDays[d] = true; }); });
-    var plannedCount = Object.keys(scheduledDays).length;
-
-    document.getElementById('dash-week-count').textContent = plannedCount > 0
-      ? (weekSessions.length + ' / ' + plannedCount)
-      : String(weekSessions.length);
-
-    var weekVolume = 0;
-    weekSessions.forEach(function (s) { weekVolume += sessionVolume(s); });
-    document.getElementById('dash-week-volume').textContent = Math.round(weekVolume) + ' kg';
-
-    tilesEl.hidden = false;
-  }
-
-  /* Bande de 7 pastilles L M M J V S D (lot 03). Réutilise startOfWeek,
-     addDays, isSameLocalDay, WEEKDAY_LABELS du lot 02 — même semaine civile
-     que l'écran Programme, qui réutilise cette même fonction (pas une
-     copie) dans #programme-week-strip. selectedDay (1 à 7, optionnel) est
-     purement cosmétique ici : l'Accueil ne l'utilise jamais et ne pose
-     aucun écouteur de clic, son comportement ne change pas. */
-  function renderDashboardWeekStrip(containerId, selectedDay) {
-    var el = document.getElementById(containerId);
-    el.innerHTML = '';
-    var routines = getVisibleRoutines();
-    var sessions = OvrykDB.getSessions();
-    var monday = startOfWeek(new Date());
-    var today = new Date();
-
-    for (var i = 1; i <= 7; i++) {
-      var date = addDays(monday, i - 1);
-      var isToday = isSameLocalDay(date, today);
-      var hasRoutine = routines.some(function (r) { return r.weekdays && r.weekdays.indexOf(i) !== -1; });
-      var hasCompletedSession = sessions.some(function (s) {
-        return s.status === 'completed' && isSameLocalDay(new Date(s.date), date);
-      });
-
-      var cell = document.createElement('div');
-      cell.className = 'dash-week-day' + (isToday ? ' is-today' : '') + (hasRoutine ? '' : ' is-rest') +
-        (selectedDay === i ? ' is-selected' : '');
-      cell.dataset.weekday = i;
-      cell.innerHTML = '<span class="dash-week-day-label">' + WEEKDAY_LABELS[i - 1] + '</span>' +
-        '<span class="dash-week-day-num mono">' + date.getDate() + '</span>' +
-        (hasCompletedSession ? '<span class="dash-week-day-dot"></span>' : '');
-      el.appendChild(cell);
-    }
-  }
-
-  /* Mouvement dont le test 1RM est le plus proche (R7 : semaine de test =
-     dernière semaine du cycle). Masqué si aucun cycle actif, ou si
-     renderCycleAlertBanner affiche déjà son alerte pour un test dû cette
-     semaine ou la prochaine — doit donc tourner après elle. */
   function renderDashboardNextTest() {
     var block = document.getElementById('dash-next-test');
     var alertShown = !document.getElementById('cycle-alert-banner').hidden;
@@ -18525,7 +18543,6 @@
     document.getElementById('dash-header-date').textContent =
       WEEKDAY_NAMES_FR[currentWeekdayNum() - 1] + ' ' + formatDayMonthFr(today);
     renderDashboardHero();
-    renderDashboardWeekSummary();
     renderDashboardNextTest();
   }
 
@@ -18611,7 +18628,7 @@
 
   document.getElementById('dash-hero-cta').addEventListener('click', function () {
     setActiveView('routine');
-    document.getElementById('routine-create-btn').click();
+    openNewCyclePage();
   });
 
   /* ============================================================
@@ -20684,7 +20701,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v180';
+  var APP_VERSION = 'v181';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
