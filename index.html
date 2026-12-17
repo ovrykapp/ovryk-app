@@ -5982,6 +5982,18 @@
   */
 
   var CATEGORIES = ['Pecs', 'Dos', 'Épaules', 'Bras', 'Jambes', 'Abdos', 'Lifting'];
+  /* v173 : l'app ne montre que le Lifting. Les autres groupes restent dans
+     CATEGORIES et dans les données (exercices, routines, séances), seulement
+     masqués à l'écran ; l'historique garde les charges réelles. */
+  var VISIBLE_CATEGORIES = ['Lifting'];
+  function isVisibleCategory(category) { return VISIBLE_CATEGORIES.indexOf(category) !== -1; }
+  /* une seule catégorie visible : la rangée de filtres n'a plus de sens */
+  function hideSingleCategoryRow(rowId, hideParentGroup) {
+    if (VISIBLE_CATEGORIES.length > 1) return;
+    var row = document.getElementById(rowId);
+    row.hidden = true;
+    if (hideParentGroup) row.parentNode.hidden = true;
+  }
   var EQUIPMENT_LIST = ['Barre', 'Haltères', 'Poulie', 'Machine', 'Poids du corps', 'Autre'];
   /* lot 18 : salles, noms constants (pas de réglage). Défini ici, avant
      tout premier rendu de l'écran de séance au lancement. */
@@ -10785,6 +10797,7 @@
     var q = normalizeSearch(exerciseFilterState.search.trim());
 
     var filtered = all.filter(function (ex) {
+      if (!isVisibleCategory(ex.category)) return false;
       if (exerciseFilterState.category !== 'all' && ex.category !== exerciseFilterState.category) return false;
       if (exerciseFilterState.equipment !== 'all' && ex.equipment !== exerciseFilterState.equipment) return false;
       if (q && normalizeSearch(ex.name).indexOf(q) === -1) return false;
@@ -10848,7 +10861,7 @@
   }
 
   function renderExerciseFilters() {
-    buildChipRow('category-filter-row', CATEGORIES, exerciseFilterState.category, function (val) {
+    buildChipRow('category-filter-row', VISIBLE_CATEGORIES, exerciseFilterState.category, function (val) {
       exerciseFilterState.category = val;
       exerciseFilterState.search = '';
       document.getElementById('exercise-search').value = '';
@@ -10856,6 +10869,7 @@
       renderExerciseFilters();
       renderExerciseList();
     });
+    hideSingleCategoryRow('category-filter-row', true);
     buildChipRow('equipment-filter-row', EQUIPMENT_LIST, exerciseFilterState.equipment, function (val) {
       exerciseFilterState.equipment = val;
       renderExerciseFilters();
@@ -10908,7 +10922,9 @@
 
   var categorySelect = document.getElementById('new-exercise-category');
   var equipmentSelect = document.getElementById('new-exercise-equipment');
-  populateSelect(categorySelect, CATEGORIES);
+  populateSelect(categorySelect, VISIBLE_CATEGORIES);
+  /* un seul groupe possible : Lifting par défaut, le champ est masqué */
+  if (VISIBLE_CATEGORIES.length === 1) categorySelect.parentNode.hidden = true;
   populateSelect(equipmentSelect, EQUIPMENT_LIST);
 
   document.getElementById('add-exercise-form').addEventListener('submit', function (e) {
@@ -13032,7 +13048,7 @@
   }
 
   function renderPickerFilters() {
-    buildChipRow('picker-category-row', CATEGORIES, pickerState.category, function (val) {
+    buildChipRow('picker-category-row', VISIBLE_CATEGORIES, pickerState.category, function (val) {
       pickerState.category = val;
       pickerState.search = '';
       document.getElementById('picker-search').value = '';
@@ -13040,6 +13056,7 @@
       renderPickerFilters();
       renderPickerList();
     });
+    hideSingleCategoryRow('picker-category-row', false);
   }
 
   function togglePickerSelection(exerciseId) {
@@ -13061,6 +13078,7 @@
     var all = OvrykDB.getExercises();
     var q = normalizeSearch(pickerState.search.trim());
     var filtered = all.filter(function (ex) {
+      if (!isVisibleCategory(ex.category)) return false;
       if (pickerState.category !== 'all' && ex.category !== pickerState.category) return false;
       if (q && normalizeSearch(ex.name).indexOf(q) === -1) return false;
       return true;
@@ -16073,7 +16091,7 @@
   }
 
   function renderSeancePickerFilters() {
-    buildChipRow('seance-picker-category-row', CATEGORIES, seancePickerState.category, function (val) {
+    buildChipRow('seance-picker-category-row', VISIBLE_CATEGORIES, seancePickerState.category, function (val) {
       seancePickerState.category = val;
       seancePickerState.search = '';
       document.getElementById('seance-picker-search').value = '';
@@ -16081,12 +16099,14 @@
       renderSeancePickerFilters();
       renderSeancePickerList();
     });
+    hideSingleCategoryRow('seance-picker-category-row', false);
   }
 
   function renderSeancePickerList() {
     var all = OvrykDB.getExercises();
     var q = normalizeSearch(seancePickerState.search.trim());
     var filtered = all.filter(function (ex) {
+      if (!isVisibleCategory(ex.category)) return false;
       if (seancePickerState.category !== 'all' && ex.category !== seancePickerState.category) return false;
       if (q && normalizeSearch(ex.name).indexOf(q) === -1) return false;
       return true;
@@ -21328,7 +21348,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v172';
+  var APP_VERSION = 'v173';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
