@@ -14496,7 +14496,44 @@
   function keepCurrentSetAboveRestBar(listEl) {
     var row = listEl.querySelector('.live-card.is-open .muscu-set-row.is-current, .live-card.is-open .haltero-set-row.is-current');
     if (!row) return;
-    requestAnimationFrame(function () { row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    requestAnimationFrame(function () { scrollCurrentSetNearest(row); });
+  }
+
+  /* défilement minimal (nearest) vers la série en cours : rien ne bouge si
+     elle est déjà entièrement visible entre la barre de séance et le dock
+     (ou la barre de repos quand elle est affichée). Sinon, juste ce qu'il
+     faut, sans la centrer. Si la série tient avec l'anneau de repos encore
+     à l'écran, la barre du bas ne sera pas affichée : la limite basse est
+     alors le dock seul ; sinon, c'est le haut de la barre de repos. */
+  function scrollCurrentSetNearest(row) {
+    var gap = 8;
+    var topbar = document.getElementById('seance-sticky-topbar');
+    var dock = document.querySelector('.bottom-nav');
+    var topBound = (topbar && !topbar.hidden ? topbar.getBoundingClientRect().bottom : 0) + gap;
+    var dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+    var barH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rest-bar-h')) || 128;
+    var r = row.getBoundingClientRect();
+    function deltaFor(bottomBound) {
+      if (r.top < topBound) return r.top - topBound;
+      if (r.bottom > bottomBound) return Math.min(r.bottom - bottomBound, r.top - topBound);
+      return 0;
+    }
+    var barShown = !restTimerBarEl.hidden && getComputedStyle(restTimerBarEl).display !== 'none';
+    var delta;
+    if (barShown) {
+      delta = deltaFor(dockTop - barH - gap);
+    } else {
+      delta = deltaFor(dockTop - gap);
+      if (delta !== 0 && restRingWrapEl && !restRingWrapEl.hidden) {
+        /* l'anneau reste-t-il assez visible après ce défilement ? sinon la
+           barre va apparaître et la série doit rester au dessus d'elle */
+        var rr = restRingWrapEl.getBoundingClientRect();
+        var regionTop = 96, regionBottom = window.innerHeight - 104;
+        var visible = Math.max(0, Math.min(rr.bottom - delta, regionBottom) - Math.max(rr.top - delta, regionTop));
+        if (visible / Math.max(1, rr.height) <= 0.15) delta = deltaFor(dockTop - barH - gap);
+      }
+    }
+    if (Math.abs(delta) >= 1) mainScrollEl.scrollBy({ top: delta, behavior: 'smooth' });
   }
 
   /* lot 11 : bloc d'un exercice de séance, lu sur les champs déjà posés
@@ -21283,7 +21320,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v187';
+  var APP_VERSION = 'v188';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

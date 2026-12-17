@@ -35,7 +35,14 @@ def start(b):
 def bar_shown(pg): return pg.evaluate("(() => { const e = document.getElementById('rest-timer-bar'); return !e.hidden && getComputedStyle(e).display !== 'none'; })()")
 def ring_vis(pg): return pg.evaluate("document.body.classList.contains('rest-ring-visible')")
 def scroll_to(pg, y): pg.evaluate("(y) => { const m = document.querySelector('main'); m.scrollTop = y; }", y); pg.wait_for_timeout(250)
-def validate(pg): pg.locator('.live-card.is-open button.live-set-circle.is-current').first.click(); pg.wait_for_timeout(350)
+REVEAL = """() => {   // l'utilisateur fait défiler juste assez pour voir la série en cours ; Playwright la centrerait lui-même
+  const m = document.querySelector('main'), row = document.querySelector('.live-card.is-open .haltero-set-row.is-current');
+  const d = document.querySelector('.bottom-nav').getBoundingClientRect().top; const r = row.getBoundingClientRect();
+  if (r.bottom > d - 8) m.scrollTop += r.bottom - (d - 8);
+}"""
+def validate(pg):
+    pg.evaluate(REVEAL); pg.wait_for_timeout(150)
+    pg.evaluate("() => document.querySelector('.live-card.is-open button.live-set-circle.is-current').click()"); pg.wait_for_timeout(500)
 def pill(pg): return pg.inner_text('#rest-ring-pill') if pg.is_visible('#rest-ring-pill') else None
 def bar_time(pg): return secs(pg.inner_text('#rest-timer-time'))
 def intervals(pg): return pg.evaluate("window.__iv.size")
