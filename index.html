@@ -8,14 +8,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ovryk">
 <meta name="mobile-web-app-capable" content="yes">
-<title>OVRYK · Suivi de musculation</title>
+<title>OVRYK · Suivi Lifting</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.png" type="image/png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+  /* polices embarquées (assets/fonts, précachées par sw.js) : plus aucune
+     requête vers Google Fonts. Sous-ensemble latin, accents français
+     compris. Inter et Space Grotesk sont des polices variables. */
+  @font-face { font-family: 'Inter'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('assets/fonts/inter-var.woff2') format('woff2'); }
+  @font-face { font-family: 'Space Grotesk'; font-weight: 600 700; font-style: normal; font-display: swap; src: url('assets/fonts/space-grotesk-var.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 400; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-400.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 500; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-500.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 600; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-600.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 700; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-700.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 800; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-800.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-condensed-600.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-condensed-700.woff2') format('woff2'); }
   /* ============================================================
      DESIGN TOKENS
   ============================================================ */
@@ -2883,7 +2892,7 @@
      one merged piece of chrome while resting, split by a thin seam instead
      of a gap; the nav's own bottom-of-screen inset carries both
   ============================================================ */
-  body.rest-timer-active main {
+  body.rest-timer-active:not(.rest-ring-visible) main {
     padding-bottom: calc(var(--nav-height) + var(--nav-margin) + 24px + env(safe-area-inset-bottom, 0px) + 128px);
   }
   .rest-timer-bar {
@@ -2911,7 +2920,7 @@
   .rest-timer-bar[hidden] { display: none; }
   /* the seam: nav trades its own full rust border on top for a thin
      neutral hairline once the timer bar is docked against it */
-  body.rest-timer-active .bottom-nav {
+  body.rest-timer-active:not(.rest-ring-visible) .bottom-nav {
     border-top: 1px solid color-mix(in srgb, var(--chalk) 15%, transparent);
     /* fixed radius, not --radius-pill: with the top corners squared off,
        a pill radius has nothing competing for space on that edge and
@@ -3925,8 +3934,8 @@
   .muscu-set-row.is-current .live-set-input { border-bottom: 1px solid var(--border-outline); }
   .live-validate-row { margin-top: var(--space-3); }
   .live-card .muscu-set-row.is-current, .live-card .haltero-set-row.is-current { scroll-margin-top: 80px; scroll-margin-bottom: 16px; }
-  body.rest-timer-active .live-card .muscu-set-row.is-current,
-  body.rest-timer-active .live-card .haltero-set-row.is-current {
+  body.rest-timer-active:not(.rest-ring-visible) .live-card .muscu-set-row.is-current,
+  body.rest-timer-active:not(.rest-ring-visible) .live-card .haltero-set-row.is-current {
     scroll-margin-bottom: calc(var(--nav-height) + max(var(--nav-margin), env(safe-area-inset-bottom, 0px)) + var(--rest-bar-h, 128px) + 16px);
   }
   .live-validate-row .btn-back.live-validate-btn { flex: 1; width: auto; }
@@ -4949,6 +4958,894 @@
     font-weight: 600;
     color: var(--home-text-2);
   }
+
+  /* ============================================================
+     REFONTE DESIGN, ÉTAPE 1 : thème global (maquettes Main, Cycle,
+     Progrès, Anneaux-Séance). Les tokens sémantiques de départ sont
+     redéfinis ici, en dernier, pour que tous les écrans en héritent ;
+     les écrans eux-mêmes sont repris étape par étape. Orange = action
+     et cycles (la maquette n'a plus de bleu).
+  ============================================================ */
+  :root {
+    --bg: #0B0B10;
+    --text: #F5F5F7;
+    --text-2: #A1A1AA;
+    --accent: #FF7A1A;
+    --accent-text: #FF8A3D;
+    --accent-soft: #FFB27A;
+    --on-accent: #1A0D03;
+    --glass: rgba(255, 255, 255, 0.07);
+    --glass-2: rgba(255, 255, 255, 0.06);
+    --glass-faint: rgba(255, 255, 255, 0.04);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-border-2: rgba(255, 255, 255, 0.10);
+    --glass-border-faint: rgba(255, 255, 255, 0.08);
+    --accent-fill: rgba(255, 122, 26, 0.14);
+    --accent-fill-2: rgba(255, 122, 26, 0.16);
+    --accent-line: rgba(255, 122, 26, 0.55);
+    --dock-bg: rgba(32, 32, 40, 0.78);
+    --glow: radial-gradient(circle 339px at 150px 70px, rgba(255, 122, 26, 0.30), rgba(255, 122, 26, 0) 65%);
+    --page-bg: var(--glow) no-repeat, var(--bg);
+    --r-hero: 28px;
+    --r-card: 24px;
+    --r-row: 20px;
+    --r-dock: 26px;
+    --r-chip: 14px;
+    --font-ui: 'Inter', -apple-system, system-ui, sans-serif;
+    --font-num: 'Space Grotesk', 'Inter', sans-serif;
+    --font-session: 'Barlow', -apple-system, system-ui, sans-serif;
+    --font-session-title: 'Barlow Condensed', 'Barlow', sans-serif;
+
+    /* tokens sémantiques de départ, repointés sur la maquette */
+    --quartz: var(--bg);
+    --chalk: var(--text);
+    --neutral-600: var(--text-2);
+    --neutral-500: #71717A;
+    --neutral-300: #2A2A32;
+    --neutral-100: #17171D;
+    --neutral-200: #1F1F26;
+    --neutral-800: #1F1F26;
+    --rust: var(--accent);
+    --accent-500: var(--accent);
+    --accent-600: var(--accent);
+    --accent-800: var(--accent-text);
+    --orange-soft: var(--accent-text);
+    --orange-fill: var(--accent-fill-2);
+    --blue: var(--accent-text);
+    --blue-fill: var(--accent-fill-2);
+    --valid-green: #6FA372;
+    --font-display: var(--font-ui);
+    --font-mono: var(--font-ui);
+    --font-title: var(--font-ui);
+    --radius: 14px;
+    --radius-card: 20px;
+    --radius-sm: 10px;
+    --nav-height: 68px;
+    --nav-margin: 16px;
+  }
+  body { font-family: var(--font-ui); }
+  /* lueur orange en haut à gauche, en fond de page (pas un calque : un
+     calque passerait sur le texte) */
+  body { background: var(--page-bg); }
+  h1, h2, h3, h4 {
+    font-family: var(--font-ui);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-transform: none;
+  }
+  .view-header h1 { font-size: 34px; line-height: 1.15; }
+  .exercise-detail-hero-value { font-family: var(--font-num); font-weight: 700; }
+
+  /* dock flottant à 4 onglets */
+  .bottom-nav {
+    left: var(--nav-margin);
+    right: var(--nav-margin);
+    bottom: max(var(--nav-margin), env(safe-area-inset-bottom, 0px));
+    height: var(--nav-height);
+    min-height: var(--nav-height);
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-dock);
+    background: var(--dock-bg);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+    box-shadow: none;
+    align-items: center;
+    justify-content: space-around;
+    overflow: hidden;
+  }
+  .nav-btn {
+    flex: 0 0 72px;
+    width: 72px;
+    min-height: 0;
+    height: 100%;
+    gap: 3px;
+    padding: 0;
+    border-radius: 0;
+    color: var(--text-2);
+  }
+  .nav-btn span { font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .nav-btn svg { width: 24px; height: 24px; }
+  .nav-btn.active { color: var(--accent-text); }
+  .nav-btn[data-target="seance"],
+  .nav-btn[data-target="seance"].active,
+  .nav-btn[data-target="seance"]:active {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-2);
+  }
+  .nav-btn[data-target="seance"].active { color: var(--accent-text); }
+  .nav-btn[data-target="seance"] span { display: block; }
+  .nav-btn[data-target="seance"] svg { width: 24px; height: 24px; }
+
+  /* ============================================================
+     REFONTE DESIGN, ÉTAPE 2 : Accueil (maquette Main). Les tokens
+     --home-* de l'ancien Accueil sont repointés sur le thème global ;
+     carte du jour et liste "Mes mouvements" sont nouvelles.
+  ============================================================ */
+  #view-dashboard,
+  body:has(#view-dashboard.view-active) {
+    --home-bg-base: var(--bg);
+    --home-bg: var(--page-bg);
+    --home-accent-rgb: 255, 122, 26;
+    --home-text: var(--text);
+    --home-text-2: var(--text-2);
+    --home-accent: var(--accent);
+    --home-on-accent: var(--on-accent);
+    --home-glass-solid: #1B1B22;
+    --home-r-hero: var(--r-hero);
+    --home-r-card: var(--r-card);
+    --home-r-tile: var(--r-row);
+    --home-r-chip: var(--r-chip);
+    --home-r-cta: 25px;
+    --home-font: var(--font-ui);
+  }
+  #view-dashboard .dash-top-row { margin-bottom: 18px; }
+  #view-dashboard .dash-header-sub {
+    font-size: 14px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  #view-dashboard .dash-header-title {
+    margin-top: 4px;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .today-card {
+    box-sizing: border-box;
+    padding: 18px;
+    margin-bottom: 18px;
+    border-radius: var(--r-hero);
+    background: var(--home-glass-solid);
+    border: 1px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .today-card, .movement-row {
+      -webkit-backdrop-filter: blur(24px);
+      backdrop-filter: blur(24px);
+    }
+    .today-card { background: var(--glass); }
+    .movement-row { background: var(--glass-2); }
+  }
+  .today-card[hidden], .movements-title[hidden], .movements-list[hidden] { display: none; }
+  .today-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .today-chip {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--accent-fill-2);
+    padding: 6px 12px;
+    border-radius: var(--r-chip);
+  }
+  .today-week { font-size: 13px; color: var(--text-2); text-align: right; }
+  .today-load {
+    font-family: var(--font-num);
+    font-size: 44px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .today-load-sub { margin-top: 6px; font-size: 14px; color: var(--text-2); }
+  .today-ramp { display: flex; flex-direction: column; gap: 4px; }
+  .today-ramp-row {
+    display: grid;
+    grid-template-columns: 76px 1fr auto;
+    align-items: center;
+    min-height: 28px;
+    white-space: nowrap;
+    font-size: 15px;
+  }
+  .today-ramp-pct { color: var(--text-2); }
+  .today-ramp-kg { font-weight: 600; }
+  .today-ramp-row.is-top { color: var(--accent-text); font-weight: 600; }
+  .today-ramp-row.is-top .today-ramp-pct { color: var(--accent-text); }
+  .today-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 50px;
+    border: 0;
+    border-radius: 25px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-family: var(--font-ui);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .today-cta:active { filter: brightness(0.9); }
+
+  .movements-title { margin: 0 0 10px; font-size: 17px; font-weight: 600; letter-spacing: 0; }
+  .movements-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .movement-row {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 62px;
+    padding: 12px 16px;
+    border-radius: var(--r-row);
+    background: var(--home-glass-solid);
+    border: 1px solid var(--glass-border-2);
+    color: var(--text);
+    font-family: var(--font-ui);
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .movement-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; }
+  .movement-row-name { font-weight: 600; }
+  .movement-row-meta { color: var(--text-2); text-align: right; font-size: 14px; }
+  .movement-row-bar { display: block; height: 4px; border-radius: 2px; background: var(--glass-border); }
+  .movement-row-fill { display: block; height: 4px; border-radius: 2px; background: var(--accent); }
+
+  /* ============================================================
+     REFONTE DESIGN, ÉTAPE 3 : écran Cycles (maquette Cycle) et page
+     Nouveau cycle.
+  ============================================================ */
+  .cycles-sub { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+  #view-routine .programme-title-row { align-items: flex-start; gap: 8px; }
+  #view-routine .view-header h1 { font-size: 34px; }
+  .cycles-picker {
+    display: flex;
+    gap: 0;
+    padding: 4px;
+    margin-bottom: 14px;
+    border-radius: 22px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cycles-picker::-webkit-scrollbar { display: none; }
+  .cycles-picker[hidden], .cycles-note[hidden], .cycles-test-card[hidden], .cycles-actions[hidden] { display: none; }
+  .cycles-picker-tab {
+    flex: 1 0 auto;
+    min-width: 72px;
+    height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: var(--text-2);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .cycles-picker-tab.is-active { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .cycles-weeks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .cycle-week-row {
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-radius: var(--r-row);
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border-2);
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .cycle-week-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: var(--glass-border-2);
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .cycle-week-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cycle-week-title { font-size: 15px; font-weight: 600; }
+  .cycle-week-detail { font-size: 13px; color: var(--text-2); }
+  .cycle-week-kg { font-family: var(--font-num); font-size: 18px; font-weight: 600; white-space: nowrap; }
+  .cycle-week-row.is-done { background: var(--glass-faint); border-color: var(--glass-border-faint); }
+  .cycle-week-row.is-done .cycle-week-badge { background: var(--accent-fill-2); color: var(--accent-text); }
+  .cycle-week-row.is-done .cycle-week-kg { color: var(--text-2); }
+  .cycle-week-row.is-current { background: var(--accent-fill); border-color: var(--accent-line); }
+  .cycle-week-row.is-current .cycle-week-badge { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .cycle-week-row.is-current .cycle-week-detail { color: var(--accent-soft); }
+  .cycle-week-row.is-current .cycle-week-kg { color: var(--accent-text); font-weight: 700; }
+  .cycles-note { margin: 0 0 14px; font-size: 14px; color: var(--text-2); }
+  .cycles-test-card {
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    border-radius: var(--r-card);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+  }
+  .cycles-test-card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; letter-spacing: 0; }
+  .cycles-test-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+  .cycles-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .new-cycle-row { margin-bottom: 8px; min-height: 56px; justify-content: center; }
+  .new-cycle-row.is-muted { opacity: 0.6; }
+  .new-cycle-quick-form { display: flex; gap: 8px; margin: -2px 0 8px; align-items: stretch; }
+  .new-cycle-quick-form[hidden] { display: none; }
+  .new-cycle-quick-form .load-input { flex: 1; min-width: 0; height: 48px; }
+  .new-cycle-quick-go { flex: 0 0 auto; width: auto; padding: 0 20px; height: 48px; border-radius: 24px; }
+
+  /* REFONTE, ÉTAPE 4 : tirage du mouvement suivant */
+  .cycle-end-validate-row { margin-top: 10px; }
+  .cycle-end-validate-row .btn-primary { width: 100%; box-sizing: border-box; margin: 0; }
+  .cycle-end-overlap { margin-top: 8px; font-size: 14px; color: var(--text-2); }
+  .cycle-end-overlap.is-shared { color: var(--accent-soft); }
+  .picker-row.is-muted { opacity: 0.5; }
+  #cycle-end-all-toggle, #cycle-end-same-toggle { margin-top: 14px; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5a : écran Séance (maquette Anneaux-Seance),
+     en-tête, progression, en-tête de carte et indices. Rendu seulement :
+     aucune fonction JavaScript ni aucun identifiant ne change.
+     Barlow pour la séance, Barlow Condensed pour le nom du mouvement.
+  ============================================================ */
+  .seance-topbar {
+    background: transparent;
+    border-bottom: 1px solid var(--glass-border-2);
+    padding: max(14px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px));
+    font-family: var(--font-session);
+  }
+  .seance-topbar .seance-name {
+    font-family: var(--font-session);
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 22px;
+    letter-spacing: 0.06em;
+    color: var(--text);
+  }
+  .seance-topbar .seance-timer {
+    font-family: var(--font-session);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .seance-topbar .seance-topbar-action {
+    font-family: var(--font-session);
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+    min-height: 44px;
+  }
+  .seance-topbar .seance-topbar-action.is-primary { color: var(--accent-text); font-weight: 700; }
+  #seance-active-view { font-family: var(--font-session); }
+  .live-progress { margin: 16px 2px 14px; }
+  .live-progress-label { font-size: 18px; line-height: 24px; color: var(--text-2); margin-bottom: 10px; }
+  .live-progress-track { height: 8px; border-radius: 4px; background: var(--glass-border-2); }
+  .live-progress-fill { border-radius: 4px; background: var(--accent); }
+  .live-card {
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-hero);
+  }
+  .live-card.is-open { border-color: var(--glass-border); }
+  .live-card-header { padding: 16px 20px; gap: 12px; }
+  .live-card.is-open .live-card-header { padding: 20px 20px 4px; align-items: flex-start; }
+  .live-card-name {
+    font-family: var(--font-session-title);
+    font-weight: 700;
+    font-size: 26px;
+    line-height: 1.05;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+  .live-card.is-open .live-card-name { font-size: clamp(32px, 11.3vw, 44px); line-height: 1; }
+  .live-card-count { font-family: var(--font-session); font-size: 22px; font-weight: 600; color: var(--text-2); }
+  .live-card-meta { gap: 10px; margin-top: 8px; font-size: 17px; line-height: 22px; color: var(--text-2); }
+  .live-card-tag,
+  .live-card-tag.is-cycle {
+    font-family: var(--font-session);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 6px 14px;
+    border-radius: 16px;
+    background: rgba(255, 122, 26, 0.18);
+    color: var(--accent-soft);
+  }
+  .live-card-done-mark,
+  .live-card-done-mark.is-cycle { width: 30px; height: 30px; background: var(--accent-soft); }
+  .live-card-done-mark svg { width: 16px; height: 16px; stroke: var(--on-accent); }
+  .live-card-body { padding: 0 20px 14px; }
+  .live-card-toolbar { margin: 12px 0 0; }
+  .live-card .live-session-kicker,
+  .live-card .live-session-kicker.is-cycle {
+    font-family: var(--font-session);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--accent-text);
+  }
+  .live-card .live-session-remove-btn {
+    width: 46px; height: 46px; margin: 0; padding: 0;
+    border: 1.5px solid var(--accent); border-radius: 14px;
+    background: transparent; color: var(--accent-text);
+    font-size: 24px; line-height: 1;
+  }
+  .live-card .live-cycle-reminder { margin: 12px 0 0; font-size: 18px; line-height: 24px; color: var(--accent-soft); }
+  .live-card .session-hints {
+    margin: 14px 0 16px;
+    padding: 16px;
+    gap: 8px;
+    background: var(--glass-faint);
+    border-radius: 22px;
+  }
+  .live-card .session-hint-label {
+    font-family: var(--font-session);
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    color: var(--text-2);
+  }
+  .live-card .session-hint-value { font-family: var(--font-session); font-size: 18px; font-weight: 600; color: var(--text); }
+  .live-card .session-hint-row.is-best .session-hint-value { color: var(--accent-text); }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5b : lignes de séries et cercles de validation
+     (maquette Anneaux-Seance). Rendu seulement : mêmes éléments, mêmes
+     classes, mêmes gestionnaires. La ligne en cours est encadrée.
+  ============================================================ */
+  .live-card .haltero-sets-table { gap: 6px; margin: 16px 0 var(--space-4); }
+  .live-card .haltero-set-row {
+    min-height: 72px;
+    padding: 0 10px 0 12px;
+    gap: 10px;
+    border: 1.5px solid transparent;
+    border-radius: 26px;
+    background: transparent;
+  }
+  .live-card .haltero-set-row.is-current {
+    min-height: 84px;
+    border-color: var(--accent-text);
+    background: var(--glass-faint);
+  }
+  .live-card .haltero-set-row.is-upcoming { opacity: 1; }
+  .live-card .haltero-set-row.is-upcoming .haltero-set-name,
+  .live-card .haltero-set-row.is-upcoming .haltero-set-kg { color: var(--text-2); }
+  .live-card .haltero-set-label { gap: 0; }
+  .live-card .haltero-set-name {
+    font-family: var(--font-session);
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .live-card .haltero-set-kg {
+    font-family: var(--font-session);
+    font-size: 15px;
+    line-height: 20px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .live-card .haltero-rep-dots { gap: 4px; }
+  .live-card .haltero-rep-dot { width: 24px; height: 24px; }
+  .live-card .haltero-rep-dot svg { width: 14px; height: 14px; stroke-width: 3; }
+  .live-card .haltero-rep-dot.is-ok { background: var(--accent-soft); color: var(--on-accent); }
+  .live-card .haltero-rep-dot.is-fail { background: var(--accent-fill-2); border-color: var(--accent); color: var(--accent-text); }
+  .live-card .haltero-rep-dot.is-pending { border: 2px dashed rgba(255, 255, 255, 0.22); }
+  .live-card .haltero-set-row.is-current .haltero-rep-dot.is-pending { border-color: rgba(255, 255, 255, 0.40); }
+  .live-card .haltero-rep-dot.is-skipped { border-color: rgba(255, 255, 255, 0.22); background: var(--glass-faint); }
+  .live-card .haltero-set-counter-summary { font-family: var(--font-session); font-size: 18px; font-weight: 600; color: var(--text-2); }
+  .live-card .haltero-set-counter-summary.is-ok { color: var(--accent-soft); }
+  .live-card .haltero-set-counter-summary.is-fail { color: var(--accent-text); }
+  .live-card .haltero-set-actions { gap: 8px; }
+  .live-card .haltero-row-fail-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1.5px solid var(--accent);
+    border-radius: 16px;
+    background: transparent;
+    color: var(--accent-text);
+    font-family: var(--font-session);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .live-card .live-set-circle { width: 42px; height: 42px; }
+  .live-card .live-set-circle-dot {
+    width: 34px;
+    height: 34px;
+    border: 2px solid var(--accent-text);
+  }
+  .live-card .live-set-circle.is-cycle .live-set-circle-dot { border-color: var(--accent-text); }
+  .live-card .live-set-circle-dot svg { width: 18px; height: 18px; stroke: var(--on-accent); }
+  .live-card .live-set-circle.is-done .live-set-circle-dot,
+  .live-card .live-set-circle.is-done.is-cycle .live-set-circle-dot { background: var(--accent-soft); border-color: var(--accent-soft); }
+  .live-card .live-set-circle.is-upcoming .live-set-circle-dot { border-color: rgba(255, 255, 255, 0.22); }
+  .live-card .live-set-circle.is-done.is-fail .live-set-circle-dot { background: var(--accent-fill-2); border-color: var(--accent); }
+  .live-card .live-set-circle.is-done.is-fail .live-set-circle-dot svg { stroke: var(--accent-text); }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5c : anneau de repos (maquette Anneaux-Seance).
+     L'anneau est en tête de séance ; la barre du bas ne s'affiche que
+     lorsque l'anneau est hors de l'écran (classe rest-ring-visible posée
+     par un IntersectionObserver avec deux seuils).
+  ============================================================ */
+  body.rest-ring-visible .rest-timer-bar { display: none; }
+  .rest-ring-wrap { display: flex; flex-direction: column; align-items: center; margin: 20px 0 0; }
+  .rest-ring-wrap[hidden] { display: none; }
+  .rest-ring { position: relative; width: 220px; height: 220px; }
+  .rest-ring svg { display: block; }
+  .rest-ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    text-align: center;
+  }
+  .rest-ring-kg { font-family: var(--font-num); font-size: 48px; line-height: 50px; font-weight: 700; letter-spacing: -0.03em; color: var(--text); }
+  .rest-ring-sub { font-family: var(--font-session); font-size: 17px; color: var(--text-2); min-height: 22px; }
+  .rest-ring-pill {
+    margin-top: 6px; padding: 4px 14px; border-radius: 16px;
+    font-family: var(--font-session); font-size: 15px; font-weight: 700;
+    color: var(--accent-text); background: var(--accent-fill-2);
+  }
+  .rest-ring-pill[hidden], .rest-ring-actions[hidden] { display: none; }
+  .rest-ring-actions { display: flex; gap: 8px; margin-top: 14px; width: 100%; }
+  .rest-ring-btn {
+    flex: 1; min-height: 48px; padding: 0 10px;
+    border: 1.5px solid var(--glass-border); border-radius: 16px;
+    background: transparent; color: var(--text);
+    font-family: var(--font-session); font-size: 17px; font-weight: 700; letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  .rest-ring-btn.is-skip { border-color: var(--accent); color: var(--accent-text); text-transform: uppercase; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5d : chargement par côté, Ajuster la charge,
+     Ajouter une série, crayon de note (maquette Anneaux-Seance).
+     Rendu seulement : aucun calcul de charge ni de disques ne change.
+  ============================================================ */
+  .live-card .live-plate-card {
+    margin: 16px 0 0;
+    padding: 16px;
+    border-radius: 22px;
+    background: var(--glass-faint);
+  }
+  .live-card .live-plate-label {
+    font-family: var(--font-session);
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    color: var(--text-2);
+    margin-bottom: 6px;
+  }
+  .live-card .live-plate-summary { font-family: var(--font-session); font-size: 22px; line-height: 26px; color: var(--text); }
+  .live-card .live-plate-visual { margin-top: 10px; }
+  .live-card .plate { background: var(--glass-2); border: 1.5px solid rgba(245, 245, 247, 0.85); border-radius: 0; }
+  .live-card .haltero-charge-toggle {
+    margin: 12px 0 0;
+    min-height: 56px;
+    border: 1.5px dashed rgba(255, 255, 255, 0.28);
+    border-radius: 24px;
+    color: var(--accent-text);
+    font-family: var(--font-session);
+    font-size: 16px;
+    letter-spacing: 0.06em;
+  }
+  .live-card .live-add-set-btn {
+    margin-top: 8px;
+    min-height: 56px;
+    padding: 0 22px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 24px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-session);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+  .live-card .haltero-note-wrap { margin: 8px 0 0; }
+  .live-card .haltero-note-toggle {
+    width: 56px;
+    height: 56px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 28px;
+    background: transparent;
+    color: var(--text-2);
+  }
+  .live-card .haltero-note-toggle svg { width: 24px; height: 24px; }
+  .live-card .haltero-note-input {
+    background: var(--glass-faint);
+    border: 1px solid var(--glass-border);
+    border-radius: 22px;
+    color: var(--text);
+    font-family: var(--font-session);
+    font-size: 16px;
+  }
+  /* panneau de réglage ouvert (pourcentages, pas de charge) */
+  .live-card .haltero-charge-card { margin: 8px 0 0; padding: 16px; border-radius: 22px; background: var(--glass-faint); }
+  .live-card .haltero-charge-label { font-family: var(--font-session); font-size: 13px; letter-spacing: 0.14em; color: var(--text-2); }
+  .live-card .haltero-charge-kg { font-family: var(--font-num); color: var(--text); }
+  .live-card .haltero-charge-unit { color: var(--text-2); }
+  .live-card .haltero-charge-sub { font-family: var(--font-session); font-size: 15px; color: var(--text-2); }
+  .live-card .haltero-charge-step,
+  .live-card .haltero-percent-pill {
+    min-height: 48px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 16px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-session);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .live-card .haltero-percent-pill.active { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--on-accent); }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5e : test de 1RM en séance (formulaire, tentatives,
+     Garder mon 1RM actuel, avis de test validé). Rendu seulement : mêmes
+     éléments, mêmes gestionnaires, mêmes calculs.
+  ============================================================ */
+  .live-card .cycle-test-form {
+    margin: 16px 0 0;
+    padding: 16px;
+    border: none;
+    border-radius: 22px;
+    background: var(--glass-faint);
+  }
+  .live-card .cycle-test-form .form-label {
+    font-family: var(--font-session);
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    color: var(--text-2);
+    margin-bottom: 8px;
+  }
+  .live-card .cycle-test-intro { font-family: var(--font-session); font-size: 17px; line-height: 23px; color: var(--accent-soft); margin: 0 0 14px; }
+  .live-card .cycle-test-attempts { gap: 6px; }
+  .live-card .cycle-test-attempt-row {
+    min-height: 64px;
+    padding: 8px 10px;
+    gap: 8px;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    border-radius: 22px;
+    background: transparent;
+  }
+  .live-card .cycle-test-attempt-row.is-ok { border-color: var(--accent-soft); }
+  .live-card .cycle-test-attempt-row.is-fail { border-color: var(--accent); }
+  .live-card .cycle-test-attempt-label { font-family: var(--font-session); font-size: 15px; font-weight: 600; color: var(--text); width: 58px; line-height: 18px; }
+  .live-card .cycle-test-attempt-weight { font-family: var(--font-num); font-size: 18px; }
+  .live-card .cycle-test-attempt-ok,
+  .live-card .cycle-test-attempt-fail {
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 16px;
+    font-family: var(--font-session);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .live-card .cycle-test-attempt-ok, .live-card .cycle-test-attempt-fail { width: auto; flex: none; }
+  .live-card .cycle-test-attempt-row { flex-wrap: wrap; }
+  .live-card .cycle-test-attempt-weight { flex: 1 1 90px; min-width: 90px; }
+  .live-card .cycle-test-attempt-actions { flex: 1 1 100%; justify-content: flex-end; }
+  .live-card .cycle-test-attempt-ok { background: var(--accent); border: 1.5px solid var(--accent); color: var(--on-accent); }
+  .live-card .cycle-test-attempt-fail { background: transparent; border: 1.5px solid var(--accent); color: var(--accent-text); }
+  .live-card .cycle-test-attempt-status { width: 36px; height: 36px; }
+  .live-card .cycle-test-attempt-status.is-ok { background: var(--accent-soft); color: var(--on-accent); }
+  .live-card .cycle-test-attempt-status.is-fail { background: var(--accent-fill-2); border: 2px solid var(--accent); color: var(--accent-text); }
+  .live-card .cycle-test-attempt-delete { color: var(--text-2); }
+  .live-card .cycle-test-add-btn,
+  .live-card .cycle-test-keep-btn,
+  .live-card .cycle-pending-notice .btn-back {
+    min-height: 56px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 24px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-session);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .live-card .cycle-test-add-btn { border-style: dashed; color: var(--accent-text); }
+  .live-card .cycle-test-form .btn-primary.is-blue:not(.cycle-test-attempt-ok) {
+    min-height: 56px;
+    border-radius: 24px;
+    background: var(--accent);
+    border: none;
+    color: var(--on-accent);
+    font-family: var(--font-session);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .live-card .cycle-test-field-row { gap: 10px; }
+  .live-card .cycle-test-field-row .load-input { font-family: var(--font-num); font-size: 22px; min-height: 52px; }
+  .live-card .live-test-sets-label { font-family: var(--font-session); font-size: 13px; letter-spacing: 0.14em; color: var(--text-2); margin-top: 18px; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 5f : mise en page de séance compacte (390 x 844).
+     Objectif mesuré : l'anneau et les 2 premières séries visibles sans
+     défilement, même pendant un repos. CSS seulement, aucune logique.
+  ============================================================ */
+  .rest-ring-wrap { margin-top: 8px; }
+  .rest-ring { width: 176px; height: 176px; }
+  .rest-ring svg { width: 176px; height: 176px; }
+  .rest-ring-kg { font-size: 38px; line-height: 40px; }
+  .rest-ring-sub { font-size: 15px; min-height: 18px; }
+  .rest-ring-pill { margin-top: 4px; padding: 3px 12px; font-size: 13px; }
+  .rest-ring-actions { margin-top: 8px; }
+  .rest-ring-btn { min-height: 40px; font-size: 15px; border-radius: 14px; }
+  .live-progress { margin: 10px 2px 8px; }
+  .live-progress-label { font-size: 16px; line-height: 20px; margin-bottom: 6px; }
+  .live-card.is-open .live-card-header { padding: 14px 18px 0; }
+  .live-card.is-open .live-card-name { font-size: clamp(30px, 9.5vw, 38px); }
+  .live-card-meta { margin-top: 6px; gap: 8px; font-size: 15px; line-height: 20px; }
+  .live-card-tag, .live-card-tag.is-cycle { padding: 4px 12px; font-size: 13px; }
+  .live-card-count { font-size: 20px; }
+  .live-card-body { padding: 0 18px 12px; }
+  .live-card-toolbar { margin-top: 8px; }
+  .live-card .live-session-kicker, .live-card .live-session-kicker.is-cycle { font-size: 16px; }
+  .live-card .live-session-remove-btn { width: 38px; height: 38px; border-radius: 12px; font-size: 20px; }
+  .live-card .live-cycle-reminder { margin: 6px 0 0; font-size: 15px; line-height: 20px; }
+  /* indices : « Dernière fois » et « Meilleur » côte à côte, une seule ligne de contenu */
+  .live-card .session-hints {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 16px;
+    margin: 10px 0 0;
+    padding: 8px 14px;
+    border-radius: 18px;
+  }
+  .live-card .session-hint-row { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+  .live-card .session-hint-row:first-child { flex: 1 1 auto; }
+  .live-card .session-hint-row.is-best { flex: none; }
+  .live-card .session-hint-label { font-size: 11px; letter-spacing: 0.1em; }
+  .live-card .session-hint-value {
+    font-size: 16px;
+    line-height: 22px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .live-card .haltero-sets-table { margin: 8px 0 8px; gap: 2px; }
+  .live-card .haltero-set-row { min-height: 60px; }
+  .live-card .haltero-set-row.is-current { min-height: 72px; }
+
+  /* ============================================================
+     REFONTE, ÉTAPE 6 : écran Progrès (maquette Progres.dc.html).
+     Cartes de 1RM, graphique par cycle, dernières séances. Les marques
+     « terminé » et « remplacé par » des cycles terminés sont conservées.
+  ============================================================ */
+  #view-progression .view-header h1 { font-size: 34px; }
+  .progress-rm-cards {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 16px) / 3);
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 4px;
+    margin-bottom: 14px;
+    scrollbar-width: none;
+  }
+  .progress-rm-cards::-webkit-scrollbar { display: none; }
+  .progress-rm-cards[hidden] { display: none; }
+  .progress-rm-card {
+    scroll-snap-align: start;
+    box-sizing: border-box;
+    min-height: 84px;
+    padding: 12px;
+    border-radius: 20px;
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border-2);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    text-align: left;
+    font-family: var(--font-ui);
+    cursor: pointer;
+  }
+  .progress-rm-card.is-active { background: var(--accent-fill); border-color: var(--accent-line); }
+  .progress-rm-name { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress-rm-card.is-active .progress-rm-name { color: var(--accent-soft); }
+  .progress-rm-tag { font-size: 11px; font-weight: 600; color: var(--accent-text); }
+  .progress-rm-value { font-family: var(--font-num); font-size: 24px; font-weight: 700; line-height: 1.1; }
+  .progress-chart-card {
+    box-sizing: border-box;
+    padding: 18px;
+    border-radius: var(--r-hero);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .progress-chart-card h2, .progress-section-head h2 { margin: 0; font-size: 17px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .progress-chart-status { margin: 0; font-size: 13px; color: var(--accent-soft); }
+  .progress-chart-svg { display: block; width: 100%; height: auto; max-width: 100%; }
+  .progress-grid { stroke: var(--glass-border-2); stroke-width: 1; }
+  .progress-axis { fill: var(--text-2); font-size: 11px; font-family: var(--font-ui); }
+  .progress-line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .progress-dot { fill: var(--bg); stroke: var(--accent); stroke-width: 3; }
+  .progress-dot.is-last { fill: var(--accent); }
+  .progress-value { fill: var(--accent-text); font-size: 12px; font-weight: 700; font-family: var(--font-ui); }
+  .progress-empty { margin: 0; font-size: 14px; color: var(--text-2); }
+  .progress-link-btn {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding: 6px 0;
+    color: var(--accent-text);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .progress-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 10px; }
+  .progress-recent { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+  .progress-recent-row {
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-radius: var(--r-row);
+    background: var(--glass-2);
+    border: 1px solid var(--glass-border-2);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    font-family: var(--font-ui);
+    cursor: pointer;
+  }
+  .progress-recent-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .progress-recent-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress-recent-sub { font-size: 13px; color: var(--text-2); }
+  .progress-recent-kg { font-family: var(--font-num); font-size: 18px; font-weight: 600; flex-shrink: 0; }
 </style>
 </head>
 <body>
@@ -4979,8 +5876,6 @@
         </button>
       </div>
 
-      <div class="dash-week-strip" id="dash-week-strip"></div>
-
       <!-- lot 16, livraison 1 : restauration interrompue (marque
            ovryk.restoreInProgress encore posée au lancement). Lecture seule
            à l'affichage, rien n'est écrit sans un appui. -->
@@ -5005,11 +5900,29 @@
            problème de sauvegarde en ligne. Lecture seule. -->
       <button type="button" class="cloud-home-line" id="cloud-home-line" hidden></button>
 
+      <!-- refonte, étape 2 : mouvement du jour (cycle dont la dernière séance
+           est la plus ancienne) puis tous les cycles -->
+      <div class="today-card" id="today-card" hidden>
+        <div class="today-head">
+          <span class="today-chip" id="today-chip"></span>
+          <span class="today-week" id="today-week"></span>
+        </div>
+        <div>
+          <div class="today-load" id="today-load"></div>
+          <div class="today-load-sub" id="today-load-sub"></div>
+        </div>
+        <div class="today-ramp" id="today-ramp"></div>
+        <button type="button" class="btn-primary today-cta" id="today-cta">Démarrer la séance</button>
+      </div>
+
+      <h2 class="movements-title" id="movements-title" hidden>Mes mouvements</h2>
+      <div class="movements-list" id="movements-list" hidden></div>
+
       <div class="dash-hero" id="dash-hero" hidden>
         <span class="dash-hero-eyebrow">Commence ici</span>
-        <h1 class="dash-hero-title">Crée ta première routine</h1>
-        <p class="dash-hero-sub">Construis un programme d'exercices pour démarrer tes séances en un tap.</p>
-        <button type="button" class="btn-primary" id="dash-hero-cta">Créer une routine</button>
+        <h1 class="dash-hero-title">Lance ton premier cycle</h1>
+        <p class="dash-hero-sub">Choisis un mouvement : l'app tire un cycle et prépare tes séances.</p>
+        <button type="button" class="btn-primary" id="dash-hero-cta">Nouveau cycle</button>
       </div>
 
       <!-- refonte de l'accueil : la carte du jour devient le hero (état
@@ -5054,19 +5967,6 @@
 
       <!-- état B : volume de la semaine, sorti du hero, en dernier -->
 
-      <div id="dash-day-panel" hidden></div>
-
-      <div class="dash-week-tiles" id="dash-week-tiles" hidden>
-        <div class="dash-tile">
-          <span class="dash-tile-label">Séances cette semaine</span>
-          <span class="dash-tile-value" id="dash-week-count"></span>
-        </div>
-        <div class="dash-tile">
-          <span class="dash-tile-label">Volume cette semaine</span>
-          <span class="dash-tile-value" id="dash-week-volume"></span>
-        </div>
-      </div>
-
       <div class="dash-next-test" id="dash-next-test" role="button" tabindex="0" aria-label="Voir le cycle de ce mouvement" hidden>
         <span class="dash-next-test-eyebrow">Prochain test 1RM</span>
         <div class="dash-next-test-row">
@@ -5081,30 +5981,25 @@
       <div class="view-header no-divider">
         <div class="programme-title-row">
           <div>
-            <span class="programme-header-sub" id="programme-week-sub"></span>
-            <h1>Programme</h1>
+            <h1 id="cycles-title">Cycles</h1>
+            <p class="cycles-sub" id="cycles-sub"></p>
           </div>
-          <button type="button" id="routine-create-btn" class="programme-add-btn" aria-label="Nouvelle routine">
+          <button type="button" id="cycle-new-btn" class="programme-add-btn" aria-label="Nouveau cycle">
             <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
         </div>
       </div>
 
-      <div class="dash-week-strip" id="programme-week-strip"></div>
-
-      <div id="programme-day-panel" hidden></div>
-
-      <div class="data-io-block" id="programme-cycles-card" hidden>
-        <div class="programme-cycles-header">
-          <span class="dash-section-eyebrow">CYCLES EN COURS</span>
-          <button type="button" class="routine-action-btn" id="programme-coordination-btn" hidden>Coordination</button>
-        </div>
-        <div id="programme-cycles-body"></div>
+      <div class="cycles-picker" id="cycles-picker" role="tablist" aria-label="Mouvements" hidden></div>
+      <div class="cycles-weeks" id="cycles-weeks"></div>
+      <p class="cycles-note" id="cycles-note" hidden></p>
+      <div class="cycles-test-card" id="cycles-test-card" hidden>
+        <h2>Test 1RM en fin de cycle</h2>
+        <p>Ton nouveau 1RM recalcule les cycles suivants. L'historique garde les charges réellement soulevées.</p>
       </div>
-
-      <div id="programme-no-day-section" hidden>
-        <span class="dash-section-eyebrow">MES SÉANCES</span>
-        <div id="routine-list"></div>
+      <div class="cycles-actions" id="cycles-actions" hidden>
+        <button type="button" class="routine-action-btn" id="cycles-detail-btn">Détail et réglages</button>
+        <button type="button" class="routine-action-btn" id="programme-coordination-btn" hidden>Coordination</button>
       </div>
 
       <button type="button" class="week-load-entry" id="programme-week-load-btn" hidden>
@@ -5115,7 +6010,14 @@
         <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
       </button>
 
-      <div id="programme-empty-state" hidden></div>
+      <!-- étape 7 : section des routines masquée (ROUTINES_UI_VISIBLE), données conservées -->
+      <div id="programme-no-day-section" hidden>
+        <div class="programme-cycles-header">
+          <span class="dash-section-eyebrow">MES SÉANCES</span>
+          <button type="button" class="routine-action-btn" id="routine-create-btn">Nouvelle routine</button>
+        </div>
+        <div id="routine-list"></div>
+      </div>
     </section>
 
     <section class="view" data-view="seance" id="view-seance">
@@ -5129,7 +6031,7 @@
              jusqu'au lancement, enregistrée avec la séance). -->
         <div id="seance-gym-wrap"></div>
         <button type="button" id="seance-start-empty-btn" class="btn-add btn-add-outline" style="width:100%;margin-bottom:20px;">+ Séance vide</button>
-        <div class="filter-label mono" style="margin-bottom:8px;">Depuis une routine</div>
+        <div class="filter-label mono" id="seance-routine-label" style="margin-bottom:8px;" hidden>Depuis une routine</div>
         <div id="seance-routine-list"></div>
       </div>
 
@@ -5138,6 +6040,27 @@
              jusqu'à la première série validée. -->
         <div id="seance-active-gym-wrap"></div>
         <p class="seance-gym-note" id="seance-gym-note" hidden></p>
+
+        <!-- refonte 5c : anneau de repos. Il lit l'état du minuteur existant
+             (startRestTimer), il n'en démarre aucun. -->
+        <div class="rest-ring-wrap" id="rest-ring-wrap" hidden>
+          <div class="rest-ring">
+            <svg width="220" height="220" viewBox="0 0 220 220" role="img" id="rest-ring-svg" aria-label="Charge de la série en cours">
+              <circle cx="110" cy="110" r="94" fill="none" stroke="var(--glass-border-faint)" stroke-width="12"></circle>
+              <circle id="rest-ring-arc" cx="110" cy="110" r="94" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 590.6" transform="rotate(-90 110 110)"></circle>
+            </svg>
+            <div class="rest-ring-center">
+              <span class="rest-ring-kg" id="rest-ring-kg">-</span>
+              <span class="rest-ring-sub" id="rest-ring-sub"></span>
+              <span class="rest-ring-pill" id="rest-ring-pill" hidden></span>
+            </div>
+          </div>
+          <div class="rest-ring-actions" id="rest-ring-actions" hidden>
+            <button type="button" id="rest-ring-minus15" class="rest-ring-btn">−15 s</button>
+            <button type="button" id="rest-ring-skip" class="rest-ring-btn is-skip">Passer</button>
+            <button type="button" id="rest-ring-plus15" class="rest-ring-btn">+15 s</button>
+          </div>
+        </div>
 
         <div id="seance-exercise-list"></div>
 
@@ -5174,13 +6097,17 @@
       </div>
 
       <div id="progression-groups-view">
-        <div class="progression-top-actions">
-          <button type="button" id="history-open-btn" class="btn-back">Historique</button>
+        <!-- refonte étape 6 : cartes de 1RM, graphique par cycle, dernières séances (maquette Progres) -->
+        <div class="progress-rm-cards" id="progress-rm-cards"></div>
+        <div class="progress-chart-card" id="progress-chart-card"></div>
+        <div class="progress-section-head">
+          <h2>Dernières séances</h2>
+          <button type="button" id="history-open-btn" class="progress-link-btn">Tout l'historique</button>
         </div>
+        <div class="progress-recent" id="progress-recent"></div>
 
-        <div class="view-header" style="margin-top:28px;">
-          <h1 style="font-size:16px;">Lifting</h1>
-          <p>Mouvements de force suivis individuellement.</p>
+        <div class="progress-section-head">
+          <h2>Tous les mouvements</h2>
         </div>
         <div id="progression-lifting-list"></div>
       </div>
@@ -5306,6 +6233,11 @@
           <button type="button" id="bar-plates-open-btn" class="settings-row is-button">
             <span class="settings-row-label">Barre et disques</span>
             <span class="settings-row-value" id="bar-plates-summary"></span>
+            <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
+          </button>
+          <button type="button" id="exercise-add-open-btn" class="settings-row is-button">
+            <span class="settings-row-label">Ajouter un exercice</span>
+            <span class="settings-row-value">Lifting</span>
             <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
           </button>
           <div id="profile-notifications-list"></div>
@@ -5636,6 +6568,28 @@
     <div class="history-detail-footer" id="history-detail-footer"></div>
   </div>
 
+  <!-- étape 7 : "+ Exercice" déplacé de l'onglet Exercices vers Réglages, catégorie Lifting seulement. -->
+  <div id="exercise-add-page" class="fullscreen-page" hidden>
+    <div class="fullscreen-page-topbar">
+      <button type="button" id="exercise-add-cancel-btn" class="fullscreen-page-action cancel">Fermer</button>
+      <span class="fullscreen-page-title">Ajouter un exercice</span>
+      <button type="button" id="exercise-add-save-btn" class="fullscreen-page-action confirm">Ajouter</button>
+    </div>
+    <div class="fullscreen-page-body">
+      <form id="exercise-add-form" novalidate>
+        <div class="form-row">
+          <label class="form-label" for="exercise-add-name">Nom</label>
+          <input type="text" id="exercise-add-name" class="form-input" placeholder="Ex: Hang Power Snatch" autocomplete="off">
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="exercise-add-equipment">Équipement</label>
+          <select id="exercise-add-equipment" class="form-input"></select>
+        </div>
+        <p class="settings-note" id="exercise-add-message" role="alert" hidden></p>
+      </form>
+    </div>
+  </div>
+
   <div id="exercise-type-page" class="fullscreen-page" hidden>
     <div class="fullscreen-page-topbar">
       <button type="button" id="exercise-type-cancel-btn" class="fullscreen-page-action cancel">Fermer</button>
@@ -5699,6 +6653,19 @@
     <div class="fullscreen-page-body" id="cycle-end-body"></div>
   </div>
 
+  <div id="new-cycle-page" class="fullscreen-page" hidden>
+    <div class="fullscreen-page-topbar">
+      <button type="button" id="new-cycle-cancel-btn" class="fullscreen-page-action cancel">Annuler</button>
+      <span class="fullscreen-page-title">Nouveau cycle</span>
+      <span class="fullscreen-page-action" aria-hidden="true"></span>
+    </div>
+    <div class="fullscreen-page-body">
+      <p class="activate-cycles-intro">Choisis un mouvement. L'app tire un cycle parmi les 17 et te le montre avant de l'enregistrer.</p>
+      <div id="new-cycle-list"></div>
+      <p class="cycles-note" id="new-cycle-unavailable" hidden></p>
+    </div>
+  </div>
+
   <div id="activate-cycles-page" class="fullscreen-page" hidden>
     <div class="fullscreen-page-topbar">
       <button type="button" id="activate-cycles-cancel-btn" class="fullscreen-page-action cancel">Annuler</button>
@@ -5730,24 +6697,20 @@
 
   <nav class="bottom-nav" id="bottom-nav">
     <button class="nav-btn active" data-target="dashboard" aria-current="page">
-      <svg viewBox="0 0 24 24" stroke-width="1.8"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
       <span>Accueil</span>
     </button>
     <button class="nav-btn" data-target="routine">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
-      <span>Programme</span>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <span>Cycles</span>
     </button>
     <button class="nav-btn" data-target="seance" aria-label="Séance">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"><circle cx="4" cy="12" r="1.8"/><circle cx="20" cy="12" r="1.8"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="8.5" y1="8" x2="8.5" y2="16"/><line x1="15.5" y1="8" x2="15.5" y2="16"/></svg>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h2M20 12h2M5 7v10M8 5v14M16 5v14M19 7v10M8 12h8"/></svg>
       <span>Séance</span>
     </button>
     <button class="nav-btn" data-target="progression">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,17 9,11 13,15 21,7"/><polyline points="15,7 21,7 21,13"/></svg>
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>
       <span>Progrès</span>
-    </button>
-    <button class="nav-btn" data-target="exercices">
-      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C4 4.4 4.9 3.5 6 3.5h5.5v17H6c-1.1 0-2-.9-2-2z"/><path d="M20 5.5c0-1.1-.9-2-2-2h-5.5v17H18c1.1 0 2-.9 2-2z"/></svg>
-      <span>Exercices</span>
     </button>
   </nav>
 
@@ -5943,6 +6906,9 @@
      CATEGORIES et dans les données (exercices, routines, séances), seulement
      masqués à l'écran ; l'historique garde les charges réelles. */
   var VISIBLE_CATEGORIES = ['Lifting'];
+  /* refonte, étape 7 : les routines restent dans les données, l'export et l'import, mais plus aucun écran
+     ne les expose (Mes séances, Depuis une routine, carte Accueil). Remettre true pour les réafficher. */
+  var ROUTINES_UI_VISIBLE = false;
   function isVisibleCategory(category) { return VISIBLE_CATEGORIES.indexOf(category) !== -1; }
   /* une seule catégorie visible : la rangée de filtres n'a plus de sens */
   function hideSingleCategoryRow(rowId, hideParentGroup) {
@@ -5952,6 +6918,8 @@
     if (hideParentGroup) row.parentNode.hidden = true;
   }
   var EQUIPMENT_LIST = ['Barre', 'Haltères', 'Poulie', 'Machine', 'Poids du corps', 'Autre'];
+  /* étape 7 (nettoyage) : équipements utiles au Lifting, pour l'ajout d'exercice et les filtres */
+  var LIFTING_EQUIPMENT_LIST = ['Barre', 'Haltères', 'Autre'];
   /* lot 18 : salles, noms constants (pas de réglage). Défini ici, avant
      tout premier rendu de l'écran de séance au lancement. */
   var GYMS = [{ id: 'inde', label: 'Indé' }, { id: 'onair', label: 'On Air' }];
@@ -7210,6 +8178,8 @@
          terminer, jamais reporté sur le suivant (même logique que
          semaines_modifiees juste au-dessus). */
       cycle.test_report_used = false;
+      /* refonte, étape 4 : un mouvement relancé n'est plus remplacé */
+      delete cycle.remplace_par;
       /* v165 : l'ajustement appartient au cycle terminé */
       if (cycle.ajustement_pct != null) { cycle.ajustement_pct = null; cycle.ajustement_depuis_semaine = null; }
       /* lot 08 : décalage par défaut, remplacé juste après par
@@ -7218,6 +8188,20 @@
       cycle.decalage_semaines = 0;
       this.saveForceCycles(map);
       return cycle;
+    },
+    /* refonte, étape 4 : le mouvement terminé est remplacé par un autre.
+       Champ optionnel remplace_par (identifiant du mouvement qui prend le
+       relais) : l'entrée garde tout son historique (1RM, cycles terminés)
+       mais sort du programme (isCycleInProgramme). Aucune autre valeur
+       n'est touchée. Renvoie true si le champ est bien écrit. */
+    markCycleReplaced: function (exerciseId, nextExerciseId) {
+      var map = this.getForceCycles();
+      var cycle = map[exerciseId];
+      if (!cycle || !cycle.en_attente_de_validation) return false;
+      cycle.remplace_par = nextExerciseId;
+      this.saveForceCycles(map);
+      var back = this.getForceCycle(exerciseId);
+      return !!back && back.remplace_par === nextExerciseId;
     },
     /* livraison 3a : entrée reprise (mouvement terminé plus tôt, de nouveau
        tiré par "Tirer un autre mouvement") : le cycle repart sur le 1RM de
@@ -7423,7 +8407,7 @@
      d'en-tête affichant ce libellé depuis le lot 01) */
   var VIEW_LABELS = {
     dashboard: 'Accueil',
-    routine: 'Programme',
+    routine: 'Cycles',
     seance: 'Séance',
     progression: 'Progrès',
     exercices: 'Exercices',
@@ -7473,7 +8457,6 @@
        for free with the rest of that view */
     document.getElementById('seance-sticky-topbar').hidden = !(target === 'seance' && activeSession);
     if (target === 'dashboard') {
-      dashboardSelectedDay = currentWeekdayNum();
       renderCycleAlertBanner();
       renderRestoreInterruptedBanner();
       renderCloudHomeLine();
@@ -8246,8 +9229,17 @@
      "Tirer mes cycles" et le nettoyage des cycles hors programme. Lecture
      seule : un cycle hors programme est masqué, jamais supprimé ici. */
   function isCycleInProgramme(exerciseId) {
-    return isExerciseUsedInRoutine(exerciseId);
+    /* refonte, étape 2 : le programme, ce sont les cycles. Un cycle qui
+       existe est toujours actif, qu'une routine contienne ou non son
+       mouvement (les routines disparaissent à l'étape 7). Sur les données
+       où tous les cycles étaient dans une routine, résultat identique. */
+    var cycle = OvrykDB.getForceCycle(exerciseId);
+    return !!cycle && !cycle.remplace_par;
   }
+
+  /* cycle terminé dont le mouvement a été remplacé (remplace_par) : il garde
+     son historique mais n'est plus un cycle du programme */
+  function isCycleReplaced(cycle) { return !!(cycle && cycle.en_attente_de_validation && cycle.remplace_par); }
 
   /* constat 1 du second audit de la livraison 2 : en séance, le cycle d'un
      exercice hors programme est ignoré (ni prescription, ni test, ni
@@ -9342,7 +10334,7 @@
     legend.className = 'week-load-legend';
     legend.innerHTML =
       '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-haltero"></span>Haltéro</span>' +
-      '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-muscu"></span>Muscu</span>' +
+      (perDay.some(function (b) { return b.muscu > 0; }) ? '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-muscu"></span>Muscu</span>' : '') +
       (anyPlanned ? '<span class="week-load-legend-item"><span class="week-load-legend-swatch is-planned"></span>Prévu</span>' : '');
     frag.appendChild(legend);
     return frag;
@@ -9555,7 +10547,7 @@
     ensureForceCyclesBackupToday();
     OvrykDB.setCycleStartOffset(exerciseId, next);
     renderCoordinationPage();
-    renderProgrammeCyclesCard();
+    renderCyclesScreen();
     renderExerciseList();
     renderCycleAlertBanner();
   }
@@ -9644,51 +10636,146 @@
     return 'S1 : ' + week1.phase + ', jusqu\'à ' + (kg != null ? kg + ' kg' : '-') + ' (' + heaviest.percent + ' %)';
   }
 
-  /* Livraison 3a (cycles liés au programme) : "Tirer un autre mouvement"
-     depuis l'écran de fin de cycle. Le mouvement tiré remplace le mouvement
-     terminé dans toutes ses routines ; l'entrée du mouvement terminé reste
-     en place (en attente, hors programme, historique intact). */
+  /* ============================================================
+     REFONTE, ÉTAPE 4 : tirage du mouvement suivant, en fin de cycle.
+     Déclenché à l'écran "Cycle terminé", qui s'ouvre à la validation du
+     test 1RM (completeCycleTest). Deux temps : une famille, pondérée par
+     son chevauchement avec les cycles en cours, puis un mouvement au
+     hasard dans la famille. Le chevauchement pondère, il n'exclut jamais.
+     Les routines ne sont jamais touchées.
+  ============================================================ */
 
-  /* routines qui contiennent l'exercice (lecture seule) */
-  function getRoutinesContainingExercise(exerciseId) {
-    return OvrykDB.getRoutines().filter(function (routine) {
-      return routine.exercises.some(function (rex) { return rex.exerciseId === exerciseId; });
+  var MOVEMENT_FAMILIES = [
+    { key: 'squat', label: 'Squat', ids: ['ex-front-squat', 'ex-zercher-squat', 'ex-back-squat'] },
+    { key: 'tirage', label: 'Tirage', ids: ['ex-deadlift', 'ex-sumo-deadlift'] },
+    { key: 'epaule', label: 'Épaulé', ids: ['ex-squat-clean', 'ex-power-clean', 'ex-hang-power-clean', 'ex-clean-pull', 'ex-clean-jerk', 'ex-power-clean-jerk'] },
+    { key: 'arrache', label: 'Arraché', ids: ['ex-power-snatch', 'ex-squat-snatch', 'ex-overhead-squat'] },
+    { key: 'jete', label: 'Jeté et développé', ids: ['ex-push-jerk', 'ex-split-jerk', 'ex-push-press', 'ex-strict-press'] },
+    { key: 'autres', label: 'Autres', ids: [] }
+  ];
+
+  function getMovementFamily(exerciseId) {
+    for (var i = 0; i < MOVEMENT_FAMILIES.length - 1; i++) {
+      if (MOVEMENT_FAMILIES[i].ids.indexOf(exerciseId) !== -1) return MOVEMENT_FAMILIES[i];
+    }
+    return MOVEMENT_FAMILIES[MOVEMENT_FAMILIES.length - 1];
+  }
+
+  /* zones musculaires occupées par les cycles en cours : cycles du
+     programme qui ne sont ni en attente de validation ni celui qui vient de
+     finir (un cycle à départ futur compte, il va tourner). Lecture seule. */
+  function getOccupiedZones(finishedId) {
+    var cycles = getProgrammeForceCycles();
+    var zones = [];
+    Object.keys(cycles).forEach(function (id) {
+      if (id === finishedId || cycles[id].en_attente_de_validation) return;
+      getExerciseZones(id).forEach(function (z) { if (zones.indexOf(z) === -1) zones.push(z); });
     });
+    return zones;
+  }
+
+  /* poids d'une famille selon la moyenne des zones communes de ses
+     mouvements : moins de 0,5 vaut 4, de 0,5 à moins de 1,5 vaut 2, 1,5 ou
+     plus vaut 1 */
+  function getFamilyWeight(averageShared) {
+    if (averageShared < 0.5) return 4;
+    if (averageShared < 1.5) return 2;
+    return 1;
+  }
+
+  function getSharedZones(exerciseId, occupiedZones) {
+    return getExerciseZones(exerciseId).filter(function (z) { return occupiedZones.indexOf(z) !== -1; });
+  }
+
+  /* familles non vides d'un pool, avec poids et probabilité ; probabilité
+     d'un mouvement = celle de sa famille divisée par le nombre de mouvements
+     restants de la famille. Pur : ne lit que les zones et les cycles. */
+  function computeMovementDrawTable(pool, occupiedZones) {
+    var families = [];
+    MOVEMENT_FAMILIES.forEach(function (family) {
+      var members = pool.filter(function (ex) { return getMovementFamily(ex.id) === family; });
+      if (members.length === 0) return;
+      var shared = members.map(function (ex) { return getSharedZones(ex.id, occupiedZones).length; });
+      var average = shared.reduce(function (t, n) { return t + n; }, 0) / members.length;
+      families.push({
+        key: family.key,
+        label: family.label,
+        members: members,
+        average: average,
+        weight: getFamilyWeight(average)
+      });
+    });
+    var total = families.reduce(function (t, f) { return t + f.weight; }, 0);
+    families.forEach(function (f) {
+      f.probability = total ? f.weight / total : 0;
+      f.memberProbability = f.probability / f.members.length;
+    });
+    return families;
+  }
+
+  /* tire une famille selon les poids, puis un mouvement à égalité. rng est
+     injectable pour les tests (défaut Math.random). Renvoie null si le pool
+     est vide. */
+  function pickNextMovementFromPool(pool, occupiedZones, rng) {
+    var random = rng || Math.random;
+    var families = computeMovementDrawTable(pool, occupiedZones);
+    if (families.length === 0) return null;
+    var total = families.reduce(function (t, f) { return t + f.weight; }, 0);
+    var roll = random() * total;
+    var chosen = families[families.length - 1];
+    var acc = 0;
+    for (var i = 0; i < families.length; i++) {
+      acc += families[i].weight;
+      if (roll < acc) { chosen = families[i]; break; }
+    }
+    var index = Math.min(chosen.members.length - 1, Math.floor(random() * chosen.members.length));
+    return { exercise: chosen.members[index], family: chosen };
   }
 
   /* éligible au tirage : Lifting, 1RM supérieur à 0, pas de date de départ
-     future, pas le mouvement qui finit, et sans cycle, ou avec une entrée en
-     attente hors programme (mouvement terminé plus tôt, repris tel quel).
-     Un cycle en cours hors programme n'est jamais repris ici. */
+     future, pas le mouvement qui finit, et sans cycle, ou avec le cycle d'un
+     mouvement terminé plus tôt puis remplacé (remplace_par : il repart avec
+     son historique). Un cycle en cours ou à lancer n'est jamais repris. */
   function isEligibleNextMovement(exercise, finishedId) {
     if (!exercise || exercise.category !== 'Lifting' || exercise.id === finishedId) return false;
     if (!(toFiniteNumberOrNaN(exercise.oneRepMax) > 0)) return false;
     if (isBeforeForceCycleStart(exercise)) return false;
     var cycle = OvrykDB.getForceCycle(exercise.id);
     if (!cycle) return true;
-    return !!cycle.en_attente_de_validation && !isCycleInProgramme(exercise.id);
+    return isCycleReplaced(cycle);
   }
 
   function getNextMovementPool(finishedId) {
     return OvrykDB.getExercises().filter(function (ex) { return isEligibleNextMovement(ex, finishedId); });
   }
 
-  /* livraison 3b : le même pool, trié par nom (identifiant en cas
-     d'égalité, pour un ordre stable d'une ouverture à l'autre) */
-  function getSortedNextMovementPool(finishedId) {
-    return getNextMovementPool(finishedId).slice().sort(function (a, b) {
-      var byName = String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base' });
-      if (byName !== 0) return byName;
-      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
-    });
+  /* pourquoi un mouvement Lifting n'est pas proposé (null s'il l'est) */
+  function describeMovementUnavailable(exercise, finishedId) {
+    if (exercise.id === finishedId) return 'vient de finir';
+    if (!(toFiniteNumberOrNaN(exercise.oneRepMax) > 0)) return 'pas de 1RM';
+    if (isBeforeForceCycleStart(exercise)) {
+      var startText = formatForceCycleStartDateFr(exercise);
+      return 'départ' + (startText ? ' le ' + startText : ' à venir');
+    }
+    var cycle = OvrykDB.getForceCycle(exercise.id);
+    if (cycle && !isCycleReplaced(cycle)) return cycle.en_attente_de_validation ? 'cycle à lancer' : 'cycle en cours';
+    return null;
   }
 
-  /* pool vide (lecture seule) : dit pourquoi, pour le tirage comme pour
-     la liste. Seuls deux motifs sont comptés : pas de 1RM saisi, ou un
-     cycle déjà présent (en cours, ou en attente dans le programme). */
+  /* "les jambes et les épaules" : zones en commun, pour signaler un
+     chevauchement sans jamais l'imposer */
+  function describeSharedZones(exerciseId, occupiedZones) {
+    var labels = getSharedZones(exerciseId, occupiedZones).map(function (key) {
+      return MUSCLE_ZONES.filter(function (z) { return z.key === key; })[0].label;
+    });
+    return labels.join(' et ');
+  }
+
+  /* pool vide (lecture seule) : dit pourquoi. Deux motifs comptés : pas de
+     1RM saisi, ou un cycle déjà présent (en cours, ou à lancer). */
   function describeEmptyNextMovementPool(finishedId) {
     var others = OvrykDB.getExercises().filter(function (ex) { return ex.category === 'Lifting' && ex.id !== finishedId; });
-    if (others.length === 0) return 'Aucun autre mouvement Lifting. Crée-en un dans Exercices et saisis son 1RM pour qu\'il puisse être tiré ou choisi.';
+    if (others.length === 0) return 'Aucun autre mouvement Lifting. Ajoute-en un dans Réglages et saisis son 1RM dans sa fiche (Progrès) pour qu\'il puisse être tiré ou choisi.';
     var withoutRM = others.filter(function (ex) { return !(toFiniteNumberOrNaN(ex.oneRepMax) > 0); }).length;
     var withCycle = others.filter(function (ex) {
       return toFiniteNumberOrNaN(ex.oneRepMax) > 0 && OvrykDB.getForceCycle(ex.id) && !isEligibleNextMovement(ex, finishedId);
@@ -9696,64 +10783,35 @@
     var text = 'Aucun mouvement disponible.';
     if (withoutRM > 0) text += withoutRM === 1 ? ' 1 mouvement Lifting n\'a pas de 1RM saisi.' : ' ' + withoutRM + ' mouvements Lifting n\'ont pas de 1RM saisi.';
     if (withCycle > 0) text += withCycle === 1 ? ' 1 mouvement Lifting a déjà un cycle, en cours ou à lancer.' : ' ' + withCycle + ' mouvements Lifting ont déjà un cycle, en cours ou à lancer.';
-    return text + ' Le 1RM se saisit dans Exercices.';
+    return text + ' Le 1RM se saisit dans la fiche du mouvement (Progrès).';
   }
 
-  /* « A », « B » et « C » */
-  function joinQuotedNames(names) {
-    var quoted = names.map(function (n) { return '« ' + n + ' »'; });
-    return quoted.length > 1 ? quoted.slice(0, -1).join(', ') + ' et ' + quoted[quoted.length - 1] : quoted[0];
-  }
-
-  /* tirage (aucune écriture), puis confirmation ; rien n'est écrit avant
-     "Confirmer". livraison 3b : chosenId (optionnel) remplace le tirage du
-     mouvement, relu ici ; le cycle reste tiré au sort. Renvoie false si le
-     mouvement choisi n'est plus éligible. */
-  function proposeNextMovement(finishedId, chosenId) {
-    var finishedCycle = OvrykDB.getForceCycle(finishedId);
-    var finished = OvrykDB.getExerciseById(finishedId);
-    if (!finished || !finishedCycle || !finishedCycle.en_attente_de_validation) return;
-    var routines = getRoutinesContainingExercise(finishedId);
-    if (routines.length === 0) return;
-    var next;
-    if (chosenId) {
-      next = OvrykDB.getExerciseById(chosenId);
-      if (!isEligibleNextMovement(next, finishedId)) {
-        showConfirmModal('Ce mouvement n\'est plus disponible : la liste a été mise à jour.', null, null, 'Compris', false);
-        return false;
-      }
+  /* active, ou relance avec son historique, le cycle d'un mouvement : un
+     cycle remplacé est repris (historique conservé, remplace_par effacé par
+     launchPendingCycle), sinon activation neuve. */
+  function activateOrResumeCycle(exerciseId, startRM, cycleId) {
+    var reused = OvrykDB.getForceCycle(exerciseId);
+    if (isCycleReplaced(reused)) {
+      OvrykDB.setPendingCycle(exerciseId, cycleId);
+      OvrykDB.launchPendingCycle(exerciseId);
+      OvrykDB.resumeForceCycleOneRM(exerciseId, startRM);
     } else {
-      var pool = getNextMovementPool(finishedId);
-      if (pool.length === 0) {
-        showConfirmModal(describeEmptyNextMovementPool(finishedId), null, null, 'Compris', false);
-        return;
-      }
-      next = pool[Math.floor(Math.random() * pool.length)];
+      OvrykDB.activateForceCycle(exerciseId, startRM, cycleId);
     }
-    var cycleId = tirerProchainCycle(finishedCycle.cycle_actif);
-    var routineIds = routines.map(function (r) { return r.id; });
-    /* 1RM de départ : celui de l'exercice (la saisie à la main prime), y
-       compris pour une entrée reprise dont l'ancien 1RM était différent */
-    var startRM = toFiniteNumberOrNaN(next.oneRepMax);
-    showConfirmModal('Remplacer ' + finished.name + ' par ' + next.name + ' dans ' +
-      joinQuotedNames(routines.map(function (r) { return r.name || 'Routine sans titre'; })) + ' ? ' +
-      next.name + ', ' + cycleLabel(cycleId).toLowerCase() + ', semaine 1, 1RM ' + String(startRM).replace('.', ',') + ' kg.',
-      function () { applyNextMovement(finishedId, next.id, cycleId, routineIds, startRM); },
-      null, 'Confirmer', 'Annuler');
   }
 
   /* Écritures, dans l'ordre : copie brute de forceCycles et sauvegarde du
      jour, 1RM validé du mouvement terminé (règle A), cycle du mouvement
-     tiré, puis routines en une seule écriture. Si l'écriture des routines
-     échoue, forceCycles est remis depuis la copie brute. L'état est relu ici
-     (double tap, changement entre le tirage et la confirmation). */
-  function applyNextMovement(finishedId, nextId, cycleId, routineIds, startRM) {
+     suivant, puis remplace_par sur le mouvement terminé. Aucune routine.
+     L'état est relu ici (double tap, changement entre le tirage et la
+     confirmation) ; si une écriture n'est pas relue à l'identique, les
+     cycles sont remis depuis la copie brute. */
+  function applyNextMovement(finishedId, nextId, cycleId, startRM) {
     var finished = OvrykDB.getExerciseById(finishedId);
     var next = OvrykDB.getExerciseById(nextId);
     var finishedCycle = OvrykDB.getForceCycle(finishedId);
-    var routinesNow = getRoutinesContainingExercise(finishedId).map(function (r) { return r.id; });
-    if (!finished || !finishedCycle || !finishedCycle.en_attente_de_validation || routinesNow.length === 0) return;
-    if (!isEligibleNextMovement(next, finishedId) || routinesNow.join('|') !== routineIds.join('|') || toFiniteNumberOrNaN(next.oneRepMax) !== startRM) {
+    if (!finished || !finishedCycle || !finishedCycle.en_attente_de_validation || finishedCycle.remplace_par) return;
+    if (!isEligibleNextMovement(next, finishedId) || toFiniteNumberOrNaN(next.oneRepMax) !== startRM) {
       showConfirmModal('Le tirage n\'est plus à jour : rien n\'a changé. Tire à nouveau un mouvement.', null, null, 'Compris', false);
       return;
     }
@@ -9767,7 +10825,7 @@
         : '';
       showConfirmModal('Le changement de mouvement a échoué (stockage plein ou indisponible). ' + text + oneRMText, null, null, 'Compris', false);
     }
-    var KEPT_TEXT = 'Tes routines et tes cycles sont restés comme avant.';
+    var KEPT_TEXT = 'Tes cycles sont restés comme avant.';
 
     var rawCycles;
     try {
@@ -9790,76 +10848,38 @@
         return localStorage.getItem(DB_KEYS.FORCE_CYCLES) === rawCycles;
       } catch (err) { return false; }
     }
+    function fail() {
+      if (restoreCycles()) showSwapFailure(KEPT_TEXT);
+      else showSwapFailure('Les cycles n\'ont pas pu être remis comme avant. Contrôle les cycles de ' + finished.name + ' et de ' + next.name + ' dans Cycles.');
+    }
 
-    /* entrée en attente reprise (historique conservé), sinon entrée neuve */
-    var reused = OvrykDB.getForceCycle(nextId);
-    try {
-      if (reused) {
-        OvrykDB.setPendingCycle(nextId, cycleId);
-        OvrykDB.launchPendingCycle(nextId);
-        OvrykDB.resumeForceCycleOneRM(nextId, startRM);
-      } else {
-        OvrykDB.activateForceCycle(nextId, startRM, cycleId);
-      }
-    } catch (err) { /* vérifié juste dessous */ }
+    try { activateOrResumeCycle(nextId, startRM, cycleId); } catch (err) { /* vérifié juste dessous */ }
     var written = OvrykDB.getForceCycle(nextId);
     var writtenHist = written && Array.isArray(written.historique_1rm) ? written.historique_1rm : [];
-    if (!written || written.en_attente_de_validation || written.cycle_actif !== cycleId || written.semaine_actuelle !== 1 ||
+    if (!written || written.en_attente_de_validation || written.remplace_par || written.cycle_actif !== cycleId || written.semaine_actuelle !== 1 ||
         written.one_rm_actuel !== startRM || !writtenHist.length || writtenHist[writtenHist.length - 1].valeur !== startRM) {
-      if (restoreCycles()) {
-        showSwapFailure(KEPT_TEXT);
-      } else {
-        showSwapFailure('Tes routines n\'ont pas changé, mais les cycles n\'ont pas pu être remis comme avant. ' +
-          'Contrôle les cycles de ' + finished.name + ' et de ' + next.name + ' dans Exercices.');
-      }
+      fail();
       return;
     }
-
-    var list = OvrykDB.getRoutines();
-    var changed = {};
-    list.forEach(function (routine) {
-      if (!routine.exercises.some(function (rex) { return rex.exerciseId === finishedId; })) return;
-      routine.exercises = routine.exercises.map(function (rex) {
-        if (rex.exerciseId !== finishedId) return rex;
-        var copy = {};
-        for (var k in rex) { if (rex.hasOwnProperty(k)) copy[k] = rex[k]; }
-        copy.exerciseId = nextId;
-        copy.grip = null;
-        return copy;
-      });
-      /* updatedAt n'est pas touché : remplacer le mouvement d'un créneau ne
-         doit pas faire croire que la routine a été modifiée depuis la
-         dernière séance, sinon les autres exercices ne reprennent plus leur
-         progression (R5, comme updateRoutineWeekdays) ; le créneau remplacé
-         ne reprend de toute façon jamais l'ancienne séance (cycle actif ou
-         mode de base) */
-      changed[routine.id] = routine;
-    });
-    if (OvrykDB.saveRoutines(list) === false) {
-      if (restoreCycles()) {
-        showSwapFailure(KEPT_TEXT);
-      } else {
-        showSwapFailure('Tes routines n\'ont pas changé. Le cycle de ' + next.name + ' a été lancé mais, hors programme, il reste masqué et sans effet ; ' +
-          'il peut être supprimé depuis Tirer mes cycles (Supprimer les cycles hors programme).');
-      }
-      return;
-    }
-    /* règle 14 : copie partagée de l'éditeur remise à jour ; si l'éditeur est
-       ouvert sur une de ces routines, il est redessiné (il relit la routine
-       enregistrée) : sinon il afficherait encore l'ancien mouvement et ses
-       boutons seraient liés à d'anciennes lignes */
-    Object.keys(changed).forEach(function (id) {
-      syncEditorRoutine(id, { exercises: changed[id].exercises });
-    });
-    if (currentRoutineId && changed[currentRoutineId] && !document.getElementById('routine-editor-view').hidden) renderRoutineEditor();
+    var marked = false;
+    try { marked = OvrykDB.markCycleReplaced(finishedId, nextId); } catch (err) { marked = false; }
+    if (!marked) { fail(); return; }
 
     /* R7 (lot 08) : coordonné comme "Lancer ce cycle" */
     var warnings = coordinateAndApplyOffsets([nextId]);
+    cyclesSelectedId = nextId;
     closeCycleEndPage();
     renderExerciseList();
     renderProgrammeWeek();
     renderCycleAlertBanner();
     if (warnings.length > 0) showCoordinationWarning(warnings);
+  }
+
+  /* getRoutinesContainingExercise : conservé (lecture seule) */
+  function getRoutinesContainingExercise(exerciseId) {
+    return OvrykDB.getRoutines().filter(function (routine) {
+      return routine.exercises.some(function (rex) { return rex.exerciseId === exerciseId; });
+    });
   }
 
   /* écran "Cycle terminé" (lot 06, maquette 27). Lu depuis la dernière
@@ -9868,7 +10888,7 @@
   function openCycleEndPage(exerciseId) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
     var cycle = OvrykDB.getForceCycle(exerciseId);
-    if (!exercise || !cycle || !cycle.en_attente_de_validation) return;
+    if (!exercise || !cycle || !cycle.en_attente_de_validation || cycle.remplace_par) return;
     var closed = cycle.historique_cycles[cycle.historique_cycles.length - 1];
 
     document.getElementById('cycle-end-title').textContent = 'Cycle terminé';
@@ -9900,14 +10920,227 @@
       '<span class="cycle-end-stat-value">' + closed.one_rm_avant + ' → ' + closed.one_rm_apres + ' kg</span></div>';
     body.appendChild(stats);
 
+    /* ---- prochain mouvement, tiré au sort (étape 4) ---- */
+    var drawLabel = document.createElement('span');
+    drawLabel.className = 'dash-section-eyebrow';
+    drawLabel.textContent = 'PROCHAIN MOUVEMENT, TIRÉ AU SORT';
+    body.appendChild(drawLabel);
+
+    var drawCard = document.createElement('div');
+    drawCard.className = 'cycle-end-next-card';
+    drawCard.id = 'cycle-end-draw-card';
+    body.appendChild(drawCard);
+
+    var drawActions = document.createElement('div');
+    drawActions.className = 'cycle-end-actions-row';
+    body.appendChild(drawActions);
+
+    var drawValidate = document.createElement('div');
+    drawValidate.className = 'cycle-end-validate-row';
+    body.appendChild(drawValidate);
+
+    var allToggle = document.createElement('button');
+    allToggle.type = 'button';
+    allToggle.id = 'cycle-end-all-toggle';
+    allToggle.className = 'cycle-end-choose-toggle';
+    allToggle.textContent = 'Voir tous les mouvements';
+    body.appendChild(allToggle);
+
+    var allList = document.createElement('div');
+    allList.id = 'cycle-end-all-list';
+    allList.className = 'exercise-list';
+    allList.hidden = true;
+    body.appendChild(allList);
+
+    var sameToggle = document.createElement('button');
+    sameToggle.type = 'button';
+    sameToggle.id = 'cycle-end-same-toggle';
+    sameToggle.className = 'cycle-end-choose-toggle';
+    sameToggle.textContent = 'Continuer avec le même mouvement';
+    body.appendChild(sameToggle);
+
+    var sameBox = document.createElement('div');
+    sameBox.id = 'cycle-end-same-box';
+    sameBox.hidden = true;
+    body.appendChild(sameBox);
+
+    /* tirage : mouvements déjà proposés dans ce tirage (jamais reproposés),
+       proposition courante, nombre de "Retirer" */
+    var draw = { drawn: [], current: null, cycleId: null, retirerCount: 0, listOpen: false };
+    var finishedCycleId = closed.cycle;
+
+    function remainingPool() {
+      return getNextMovementPool(exerciseId).filter(function (ex) { return draw.drawn.indexOf(ex.id) === -1; });
+    }
+    function propose(ex) {
+      draw.current = ex;
+      draw.drawn.push(ex.id);
+      draw.cycleId = tirerProchainCycle(closed.cycle);
+    }
+    function pickNext() {
+      var picked = pickNextMovementFromPool(remainingPool(), getOccupiedZones(exerciseId));
+      if (picked) propose(picked.exercise);
+      else draw.current = null;
+    }
+
+    function renderDraw() {
+      var occupied = getOccupiedZones(exerciseId);
+      var pool = remainingPool();
+      drawCard.innerHTML = '';
+      drawActions.innerHTML = '';
+      drawValidate.innerHTML = '';
+
+      if (draw.current && !isEligibleNextMovement(OvrykDB.getExerciseById(draw.current.id), exerciseId)) {
+        /* devenu inéligible pendant que l'écran était ouvert */
+        draw.current = null;
+      }
+
+      if (draw.current) {
+        var ex = draw.current;
+        var startRM = toFiniteNumberOrNaN(ex.oneRepMax);
+        var family = getMovementFamily(ex.id);
+        var shared = describeSharedZones(ex.id, occupied);
+        drawCard.innerHTML = '<div class="cycle-end-next-top">' +
+          '<span class="cycle-full-name">' + escapeHTML(ex.name) + '</span>' +
+          '<span class="cycle-end-next-length mono">' + escapeHTML(family.label) + '</span></div>' +
+          '<div class="cycle-end-next-week1">' + escapeHTML(cycleLabel(draw.cycleId) + ' · ' + CYCLE_NAMES[draw.cycleId] + ' · ' + cycleDurationLabel(draw.cycleId)) + '</div>' +
+          '<div class="cycle-end-next-week1">' + escapeHTML(formatPendingCycleWeek1(draw.cycleId, startRM)) + '</div>' +
+          '<div class="cycle-end-next-1rm mono">1RM ' + escapeHTML(String(startRM).replace('.', ',')) + ' kg</div>' +
+          '<div class="cycle-end-overlap' + (shared ? ' is-shared' : '') + '">' +
+          (shared ? 'Chevauche ' + escapeHTML(shared) + ' avec tes cycles en cours.' : 'Aucune zone en commun avec tes cycles en cours.') + '</div>';
+        var detailBtn = document.createElement('button');
+        detailBtn.type = 'button';
+        detailBtn.className = 'cycle-week-edit-toggle';
+        detailBtn.textContent = 'Voir le détail semaine par semaine';
+        detailBtn.addEventListener('click', function () {
+          openCycleDetailPage(ex.id, {
+            cycle_actif: draw.cycleId,
+            one_rm_actuel: startRM,
+            semaine_actuelle: 1,
+            semaines_modifiees: {},
+            test_report_used: false,
+            en_attente_de_validation: false
+          });
+        });
+        drawCard.appendChild(detailBtn);
+      } else {
+        var empty = document.createElement('p');
+        empty.className = 'cycle-end-note cycle-end-move-empty';
+        empty.textContent = draw.drawn.length === 0
+          ? describeEmptyNextMovementPool(exerciseId)
+          : 'Tous les mouvements possibles ont été proposés. Choisis dans la liste, ou continue avec le même mouvement.';
+        drawCard.appendChild(empty);
+      }
+
+      var retirerBtn = document.createElement('button');
+      retirerBtn.type = 'button';
+      retirerBtn.id = 'cycle-end-retirer-btn';
+      retirerBtn.className = 'routine-action-btn';
+      retirerBtn.textContent = 'Retirer';
+      retirerBtn.disabled = pool.length === 0;
+      retirerBtn.addEventListener('click', function () {
+        if (remainingPool().length === 0) return;
+        draw.retirerCount += 1;
+        pickNext();
+        if (draw.retirerCount >= 3) draw.listOpen = true;
+        renderDraw();
+      });
+      drawActions.appendChild(retirerBtn);
+
+      if (draw.current) {
+        var cycleBtn = document.createElement('button');
+        cycleBtn.type = 'button';
+        cycleBtn.id = 'cycle-end-recycle-btn';
+        cycleBtn.className = 'routine-action-btn';
+        cycleBtn.textContent = 'Relancer le cycle';
+        cycleBtn.addEventListener('click', function () {
+          draw.cycleId = tirerProchainCycle(draw.cycleId, [], closed.cycle);
+          renderDraw();
+        });
+        drawActions.appendChild(cycleBtn);
+
+        var validateBtn = document.createElement('button');
+        validateBtn.type = 'button';
+        validateBtn.id = 'cycle-end-validate-btn';
+        validateBtn.className = 'btn-primary cycle-end-launch-btn';
+        validateBtn.textContent = 'Lancer ' + draw.current.name;
+        validateBtn.addEventListener('click', function () {
+          var ex = draw.current;
+          var cycleId = draw.cycleId;
+          var startRM = toFiniteNumberOrNaN(ex.oneRepMax);
+          showConfirmModal('Lancer ' + ex.name + ' à la place de ' + exercise.name + ' ? ' +
+            ex.name + ', ' + cycleLabel(cycleId).toLowerCase() + ', semaine 1, 1RM ' + String(startRM).replace('.', ',') + ' kg.',
+            function () { applyNextMovement(exerciseId, ex.id, cycleId, startRM); },
+            null, 'Confirmer', 'Annuler');
+        });
+        drawValidate.appendChild(validateBtn);
+      }
+      renderAllList();
+    }
+
+    /* liste de secours : tous les mouvements Lifting triés par nom, le
+       chevauchement est signalé mais ne bloque jamais ; ceux qui ne sont pas
+       proposables sont grisés avec la raison */
+    function renderAllList() {
+      allList.innerHTML = '';
+      var open = draw.listOpen || remainingPool().length === 0;
+      allList.hidden = !open;
+      allToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) return;
+      var occupied = getOccupiedZones(exerciseId);
+      var all = OvrykDB.getExercises().filter(function (e) { return e.category === 'Lifting'; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, 'fr'); });
+      if (draw.retirerCount >= 3 && remainingPool().length > 0) {
+        var hint = document.createElement('p');
+        hint.className = 'cycle-end-note';
+        hint.textContent = 'Le tirage ne te convient pas ? Choisis toi-même.';
+        allList.appendChild(hint);
+      }
+      all.forEach(function (ex) {
+        var reason = describeMovementUnavailable(ex, exerciseId);
+        var shared = reason ? '' : describeSharedZones(ex.id, occupied);
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'picker-row' + (reason ? ' is-muted' : '');
+        row.setAttribute('data-exercise-id', ex.id);
+        row.disabled = !!reason;
+        var meta = reason ? reason : ('1RM ' + String(toFiniteNumberOrNaN(ex.oneRepMax)).replace('.', ',') + ' kg' + (shared ? ' · chevauche ' + shared : ''));
+        row.innerHTML = '<span class="picker-row-name">' + escapeHTML(ex.name) + '</span>' +
+          '<span class="picker-row-right"><span class="picker-row-meta mono">' + escapeHTML(meta) + '</span></span>';
+        if (!reason) {
+          row.addEventListener('click', function () {
+            var fresh = OvrykDB.getExerciseById(ex.id);
+            if (!isEligibleNextMovement(fresh, exerciseId)) {
+              showConfirmModal('Ce mouvement n\'est plus disponible : la liste a été mise à jour.', null, null, 'Compris', false);
+              renderDraw();
+              return;
+            }
+            propose(fresh);
+            renderDraw();
+          });
+        }
+        allList.appendChild(row);
+      });
+    }
+
+    allToggle.addEventListener('click', function () {
+      draw.listOpen = allList.hidden;
+      renderAllList();
+    });
+    sameToggle.addEventListener('click', function () { sameBox.hidden = !sameBox.hidden; });
+
+    pickNext();
+    renderDraw();
+
+    /* ---- même mouvement : ancien parcours, inchangé ---- */
     var sectionLabel = document.createElement('span');
     sectionLabel.className = 'dash-section-eyebrow';
-    sectionLabel.textContent = 'PROCHAIN CYCLE, TIRÉ AU SORT';
-    body.appendChild(sectionLabel);
+    sectionLabel.textContent = 'MÊME MOUVEMENT, PROCHAIN CYCLE TIRÉ AU SORT';
+    sameBox.appendChild(sectionLabel);
 
     var card = document.createElement('div');
     card.className = 'cycle-end-next-card';
-    body.appendChild(card);
+    sameBox.appendChild(card);
 
     function renderNextCard() {
       var c = OvrykDB.getForceCycle(exerciseId);
@@ -9964,13 +11197,13 @@
     });
     actionsRow.appendChild(keepCycleBtn);
 
-    body.appendChild(actionsRow);
+    sameBox.appendChild(actionsRow);
 
     var chooseToggle = document.createElement('button');
     chooseToggle.type = 'button';
     chooseToggle.className = 'cycle-end-choose-toggle';
     chooseToggle.textContent = 'Choisir moi même';
-    body.appendChild(chooseToggle);
+    sameBox.appendChild(chooseToggle);
 
     var chooseList = document.createElement('div');
     chooseList.className = 'exercise-list';
@@ -9988,14 +11221,14 @@
       });
       chooseList.appendChild(row);
     });
-    body.appendChild(chooseList);
+    sameBox.appendChild(chooseList);
 
     chooseToggle.addEventListener('click', function () { chooseList.hidden = !chooseList.hidden; });
 
     var note = document.createElement('p');
     note.className = 'cycle-end-note';
     note.textContent = 'Le tirage exclut le cycle qui vient de se terminer. Tes séances passées gardent leurs charges.';
-    body.appendChild(note);
+    sameBox.appendChild(note);
 
     var launchBtn = document.createElement('button');
     launchBtn.type = 'button';
@@ -10012,80 +11245,7 @@
       renderCycleAlertBanner();
       if (warnings.length > 0) showCoordinationWarning(warnings);
     });
-    /* livraison 3a : un mouvement hors programme ne se lance pas (le cycle
-       resterait masqué et sans effet) ; il redevient lançable dès qu'il est
-       dans une routine */
-    if (isCycleInProgramme(exerciseId)) body.appendChild(launchBtn);
-
-    /* livraison 3a : seulement si le mouvement est dans une routine (sinon
-       il n'y a rien à remplacer) */
-    if (getRoutinesContainingExercise(exerciseId).length > 0) {
-      var swapLabel = document.createElement('span');
-      swapLabel.className = 'dash-section-eyebrow';
-      swapLabel.textContent = 'CHANGER DE MOUVEMENT';
-      body.appendChild(swapLabel);
-
-      var swapNote = document.createElement('p');
-      swapNote.className = 'cycle-end-note';
-      swapNote.textContent = 'Remplace ' + exercise.name + ' dans ses routines par un autre mouvement Lifting, tiré au sort ou choisi ; son cycle est tiré au sort. ' +
-        'Une confirmation est demandée avant tout changement.';
-      body.appendChild(swapNote);
-
-      var swapBtn = document.createElement('button');
-      swapBtn.type = 'button';
-      swapBtn.id = 'cycle-end-swap-btn';
-      swapBtn.className = 'routine-action-btn cycle-end-swap-btn';
-      swapBtn.textContent = 'Tirer un autre mouvement';
-      swapBtn.addEventListener('click', function () { proposeNextMovement(exerciseId); });
-      body.appendChild(swapBtn);
-
-      /* livraison 3b : le mouvement est choisi dans le même pool, le cycle
-         reste tiré au sort ; la suite est celle de la 3a. La liste est
-         relue à chaque ouverture, rien n'est écrit avant "Confirmer". */
-      var chooseMoveBtn = document.createElement('button');
-      chooseMoveBtn.type = 'button';
-      chooseMoveBtn.id = 'cycle-end-choose-move-btn';
-      chooseMoveBtn.className = 'routine-action-btn cycle-end-swap-btn';
-      chooseMoveBtn.textContent = 'Choisir le mouvement';
-      body.appendChild(chooseMoveBtn);
-
-      var moveList = document.createElement('div');
-      moveList.id = 'cycle-end-move-list';
-      moveList.className = 'exercise-list';
-      moveList.hidden = true;
-      body.appendChild(moveList);
-
-      var renderMoveList = function () {
-        moveList.innerHTML = '';
-        var pool = getSortedNextMovementPool(exerciseId);
-        if (pool.length === 0) {
-          var empty = document.createElement('p');
-          empty.className = 'cycle-end-note cycle-end-move-empty';
-          empty.textContent = describeEmptyNextMovementPool(exerciseId);
-          moveList.appendChild(empty);
-          return;
-        }
-        pool.forEach(function (candidate) {
-          var row = document.createElement('button');
-          row.type = 'button';
-          row.className = 'picker-row';
-          row.setAttribute('data-exercise-id', candidate.id);
-          /* 1RM de l'exercice, celui que la confirmation utilisera */
-          row.innerHTML = '<span class="picker-row-name">' + escapeHTML(candidate.name) + '</span>' +
-            '<span class="picker-row-right"><span class="picker-row-meta mono">1RM ' +
-            String(toFiniteNumberOrNaN(candidate.oneRepMax)).replace('.', ',') + ' kg</span></span>';
-          row.addEventListener('click', function () {
-            if (proposeNextMovement(exerciseId, candidate.id) === false) renderMoveList();
-          });
-          moveList.appendChild(row);
-        });
-      };
-      chooseMoveBtn.addEventListener('click', function () {
-        if (moveList.hidden) renderMoveList();
-        moveList.hidden = !moveList.hidden;
-      });
-    }
-
+    sameBox.appendChild(launchBtn);
     document.getElementById('cycle-end-page').hidden = false;
   }
 
@@ -10196,7 +11356,7 @@
 
   /* livraison 2 : mouvements proposés par "Tirer mes cycles" */
   function getActivatableLiftingExercises() {
-    return OvrykDB.getExercises().filter(function (ex) { return ex.category === 'Lifting' && isCycleInProgramme(ex.id); });
+    return OvrykDB.getExercises().filter(function (ex) { return ex.category === 'Lifting' && isExerciseUsedInRoutine(ex.id); });
   }
 
   /* livraison 2 : encart des cycles hors programme, sous la liste ; absent
@@ -10351,8 +11511,9 @@
   }
 
   function openCyclesDrawnPage() {
-    document.getElementById('cycles-drawn-title').textContent =
-      'Tes ' + cyclesDrawnBatch.length + ' cycle' + (cyclesDrawnBatch.length > 1 ? 's' : '');
+    document.getElementById('cycles-drawn-title').textContent = cyclesDrawnBatch.length === 1
+      ? 'Ton cycle'
+      : 'Tes ' + cyclesDrawnBatch.length + ' cycles';
     renderCyclesDrawnCards();
     document.getElementById('cycles-drawn-page').hidden = false;
   }
@@ -10396,7 +11557,7 @@
       ensureForceCyclesBackupToday();
       cyclesDrawnBatch.forEach(function (entry) {
         OvrykDB.updateExerciseOneRepMax(entry.exerciseId, entry.oneRM);
-        OvrykDB.activateForceCycle(entry.exerciseId, entry.oneRM, entry.cycleId);
+        activateOrResumeCycle(entry.exerciseId, entry.oneRM, entry.cycleId);
       });
       /* R7 (lot 08) : coordonne les cycles qu'on vient de créer contre tous
          les autres déjà actifs, dans l'ordre du tirage. */
@@ -10413,7 +11574,11 @@
       if (warnings.length > 0) showCoordinationWarning(warnings);
     }
 
-    var conflicts = cyclesDrawnBatch.filter(function (entry) { return !!OvrykDB.getForceCycle(entry.exerciseId); });
+    /* un cycle remplacé est repris avec son historique : pas de perte, pas de confirmation */
+    var conflicts = cyclesDrawnBatch.filter(function (entry) {
+      var c = OvrykDB.getForceCycle(entry.exerciseId);
+      return !!c && !isCycleReplaced(c);
+    });
     if (conflicts.length > 0) {
       var names = conflicts.map(function (entry) { return entry.exercise ? entry.exercise.name : entry.exerciseId; });
       showConfirmModal(
@@ -10507,7 +11672,7 @@
       renderExerciseList();
     });
     hideSingleCategoryRow('category-filter-row', true);
-    buildChipRow('equipment-filter-row', EQUIPMENT_LIST, exerciseFilterState.equipment, function (val) {
+    buildChipRow('equipment-filter-row', LIFTING_EQUIPMENT_LIST, exerciseFilterState.equipment, function (val) {
       exerciseFilterState.equipment = val;
       renderExerciseFilters();
       renderExerciseList();
@@ -10592,6 +11757,44 @@
   renderExerciseFilters();
   renderExerciseList();
 
+  /* étape 7 : ajout d'un exercice Lifting depuis Réglages (même objet que le formulaire de l'onglet Exercices) */
+  var exerciseAddEquipment = document.getElementById('exercise-add-equipment');
+  populateSelect(exerciseAddEquipment, LIFTING_EQUIPMENT_LIST);
+  function openExerciseAddPage() {
+    document.getElementById('exercise-add-name').value = '';
+    exerciseAddEquipment.value = LIFTING_EQUIPMENT_LIST[0];
+    document.getElementById('exercise-add-message').hidden = true;
+    document.getElementById('exercise-add-page').hidden = false;
+    document.getElementById('exercise-add-name').focus();
+  }
+  function closeExerciseAddPage() { document.getElementById('exercise-add-page').hidden = true; }
+  function saveExerciseAddPage() {
+    var msg = document.getElementById('exercise-add-message');
+    var name = document.getElementById('exercise-add-name').value.trim();
+    if (!name) { msg.textContent = 'Donne un nom à l\'exercice.'; msg.hidden = false; return; }
+    var exists = OvrykDB.getExercises().some(function (e) { return e.name.trim().toLowerCase() === name.toLowerCase(); });
+    if (exists) { msg.textContent = 'Un exercice porte déjà ce nom.'; msg.hidden = false; return; }
+    var newExercise = {
+      id: 'ex-custom-' + OvrykDB.generateId(),
+      name: name,
+      category: 'Lifting',
+      equipment: exerciseAddEquipment.value,
+      unit: 'kg',
+      isCustom: true,
+      createdAt: new Date().toISOString(),
+      oneRepMax: null
+    };
+    newExercise.exerciseType = getExerciseType(newExercise);
+    OvrykDB.addExercise(newExercise);
+    closeExerciseAddPage();
+    renderExerciseList();
+    renderProgressionGroups();
+  }
+  document.getElementById('exercise-add-open-btn').addEventListener('click', openExerciseAddPage);
+  document.getElementById('exercise-add-cancel-btn').addEventListener('click', closeExerciseAddPage);
+  document.getElementById('exercise-add-save-btn').addEventListener('click', saveExerciseAddPage);
+  document.getElementById('exercise-add-form').addEventListener('submit', function (e) { e.preventDefault(); saveExerciseAddPage(); });
+
   /* ============================================================
      ROUTINES — CRUD, reorder, exercise programming
   ============================================================ */
@@ -10663,7 +11866,7 @@
     var listEl = document.getElementById('routine-list');
     listEl.innerHTML = '';
 
-    if (routines.length === 0) {
+    if (routines.length === 0 || !ROUTINES_UI_VISIBLE) {
       section.hidden = true;
       return;
     }
@@ -10831,223 +12034,264 @@
     return bar;
   }
 
-  /* reprend les mêmes données que renderDashboardForceCycles (cycleLength,
-     getCycleWeek) sans y toucher — cette liste-là ne part de l'accueil qu'au
-     lot 03, pas ici. Seuls les cycles déjà actifs apparaissent, pas le mode
-     base : la maquette ne montre que des cycles en cours. */
-  function renderProgrammeCyclesCard() {
-    var card = document.getElementById('programme-cycles-card');
-    var body = document.getElementById('programme-cycles-body');
-    /* livraison 2 : cycles hors programme masqués (isCycleInProgramme) */
-    var cycles = getProgrammeForceCycles();
-    var exerciseIds = Object.keys(cycles);
+  /* ---- refonte, étape 3 : écran Cycles (maquette Cycle) ---- */
 
-    /* lot 07, point d'entrée : aucun cycle actif, la carte propose d'en
-       activer plutôt que de disparaître (seulement quand il y a au moins une
-       routine — sinon renderProgrammeWeek masque déjà toute la carte). */
-    if (exerciseIds.length === 0) {
-      body.innerHTML = '';
-      var emptyBtn = document.createElement('button');
-      emptyBtn.type = 'button';
-      emptyBtn.className = 'btn-add';
-      emptyBtn.style.width = '100%';
-      emptyBtn.textContent = 'Activer des cycles';
-      emptyBtn.addEventListener('click', openActivateCyclesPage);
-      body.appendChild(emptyBtn);
+  /* mouvement affiché (identifiant d'exercice), gardé en mémoire seulement */
+  var cyclesSelectedId = null;
+
+  function setCyclesSelectedId(exerciseId) { cyclesSelectedId = exerciseId; }
+
+  /* ligne d'une semaine : pastille (coche, numéro), titre, détail, charge */
+  function buildCycleWeekRow(cycle, weekNumber, state) {
+    var week = getCycleWeekAt(cycle, weekNumber);
+    var title = 'Semaine ' + weekNumber + (state === 'current' ? ', en cours' : '');
+    var detail = week.phase + (week.deload && !week.isTestWeek ? ', allégée' : '');
+    var right = '';
+    if (week.isTestWeek) {
+      right = 'Test';
+    } else {
+      var maxPercent = Math.max.apply(null, week.sets.map(function (set) { return set.percent; }));
+      var kg = computeWeightFromPercent(cycle.one_rm_actuel, maxPercent);
+      right = kg != null ? formatKgFr(kg) + ' kg' : '';
+    }
+    var badge = state === 'done'
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="Terminée"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+      : String(weekNumber);
+    var row = document.createElement('div');
+    row.className = 'cycle-week-row is-' + state;
+    row.innerHTML = '<span class="cycle-week-badge">' + badge + '</span>' +
+      '<span class="cycle-week-text"><span class="cycle-week-title">' + escapeHTML(title) + '</span>' +
+      '<span class="cycle-week-detail">' + escapeHTML(detail) + '</span></span>' +
+      '<span class="cycle-week-kg">' + escapeHTML(right) + '</span>';
+    return row;
+  }
+
+  function renderCyclesScreen() {
+    var list = getMovementPriorityList();
+    var pickerEl = document.getElementById('cycles-picker');
+    var weeksEl = document.getElementById('cycles-weeks');
+    var noteEl = document.getElementById('cycles-note');
+    var testEl = document.getElementById('cycles-test-card');
+    var actionsEl = document.getElementById('cycles-actions');
+    var titleEl = document.getElementById('cycles-title');
+    var subEl = document.getElementById('cycles-sub');
+    weeksEl.innerHTML = '';
+    pickerEl.innerHTML = '';
+    noteEl.hidden = true;
+
+    if (list.length === 0) {
+      titleEl.textContent = 'Cycles';
+      subEl.textContent = '';
+      pickerEl.hidden = true;
+      testEl.hidden = true;
+      actionsEl.hidden = true;
       document.getElementById('programme-coordination-btn').hidden = true;
-      card.hidden = false;
+      weeksEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
+        '<h2>Aucun cycle</h2>' +
+        '<p>Choisis un mouvement avec le bouton +. L\'app tire un cycle et prépare tes semaines.</p></div>';
       return;
     }
 
-    body.innerHTML = '';
-    exerciseIds.forEach(function (exerciseId) {
-      var cycle = cycles[exerciseId];
-      var exercise = OvrykDB.getExerciseById(exerciseId);
+    var entry = list.filter(function (e) { return e.exerciseId === cyclesSelectedId; })[0] || list[0];
+    cyclesSelectedId = entry.exerciseId;
 
-      var row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'programme-cycle-row';
-      var top = document.createElement('div');
-      top.className = 'programme-cycle-row-top';
-
-      /* lot 08 : un cycle gelé (coordonné mais pas encore démarré) ne doit
-         jamais afficher sa semaine_actuelle (1, gelée) comme "en cours" —
-         pas de barre de progression non plus, rien n'a encore commencé. */
-      if (isBeforeForceCycleStart(exercise)) {
-        var weeksUntilStart = getWeeksUntilForceCycleStart(exercise);
-        top.innerHTML = '<span class="programme-cycle-name">' + escapeHTML(exercise ? exercise.name : exerciseId) + '</span>' +
-          '<span class="programme-cycle-status">Démarre dans ' + weeksUntilStart + (weeksUntilStart > 1 ? ' semaines' : ' semaine') + '</span>';
-        row.appendChild(top);
-        row.addEventListener('click', function () { openCycleDetailPage(exerciseId); });
-        body.appendChild(row);
-        return;
-      }
-
-      var total = cycleLength(cycle.cycle_actif);
-      var week = getCycleWeek(cycle);
-      var statusText = 'Semaine ' + cycle.semaine_actuelle + ' sur ' + total +
-        (week.isTestWeek ? ' · Teste ton 1RM' : ' · ' + week.phase);
-      top.innerHTML = '<span class="programme-cycle-name">' + escapeHTML(exercise ? exercise.name : exerciseId) + '</span>' +
-        '<span class="programme-cycle-status">' + escapeHTML(statusText) + '</span>';
-      row.appendChild(top);
-      row.appendChild(buildCycleProgressBar(cycle.semaine_actuelle, total));
-      row.addEventListener('click', function () { openCycleDetailPage(exerciseId); });
-      body.appendChild(row);
+    list.forEach(function (e) {
+      var tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'cycles-picker-tab' + (e.exerciseId === entry.exerciseId ? ' is-active' : '');
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', e.exerciseId === entry.exerciseId ? 'true' : 'false');
+      tab.textContent = e.exercise.name;
+      tab.addEventListener('click', function () {
+        cyclesSelectedId = e.exerciseId;
+        renderCyclesScreen();
+      });
+      pickerEl.appendChild(tab);
     });
+    pickerEl.hidden = false;
 
+    var cycle = entry.cycle;
+    var total = cycleLength(cycle.cycle_actif);
+    titleEl.textContent = 'Cycle ' + entry.exercise.name;
+    subEl.textContent = cycleLabel(cycle.cycle_actif) + ', ' + cycleDurationLabel(cycle.cycle_actif) + ', 1RM de départ ' + formatKgFr(cycle.one_rm_actuel) + ' kg';
+
+    for (var w = 1; w <= total; w++) {
+      var state = entry.pending ? 'done' : (entry.future ? 'next' : (w < cycle.semaine_actuelle ? 'done' : (w === cycle.semaine_actuelle ? 'current' : 'next')));
+      weeksEl.appendChild(buildCycleWeekRow(cycle, w, state));
+    }
+
+    if (entry.pending) {
+      noteEl.textContent = 'Cycle terminé. Le prochain cycle attend d\'être lancé.';
+      noteEl.hidden = false;
+    } else if (entry.future) {
+      var startText = formatForceCycleStartDateFr(entry.exercise);
+      noteEl.textContent = 'Ce cycle n\'a pas encore démarré' + (startText ? ' : départ le ' + startText : '') + '.';
+      noteEl.hidden = false;
+    }
+
+    testEl.hidden = false;
+    actionsEl.hidden = false;
+    var detailBtn = document.getElementById('cycles-detail-btn');
+    detailBtn.textContent = entry.pending ? 'Voir le cycle terminé' : 'Détail et réglages';
+    detailBtn.onclick = function () {
+      if (entry.pending) openCycleEndPage(entry.exerciseId);
+      else openCycleDetailPage(entry.exerciseId, null, renderProgrammeWeek);
+    };
     document.getElementById('programme-coordination-btn').hidden = false;
-    card.hidden = false;
   }
 
   document.getElementById('programme-coordination-btn').addEventListener('click', openCoordinationPage);
 
-  /* jour sélectionné dans la bande de Programme (1 à 7, ou null) — état
-     propre à cet écran, jamais partagé avec l'Accueil qui n'a pas de
-     notion de sélection. Remis à null en quittant l'onglet n'est pas fait
-     exprès : rester sélectionné au retour est le comportement le plus
-     simple et le moins surprenant. */
-  var programmeSelectedDay = null;
+  /* ---- Nouveau cycle : on choisit un mouvement, l'app tire le cycle ---- */
 
-  /* bande de 7 jours de Programme : réutilise renderDashboardWeekStrip
-     (même fonction que l'Accueil, pas une copie), puis ajoute le clic
-     uniquement ici — l'Accueil ne pose jamais cet écouteur. */
-  function renderProgrammeWeekStrip() {
-    renderDashboardWeekStrip('programme-week-strip', programmeSelectedDay);
-    var cells = document.querySelectorAll('#programme-week-strip .dash-week-day');
-    cells.forEach(function (cell) {
-      cell.addEventListener('click', function () {
-        var day = Number(cell.dataset.weekday);
-        programmeSelectedDay = (programmeSelectedDay === day) ? null : day;
-        renderProgrammeWeekStrip();
-        renderProgrammeDayPanel();
-      });
+  /* mouvements proposés : Lifting avec un 1RM, sans cycle (actif ou en
+     attente) et sans départ futur. Les autres sont listés en dessous avec
+     la raison, jamais créés ni modifiés ici. */
+  function getNewCycleChoices() {
+    var eligible = [], blocked = [];
+    OvrykDB.getExercises().forEach(function (ex) {
+      if (ex.category !== 'Lifting') return;
+      var existing = OvrykDB.getForceCycle(ex.id);
+      if (existing && !isCycleReplaced(existing)) return;
+      if (!(toFiniteNumberOrNaN(ex.oneRepMax) > 0)) { blocked.push({ exercise: ex, reason: 'pas de 1RM', noRM: true }); return; }
+      if (isBeforeForceCycleStart(ex)) {
+        var startText = formatForceCycleStartDateFr(ex);
+        blocked.push({ exercise: ex, reason: 'départ' + (startText ? ' le ' + startText : ' à venir') });
+        return;
+      }
+      eligible.push(ex);
     });
+    var byName = function (a, b) { return a.name.localeCompare(b.name, 'fr'); };
+    eligible.sort(byName);
+    blocked.sort(function (a, b) { return byName(a.exercise, b.exercise); });
+    return { eligible: eligible, blocked: blocked };
   }
 
-  /* carte compacte du panneau du jour : nom, nombre d'exercices, un seul
-     bouton. "Reprendre la séance" si cette routine précise a la séance en
-     cours ; "Démarrer" sinon, désactivé si une AUTRE routine a une séance
-     en cours — startSession() n'a aucune protection contre une deuxième
-     séance en parallèle, donc le garde-fou est ici.
-
-     startable (optionnel, true par défaut) : à false, aucun bouton — la
-     carte affiche seulement readOnlyLabel à la place (utilisé par
-     l'Accueil pour un jour ≠ aujourd'hui, une séance étant toujours datée
-     du jour réel). Programme (seul appelant d'origine) ne passe rien et
-     garde exactement son comportement actuel. */
-  function buildProgrammeDayPanelCard(routine, startable, readOnlyLabel, onCycleClosed) {
-    var card = document.createElement('div');
-    card.className = 'programme-day-panel-card';
-
-    var top = document.createElement('div');
-    top.className = 'programme-day-panel-top';
-    top.innerHTML = '<span class="routine-row-name">' + escapeHTML(routine.name || 'Sans titre') + '</span>' +
-      '<span class="routine-row-count mono">' + getVisibleRexList(routine).length + ' ex.</span>';
-    card.appendChild(top);
-
-    /* lot 12 : accès au détail du cycle de chaque mouvement piloté par un
-       cycle (Programme et Accueil partagent cette carte). onCycleClosed
-       rafraîchit l'écran d'origine au retour (Désactiver le cycle). */
-    var cycleLinks = getRoutineCycleLinks(routine);
-    if (cycleLinks.length) {
-      var linksEl = document.createElement('div');
-      linksEl.className = 'programme-day-panel-cycles';
-      cycleLinks.forEach(function (link) { linksEl.appendChild(buildCycleLinkButton(link, onCycleClosed)); });
-      card.appendChild(linksEl);
+  function renderNewCycleList() {
+    var listEl = document.getElementById('new-cycle-list');
+    var noteEl = document.getElementById('new-cycle-unavailable');
+    var choices = getNewCycleChoices();
+    listEl.innerHTML = '';
+    if (choices.eligible.length === 0) {
+      listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
+        '<h2>Aucun mouvement disponible</h2>' +
+        '<p>Un mouvement doit avoir un 1RM et ne pas avoir déjà de cycle. Renseigne un 1RM dans la fiche du mouvement (Progrès).</p></div>';
     }
-
-    if (startable === false) {
-      var readOnly = document.createElement('p');
-      readOnly.className = 'programme-day-panel-hint';
-      readOnly.textContent = readOnlyLabel || '';
-      card.appendChild(readOnly);
-      return card;
-    }
-
-    var active = OvrykDB.getActiveSession();
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn-add routine-row-start';
-    if (active && active.routineId === routine.id) {
-      btn.textContent = 'Reprendre la séance';
-      btn.addEventListener('click', function () { setActiveView('seance'); });
-    } else {
-      btn.textContent = 'Démarrer';
-      btn.disabled = !!active;
-      btn.addEventListener('click', function () {
-        launchRoutineSession(routine, function () { setActiveView('seance'); }, getSeanceStartGym());
-      });
-    }
-    card.appendChild(btn);
-    var gymNote = active ? null : buildPendingGymNote();
-    if (gymNote) card.appendChild(gymNote);
-
-    if (active && active.routineId !== routine.id) {
-      var hint = document.createElement('p');
-      hint.className = 'programme-day-panel-hint';
-      hint.textContent = 'Une autre séance est déjà en cours.';
-      card.appendChild(hint);
-    }
-
-    return card;
-  }
-
-  /* "Mes séances" en dessous n'est jamais filtrée par ce panneau (demande
-     explicite) : ce panneau est purement additif, au-dessus. */
-  function renderProgrammeDayPanel() {
-    var panel = document.getElementById('programme-day-panel');
-    if (programmeSelectedDay == null) {
-      panel.hidden = true;
-      panel.innerHTML = '';
-      return;
-    }
-
-    var routines = getVisibleRoutines().filter(function (r) {
-      return r.weekdays && r.weekdays.indexOf(programmeSelectedDay) !== -1;
+    choices.eligible.forEach(function (ex) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'movement-row new-cycle-row';
+      row.innerHTML = '<span class="movement-row-top"><span class="movement-row-name">' + escapeHTML(ex.name) + '</span>' +
+        '<span class="movement-row-meta">1RM ' + escapeHTML(formatKgFr(ex.oneRepMax)) + ' kg</span></span>';
+      row.addEventListener('click', function () { startNewCycleFor(ex.id); });
+      listEl.appendChild(row);
     });
-    panel.innerHTML = '';
-
-    if (routines.length === 0) {
-      var rest = document.createElement('div');
-      rest.className = 'programme-day-panel-rest';
-      rest.textContent = 'Repos';
-      panel.appendChild(rest);
-    } else {
-      routines.forEach(function (routine) {
-        panel.appendChild(buildProgrammeDayPanelCard(routine, undefined, undefined, renderProgrammeWeek));
-      });
+    /* sans 1RM : lignes grisées, la saisie rapide s'ouvre au toucher */
+    choices.blocked.filter(function (b) { return b.noRM; }).forEach(function (b) {
+      listEl.appendChild(buildNewCycleQuickEntryRow(b.exercise));
+    });
+    var others = choices.blocked.filter(function (b) { return !b.noRM; });
+    noteEl.hidden = others.length === 0;
+    if (others.length) {
+      noteEl.textContent = 'Pas proposés : ' + others.map(function (b) { return b.exercise.name + ' (' + b.reason + ')'; }).join(', ') + '.';
     }
-
-    panel.hidden = false;
   }
 
-  /* point d'entrée unique de l'écran Programme : bande de la semaine,
-     panneau du jour, carte des cycles puis liste "Mes séances"
-     (renderRoutineList). L'ancienne liste verticale de la semaine
-     (7 lignes Lun à Dim) a été retirée hors lot, voir LOT-02.md. */
+  /* ligne grisée "pas de 1RM" : un champ pour saisir le 1RM, puis le flux
+     habituel (aperçu, Valider, Coordination). Le 1RM n'est écrit sur
+     l'exercice qu'à "Valider" (handleValidateCyclesDrawn) : annuler
+     l'aperçu ne laisse aucune trace. */
+  function buildNewCycleQuickEntryRow(ex) {
+    var wrap = document.createElement('div');
+    wrap.className = 'new-cycle-quick';
+    var row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'movement-row new-cycle-row is-muted';
+    row.setAttribute('aria-expanded', 'false');
+    row.innerHTML = '<span class="movement-row-top"><span class="movement-row-name">' + escapeHTML(ex.name) + '</span>' +
+      '<span class="movement-row-meta">pas de 1RM</span></span>';
+    wrap.appendChild(row);
+
+    var form = document.createElement('div');
+    form.className = 'new-cycle-quick-form';
+    form.hidden = true;
+    var input = document.createElement('input');
+    input.type = 'number';
+    input.inputMode = 'decimal';
+    input.step = '0.5';
+    input.min = '0';
+    input.placeholder = '1RM en kg';
+    input.className = 'load-input';
+    input.setAttribute('aria-label', '1RM de ' + ex.name + ' en kg');
+    var go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn-primary new-cycle-quick-go';
+    go.textContent = 'Continuer';
+    go.disabled = true;
+    function value() {
+      var v = parseFloat(input.value);
+      return isFinite(v) && v > 0 ? v : null;
+    }
+    input.addEventListener('input', function () { go.disabled = value() === null; });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && value() !== null) { e.preventDefault(); startNewCycleFor(ex.id, value()); }
+    });
+    go.addEventListener('click', function () { if (value() !== null) startNewCycleFor(ex.id, value()); });
+    form.appendChild(input);
+    form.appendChild(go);
+    wrap.appendChild(form);
+
+    row.addEventListener('click', function () {
+      form.hidden = !form.hidden;
+      row.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
+      if (!form.hidden) input.focus();
+    });
+    return wrap;
+  }
+
+  function openNewCyclePage() {
+    renderNewCycleList();
+    document.getElementById('new-cycle-page').hidden = false;
+  }
+
+  function closeNewCyclePage() {
+    document.getElementById('new-cycle-page').hidden = true;
+    scrollMainToTop();
+  }
+
+  /* tire le cycle puis passe par la même page d'aperçu, de validation et de
+     coordination qu'avant (cyclesDrawnBatch, handleValidateCyclesDrawn).
+     Rien n'est écrit avant "Valider". */
+  function startNewCycleFor(exerciseId, typedOneRM) {
+    var exercise = OvrykDB.getExerciseById(exerciseId);
+    var existing = OvrykDB.getForceCycle(exerciseId);
+    if (!exercise || exercise.category !== 'Lifting' || (existing && !isCycleReplaced(existing)) || isBeforeForceCycleStart(exercise)) return;
+    var oneRM = typedOneRM != null ? typedOneRM : toFiniteNumberOrNaN(exercise.oneRepMax);
+    if (!(oneRM > 0)) return;
+    cyclesDrawnBatch = [{
+      exerciseId: exerciseId,
+      exercise: exercise,
+      oneRM: oneRM,
+      cycleId: tirerProchainCycle(null, [])
+    }];
+    cyclesSelectedId = exerciseId;
+    closeNewCyclePage();
+    openCyclesDrawnPage();
+  }
+
+  document.getElementById('cycle-new-btn').addEventListener('click', openNewCyclePage);
+  document.getElementById('new-cycle-cancel-btn').addEventListener('click', closeNewCyclePage);
+
+  /* point d'entrée unique de l'écran Cycles (nom conservé : appelé de
+     partout après une modification de routine ou de cycle) : mouvement
+     choisi et ses semaines, puis, jusqu'à l'étape 7, la charge de la
+     semaine et les routines existantes. */
   function renderProgrammeWeek() {
     var routines = getVisibleRoutines();
-    var emptyState = document.getElementById('programme-empty-state');
-
-    if (routines.length === 0) {
-      document.getElementById('programme-week-strip').innerHTML = '';
-      document.getElementById('programme-day-panel').hidden = true;
-      document.getElementById('programme-cycles-card').hidden = true;
-      document.getElementById('programme-no-day-section').hidden = true;
-      document.getElementById('programme-week-load-btn').hidden = true;
-      emptyState.hidden = false;
-      emptyState.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
-        '<h2>Aucune routine créée</h2>' +
-        '<p>Crée un programme avec ses exercices et leurs séries programmées pour pouvoir démarrer une séance.</p></div>';
-      return;
-    }
-
-    emptyState.hidden = true;
-    renderProgrammeWeekStrip();
-    renderProgrammeDayPanel();
-    renderProgrammeCyclesCard();
+    renderCyclesScreen();
     renderRoutineList();
-    renderProgrammeWeekLoadEntry();
+    if (getMovementPriorityList().length > 0 || routines.length > 0) renderProgrammeWeekLoadEntry();
+    else document.getElementById('programme-week-load-btn').hidden = true;
   }
 
   /* ---- editor ---- */
@@ -13411,6 +14655,9 @@
     gymWrap.innerHTML = '';
     gymWrap.hidden = true;
 
+    document.getElementById('seance-routine-label').hidden = !ROUTINES_UI_VISIBLE;
+    if (!ROUTINES_UI_VISIBLE) return;
+
     if (routines.length === 0) {
       listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
         '<h2>Aucune routine disponible</h2>' +
@@ -13555,6 +14802,8 @@
     var listEl = document.getElementById('seance-exercise-list');
     listEl.innerHTML = '';
 
+    if (typeof renderRestRing === 'function') renderRestRing();
+
     if (activeSession.exercises.length === 0) {
       listEl.innerHTML = '<div class="empty-state"><span class="empty-tag">Vide</span>' +
         '<h2>Aucun exercice</h2><p>Ajoute un exercice pour commencer à logger tes séries.</p></div>';
@@ -13635,7 +14884,44 @@
   function keepCurrentSetAboveRestBar(listEl) {
     var row = listEl.querySelector('.live-card.is-open .muscu-set-row.is-current, .live-card.is-open .haltero-set-row.is-current');
     if (!row) return;
-    requestAnimationFrame(function () { row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    requestAnimationFrame(function () { scrollCurrentSetNearest(row); });
+  }
+
+  /* défilement minimal (nearest) vers la série en cours : rien ne bouge si
+     elle est déjà entièrement visible entre la barre de séance et le dock
+     (ou la barre de repos quand elle est affichée). Sinon, juste ce qu'il
+     faut, sans la centrer. Si la série tient avec l'anneau de repos encore
+     à l'écran, la barre du bas ne sera pas affichée : la limite basse est
+     alors le dock seul ; sinon, c'est le haut de la barre de repos. */
+  function scrollCurrentSetNearest(row) {
+    var gap = 8;
+    var topbar = document.getElementById('seance-sticky-topbar');
+    var dock = document.querySelector('.bottom-nav');
+    var topBound = (topbar && !topbar.hidden ? topbar.getBoundingClientRect().bottom : 0) + gap;
+    var dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+    var barH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rest-bar-h')) || 128;
+    var r = row.getBoundingClientRect();
+    function deltaFor(bottomBound) {
+      if (r.top < topBound) return r.top - topBound;
+      if (r.bottom > bottomBound) return Math.min(r.bottom - bottomBound, r.top - topBound);
+      return 0;
+    }
+    var barShown = !restTimerBarEl.hidden && getComputedStyle(restTimerBarEl).display !== 'none';
+    var delta;
+    if (barShown) {
+      delta = deltaFor(dockTop - barH - gap);
+    } else {
+      delta = deltaFor(dockTop - gap);
+      if (delta !== 0 && restRingWrapEl && !restRingWrapEl.hidden) {
+        /* l'anneau reste-t-il assez visible après ce défilement ? sinon la
+           barre va apparaître et la série doit rester au dessus d'elle */
+        var rr = restRingWrapEl.getBoundingClientRect();
+        var regionTop = 96, regionBottom = window.innerHeight - 104;
+        var visible = Math.max(0, Math.min(rr.bottom - delta, regionBottom) - Math.max(rr.top - delta, regionTop));
+        if (visible / Math.max(1, rr.height) <= 0.15) delta = deltaFor(dockTop - barH - gap);
+      }
+    }
+    if (Math.abs(delta) >= 1) mainScrollEl.scrollBy({ top: delta, behavior: 'smooth' });
   }
 
   /* lot 11 : bloc d'un exercice de séance, lu sur les champs déjà posés
@@ -14319,18 +15605,19 @@
 
     frag.appendChild(buildHalteroSetsTable(sex, currentIndex, index));
     if (currentSet && counterMode) frag.appendChild(buildHalteroCounterCard(sex, currentSet));
-    if (currentSet) frag.appendChild(buildHalteroChargeToggle(sex, currentSet));
-
+    /* refonte 5d : même contenu, nouvel ordre (maquette) : chargement par
+       côté, puis Ajuster la charge, puis Ajouter une série, puis le crayon */
     var refSet = currentSet || sex.sets[sex.sets.length - 1];
     if (refSet) {
       var halteroLoadCard = buildEquipmentLoadCard(OvrykDB.getExerciseById(sex.exerciseId),
         computeWeightFromPercent(sex.oneRepMaxSnapshot, refSet.percent1rm));
       if (halteroLoadCard) frag.appendChild(halteroLoadCard);
     }
+    if (currentSet) frag.appendChild(buildHalteroChargeToggle(sex, currentSet));
 
     var addSetBtn = document.createElement('button');
     addSetBtn.type = 'button';
-    addSetBtn.className = 'btn-back';
+    addSetBtn.className = 'btn-back live-add-set-btn';
     addSetBtn.style.width = '100%';
     addSetBtn.textContent = '+ Ajouter une série';
     addSetBtn.addEventListener('click', function () {
@@ -15560,12 +16847,80 @@
     if (remaining <= 0) {
       restTimerTimeEl.textContent = '0:00';
       restTimerFillEl.style.width = '0%';
+      updateRestRingTimer();
       finishRestTimer();
       return;
     }
     restTimerTimeEl.textContent = formatRestTime(remaining);
     var ratio = restTimerTotalSeconds > 0 ? Math.max(0, Math.min(1, remaining / restTimerTotalSeconds)) : 0;
     restTimerFillEl.style.width = (ratio * 100) + '%';
+    updateRestRingTimer();
+  }
+
+  /* ---------- refonte 5c : anneau de repos ----------
+     Lecture seule de l'état du minuteur (restTimerEndAt, restTimerTotalSeconds) :
+     aucun second minuteur. L'anneau montre la charge de la série en cours ;
+     pendant un repos, l'arc se vide et la pastille donne le temps restant. */
+  var REST_RING_CIRCUMFERENCE = 590.6;
+  var restRingWrapEl = document.getElementById('rest-ring-wrap');
+  var restRingArcEl = document.getElementById('rest-ring-arc');
+  var restRingKgEl = document.getElementById('rest-ring-kg');
+  var restRingSubEl = document.getElementById('rest-ring-sub');
+  var restRingPillEl = document.getElementById('rest-ring-pill');
+  var restRingActionsEl = document.getElementById('rest-ring-actions');
+  var restRingSvgEl = document.getElementById('rest-ring-svg');
+
+  function updateRestRingTimer() {
+    var resting = restTimerEndAt != null;
+    restRingActionsEl.hidden = !resting;
+    restRingPillEl.hidden = !resting;
+    if (!resting) {
+      restRingArcEl.setAttribute('stroke-dasharray', '0 ' + REST_RING_CIRCUMFERENCE);
+      restRingSvgEl.setAttribute('aria-label', 'Charge de la série en cours');
+      return;
+    }
+    var remaining = Math.max(0, (restTimerEndAt - Date.now()) / 1000);
+    var ratio = restTimerTotalSeconds > 0 ? Math.max(0, Math.min(1, remaining / restTimerTotalSeconds)) : 0;
+    restRingArcEl.setAttribute('stroke-dasharray', (ratio * REST_RING_CIRCUMFERENCE).toFixed(1) + ' ' + REST_RING_CIRCUMFERENCE);
+    restRingPillEl.textContent = 'Repos ' + formatRestTime(remaining);
+    restRingSvgEl.setAttribute('aria-label', 'Temps de repos, ' + formatRestTime(remaining) + ' restantes');
+  }
+
+  /* centre de l'anneau : charge et reps de la série en cours (lecture de la séance) */
+  function renderRestRing() {
+    if (!activeSession || !activeSession.exercises.length) { restRingWrapEl.hidden = true; return; }
+    restRingWrapEl.hidden = false;
+    var idx = liveSessionIndex != null && liveSessionIndex >= 0 && liveSessionIndex < activeSession.exercises.length
+      ? liveSessionIndex : computeInitialLiveExerciseIndex();
+    var sex = activeSession.exercises[idx];
+    var setIdx = sex ? getCurrentSetIndex(sex) : -1;
+    var set = setIdx !== -1 ? sex.sets[setIdx] : null;
+    if (!set) {
+      restRingKgEl.textContent = sex && sex.sets.length ? 'Fini' : '-';
+      restRingSubEl.textContent = sex && sex.sets.length ? 'Séries validées' : '';
+    } else {
+      var kg = set.percent1rm != null ? computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm) : null;
+      if (kg == null) kg = set.weightKg != null ? set.weightKg : (set.weight != null ? set.weight : null);
+      restRingKgEl.textContent = kg != null ? formatKgFr(kg) + ' kg' : '-';
+      var parts = [];
+      if (set.reps) parts.push(set.reps + ' rep' + (set.reps > 1 ? 's' : ''));
+      if (set.percent1rm != null) parts.push('à ' + Math.round(set.percent1rm) + ' %');
+      restRingSubEl.textContent = parts.join(' ');
+    }
+    updateRestRingTimer();
+  }
+
+  /* la barre du bas ne sert que lorsque l'anneau n'est plus à l'écran. Marge
+     haute et basse = barre de séance et dock ; deux seuils (hystérésis) pour
+     que la barre ne clignote pas quand l'anneau est à la limite. */
+  var restRingVisible = false;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      var entry = entries[entries.length - 1];
+      if (entry.intersectionRatio >= 0.5) restRingVisible = true;
+      else if (entry.intersectionRatio <= 0.15) restRingVisible = false;
+      document.body.classList.toggle('rest-ring-visible', restRingVisible);
+    }, { rootMargin: '-96px 0px -104px 0px', threshold: [0, 0.15, 0.3, 0.5, 0.75, 1] }).observe(restRingWrapEl);
   }
 
   function sendRestTimerNotification(exerciseName) {
@@ -15600,6 +16955,7 @@
     restTimerEndAt = null;
     restTimerBarEl.hidden = true;
     document.body.classList.remove('rest-timer-active');
+    updateRestRingTimer();
   }
 
   function stopRestTimer() { hideRestTimer(); }
@@ -15622,7 +16978,7 @@
     document.body.classList.add('rest-timer-active');
     /* hauteur réelle de la barre, lue par le CSS pour garder la série en
        cours visible au dessus d'elle (scroll-margin, lot 17) */
-    document.documentElement.style.setProperty('--rest-bar-h', restTimerBarEl.offsetHeight + 'px');
+    if (restTimerBarEl.offsetHeight) document.documentElement.style.setProperty('--rest-bar-h', restTimerBarEl.offsetHeight + 'px');
     tickRestTimer();
     restTimerIntervalId = setInterval(tickRestTimer, 250);
   }
@@ -15631,17 +16987,19 @@
     if (document.visibilityState === 'visible' && restTimerEndAt != null) tickRestTimer();
   });
 
-  document.getElementById('rest-timer-skip').addEventListener('click', stopRestTimer);
-  document.getElementById('rest-timer-minus15').addEventListener('click', function () {
+  /* mêmes gestionnaires pour la barre et pour l'anneau (refonte 5c) */
+  function adjustRestTimer(deltaMs) {
     if (restTimerEndAt == null) return;
-    restTimerEndAt -= 15000;
+    restTimerEndAt += deltaMs;
     tickRestTimer();
-  });
-  document.getElementById('rest-timer-plus15').addEventListener('click', function () {
-    if (restTimerEndAt == null) return;
-    restTimerEndAt += 15000;
-    tickRestTimer();
-  });
+  }
+  function stopRestTimerFromButton() { stopRestTimer(); }
+  document.getElementById('rest-timer-skip').addEventListener('click', stopRestTimerFromButton);
+  document.getElementById('rest-timer-minus15').addEventListener('click', function () { adjustRestTimer(-15000); });
+  document.getElementById('rest-timer-plus15').addEventListener('click', function () { adjustRestTimer(15000); });
+  document.getElementById('rest-ring-skip').addEventListener('click', stopRestTimerFromButton);
+  document.getElementById('rest-ring-minus15').addEventListener('click', function () { adjustRestTimer(-15000); });
+  document.getElementById('rest-ring-plus15').addEventListener('click', function () { adjustRestTimer(15000); });
 
   /* ============================================================
      LIENS VERS LE DÉTAIL D'UN CYCLE (lot 12) — depuis le panneau du jour
@@ -15992,12 +17350,32 @@
     footer.innerHTML = '';
     var routine = session.routineId ? OvrykDB.getRoutineById(session.routineId) : null;
     if (!routine) {
-      var gone = document.createElement('p');
-      gone.className = 'history-detail-note';
-      gone.textContent = session.routineId
-        ? 'La routine de cette séance n\'existe plus : elle ne peut pas être relancée.'
-        : 'Séance libre : il n\'y a pas de routine à relancer.';
-      footer.appendChild(gone);
+      /* étape 7 : sans routine, la séance se refait par son mouvement (cycle en cours, non remplacé).
+         Sinon le pied de page reste vide, jamais de message d'erreur. */
+      var moveSex = historyExercises(session).filter(function (sex) {
+        return sex && sex.exerciseId && !sex.replacesExerciseId && isCycleInProgramme(sex.exerciseId);
+      })[0];
+      var moveCycle = moveSex ? OvrykDB.getForceCycle(moveSex.exerciseId) : null;
+      if (!moveSex || moveCycle.en_attente_de_validation) return;
+      var moveActive = OvrykDB.getActiveSession();
+      var moveBtn = document.createElement('button');
+      moveBtn.type = 'button';
+      moveBtn.className = 'btn-primary history-redo-btn';
+      moveBtn.id = 'history-redo-movement-btn';
+      if (moveActive) {
+        moveBtn.textContent = 'Reprendre la séance';
+        moveBtn.addEventListener('click', function () { closeHistoryPage(); setActiveView('seance'); });
+      } else {
+        moveBtn.textContent = 'Refaire ce mouvement';
+        moveBtn.addEventListener('click', function () {
+          launchMovementSession(moveSex.exerciseId, function () { closeHistoryPage(); setActiveView('seance'); }, getSeanceStartGym());
+        });
+      }
+      footer.appendChild(moveBtn);
+      var moveNote = document.createElement('p');
+      moveNote.className = 'history-detail-note';
+      moveNote.textContent = 'La séance repart de la semaine en cours du cycle, pas de celle affichée ici.';
+      footer.appendChild(moveNote);
       return;
     }
 
@@ -16290,7 +17668,176 @@
      par semaines et les objectifs hebdomadaires sont masqués (le calcul
      par groupe, getMuscleGroupTargets et muscleGroupTargets restent en
      place, rien n'est effacé). */
+  /* ---- refonte étape 6 : cartes de 1RM, graphique par cycle, dernières
+     séances. Lecture seule : rien n'est écrit, la sélection d'une carte
+     n'est qu'un état d'affichage. La fiche d'un mouvement et la liste
+     complète restent accessibles. ---- */
+  var progressSelectedId = null;
+
+  function getProgressCardMovements() {
+    var rows = [];
+    OvrykDB.getExercises().forEach(function (ex) {
+      if (ex.category !== 'Lifting') return;
+      var cycle = OvrykDB.getForceCycle(ex.id);
+      var rm = cycle && cycle.one_rm_actuel > 0 ? cycle.one_rm_actuel : (ex.oneRepMax > 0 ? ex.oneRepMax : null);
+      if (rm == null) return;
+      rows.push({ exercise: ex, cycle: cycle, oneRM: rm });
+    });
+    rows.sort(function (a, b) {
+      if (!!a.cycle !== !!b.cycle) return a.cycle ? -1 : 1;
+      return a.exercise.name.localeCompare(b.exercise.name, 'fr');
+    });
+    return rows;
+  }
+
+  function describeProgressCycleStatus(cycle) {
+    if (!cycle) return '';
+    if (isCycleReplaced(cycle)) {
+      var next = OvrykDB.getExerciseById(cycle.remplace_par);
+      return cycleLabel(cycle.cycle_actif) + ' terminé, remplacé par ' + (next ? next.name : 'un autre mouvement');
+    }
+    if (cycle.en_attente_de_validation) return cycleLabel(cycle.cycle_actif) + ' terminé';
+    return cycleLabel(cycle.cycle_actif) + ', semaine ' + cycle.semaine_actuelle + ' sur ' + cycleLength(cycle.cycle_actif);
+  }
+
+  /* points du graphique : un par cycle terminé (1RM validé à la fin), plus
+     le cycle en cours avec son 1RM actuel ; sans cycle, le 1RM de l'exercice */
+  function getProgressChartPoints(row) {
+    var points = [];
+    var cycle = row.cycle;
+    if (cycle) {
+      (cycle.historique_cycles || []).forEach(function (h) {
+        if (h && typeof h.one_rm_apres === 'number') points.push({ label: cycleLabel(h.cycle), value: h.one_rm_apres });
+      });
+      if (!cycle.en_attente_de_validation && cycle.one_rm_actuel > 0) points.push({ label: cycleLabel(cycle.cycle_actif), value: cycle.one_rm_actuel });
+      if (!points.length && cycle.one_rm_actuel > 0) points.push({ label: cycleLabel(cycle.cycle_actif), value: cycle.one_rm_actuel });
+    } else {
+      points.push({ label: '1RM actuel', value: row.oneRM });
+    }
+    return points;
+  }
+
+  function buildProgressChartSvg(points, name) {
+    var W = 314, H = 150, left = 34, right = 20, top = 14, bottom = 112;
+    var values = points.map(function (p) { return p.value; });
+    var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+    var pad = Math.max(2, Math.round((hi - lo) * 0.3));
+    var yMin = Math.floor(lo - pad), yMax = Math.ceil(hi + pad);
+    var n = points.length;
+    function xAt(i) { return n === 1 ? (left + (W - right)) / 2 : left + 14 + (i / (n - 1)) * (W - right - left - 28); }
+    function yAt(v) { return bottom - ((v - yMin) / (yMax - yMin)) * (bottom - top); }
+    var svg = svgEl('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', class: 'progress-chart-svg',
+      'aria-label': n > 1 ? 'Le 1RM ' + name + ' passe de ' + values[0] + ' kg (' + points[0].label + ') à ' + values[n - 1] + ' kg (' + points[n - 1].label + ')'
+        : 'Le 1RM ' + name + ' est de ' + values[0] + ' kg (' + points[0].label + ')' });
+    [yMax, (yMax + yMin) / 2, yMin].forEach(function (v) {
+      var y = yAt(v);
+      svg.appendChild(svgEl('line', { x1: left, y1: y, x2: W, y2: y, class: 'progress-grid' }));
+      var t = svgEl('text', { x: 0, y: y + 4, class: 'progress-axis' });
+      t.textContent = String(Math.round(v));
+      svg.appendChild(t);
+    });
+    if (n > 1) {
+      svg.appendChild(svgEl('polyline', { points: points.map(function (p, i) { return xAt(i) + ',' + yAt(p.value); }).join(' '), class: 'progress-line', fill: 'none' }));
+    }
+    var every = n > 4 ? Math.ceil(n / 4) : 1;
+    points.forEach(function (p, i) {
+      var last = i === n - 1;
+      svg.appendChild(svgEl('circle', { cx: xAt(i), cy: yAt(p.value), r: last ? 6 : 5, class: last ? 'progress-dot is-last' : 'progress-dot' }));
+      if (i % every === 0 || last) {
+        var lab = svgEl('text', { x: xAt(i), y: 138, 'text-anchor': 'middle', class: 'progress-axis' });
+        lab.textContent = p.label;
+        svg.appendChild(lab);
+      }
+    });
+    var lastPt = points[n - 1];
+    var val = svgEl('text', { x: xAt(n - 1), y: yAt(lastPt.value) - 13, 'text-anchor': 'middle', class: 'progress-value' });
+    val.textContent = formatKgFr(round05(lastPt.value)) + ' kg';
+    svg.appendChild(val);
+    return svg;
+  }
+
+  function renderProgressCards() {
+    var cardsEl = document.getElementById('progress-rm-cards');
+    var chartEl = document.getElementById('progress-chart-card');
+    var recentEl = document.getElementById('progress-recent');
+    var rows = getProgressCardMovements();
+    cardsEl.innerHTML = '';
+    chartEl.innerHTML = '';
+    if (!rows.some(function (r) { return r.exercise.id === progressSelectedId; })) progressSelectedId = rows.length ? rows[0].exercise.id : null;
+
+    rows.forEach(function (row) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      var active = row.exercise.id === progressSelectedId;
+      btn.className = 'progress-rm-card' + (active ? ' is-active' : '');
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      var done = row.cycle && (row.cycle.en_attente_de_validation || isCycleReplaced(row.cycle));
+      btn.innerHTML = '<span class="progress-rm-name">' + escapeHTML(row.exercise.name) + '</span>' +
+        (done ? '<span class="progress-rm-tag">' + escapeHTML(cycleLabel(row.cycle.cycle_actif)) + ' terminé</span>' : '') +
+        '<span class="progress-rm-value">' + formatKgFr(round05(row.oneRM)) + ' kg</span>';
+      btn.addEventListener('click', function () { progressSelectedId = row.exercise.id; renderProgressCards(); });
+      cardsEl.appendChild(btn);
+    });
+    cardsEl.hidden = rows.length === 0;
+
+    var selected = rows.filter(function (r) { return r.exercise.id === progressSelectedId; })[0];
+    if (!selected) {
+      chartEl.innerHTML = '<h2>1RM par cycle</h2><p class="progress-empty">Aucun 1RM enregistré. Saisis un 1RM dans la fiche d\'un mouvement ou lance un cycle.</p>';
+    } else {
+      var title = document.createElement('h2');
+      title.textContent = '1RM ' + selected.exercise.name + ' par cycle';
+      chartEl.appendChild(title);
+      var status = describeProgressCycleStatus(selected.cycle);
+      if (status) {
+        var st = document.createElement('p');
+        st.className = 'progress-chart-status';
+        st.textContent = status;
+        chartEl.appendChild(st);
+      }
+      chartEl.appendChild(buildProgressChartSvg(getProgressChartPoints(selected), selected.exercise.name));
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'progress-link-btn';
+      more.textContent = 'Voir la fiche du mouvement';
+      more.addEventListener('click', function () { exerciseDetailOrigin = 'main'; openExerciseDetail(selected.exercise.id); });
+      chartEl.appendChild(more);
+    }
+
+    /* dernières séances : les 4 plus récentes cartes d'exercice terminées */
+    recentEl.innerHTML = '';
+    var items = [];
+    OvrykDB.getSessions().filter(function (s) { return s.status === 'completed'; })
+      .sort(function (a, b) { return new Date(b.date) - new Date(a.date); })
+      .forEach(function (session) {
+        (Array.isArray(session.exercises) ? session.exercises : []).forEach(function (sex) {
+          if (items.length >= 4 || !sex || !Array.isArray(sex.sets)) return;
+          var done = resolveDoneSets(sex);
+          if (!done.length) return;
+          items.push({ session: session, sex: sex, done: done });
+        });
+      });
+    if (!items.length) {
+      recentEl.innerHTML = '<p class="progress-empty">Aucune séance terminée pour le moment.</p>';
+    }
+    items.forEach(function (it) {
+      var reps = it.done.map(function (s) { return s.reps; });
+      var uniform = reps.every(function (r) { return r === reps[0]; });
+      var sub = it.done.length + ' série' + (it.done.length > 1 ? 's' : '') + (uniform ? ' de ' + reps[0] + ' rep' + (reps[0] > 1 ? 's' : '') : '');
+      var okSets = it.done.filter(function (s) { return s.reps > 0; });
+      var maxW = okSets.length ? Math.max.apply(null, okSets.map(function (s) { return s.weight; })) : 0;
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'progress-recent-row';
+      row.innerHTML = '<span class="progress-recent-main"><span class="progress-recent-name">' + escapeHTML(it.sex.exerciseName || '') +
+        (it.sex.cycleWeekUsed ? ', semaine ' + it.sex.cycleWeekUsed : '') + '</span><span class="progress-recent-sub">' + escapeHTML(sub) + '</span></span>' +
+        '<span class="progress-recent-kg">' + (maxW ? formatKgFr(round05(maxW)) + ' kg' : '-') + '</span>';
+      row.addEventListener('click', function () { openHistoryDetail(it.session.id); });
+      recentEl.appendChild(row);
+    });
+  }
+
   function renderProgressionGroups() {
+    renderProgressCards();
     var liftingListEl = document.getElementById('progression-lifting-list');
     liftingListEl.innerHTML = '';
     var liftingExercises = OvrykDB.getExercises()
@@ -16309,7 +17856,7 @@
          (une fois par carte). */
       var matching = 0, hasReplaced = false;
       session.exercises.forEach(function (sex) {
-        if (sex.exerciseId === exerciseId && sex.sets.some(function (s) { return s.done; })) {
+        if (sex.exerciseId === exerciseId && Array.isArray(sex.sets) && sex.sets.some(function (s) { return s.done; })) {
           matching++;
           if (sex.replacesExerciseId) hasReplaced = true;
         }
@@ -16325,7 +17872,9 @@
     row.className = 'picker-row';
     var count = countSessionsForExercise(exercise.id);
     var cycle = OvrykDB.getForceCycle(exercise.id);
-    var cycleTag = cycle ? ' <span class="cycle-inline-tag mono">' + cycleLabel(cycle.cycle_actif) + ' S' + cycle.semaine_actuelle + '/' + cycleLength(cycle.cycle_actif) + '</span>' : '';
+    var cycleTag = cycle ? ' <span class="cycle-inline-tag mono">' + (isCycleReplaced(cycle)
+      ? cycleLabel(cycle.cycle_actif) + ' terminé'
+      : cycleLabel(cycle.cycle_actif) + ' S' + cycle.semaine_actuelle + '/' + cycleLength(cycle.cycle_actif)) + '</span>' : '';
     row.innerHTML = '<span class="picker-row-name">' + escapeHTML(exercise.name) + '</span>' +
       '<span class="picker-row-meta mono">' + count + ' séance' + (count > 1 ? 's' : '') + '</span>' + cycleTag;
     row.addEventListener('click', function () {
@@ -17297,6 +18846,52 @@
     return wrap;
   }
 
+  /* étape 7 : "Départ" (forceCycleStartDate) vivait seulement dans la liste de l'onglet Exercices. Même
+     écriture (updateExerciseCycleStartDate + maybeAutoActivateForceCycle), rien d'autre ne change. */
+  function buildExerciseDetailStartDateRow(exercise) {
+    var row = document.createElement('div');
+    row.className = 'rex-rest-row';
+    var label = document.createElement('span');
+    label.className = 'form-label';
+    label.textContent = 'Départ du cycle';
+    row.appendChild(label);
+
+    function buildStartButton(value) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'exercise-row-startdate';
+      btn.id = 'exercise-detail-startdate-btn';
+      btn.style.marginLeft = 'auto';
+      btn.innerHTML = '<span class="exercise-row-startdate-value">' + (value ? formatShortDate(value) : '-') + '</span>';
+      btn.addEventListener('click', function () {
+        var input = document.createElement('input');
+        input.type = 'date';
+        input.className = 'exercise-row-startdate-input mono';
+        input.id = 'exercise-detail-startdate-input';
+        input.style.marginLeft = 'auto';
+        input.value = value || '';
+        btn.replaceWith(input);
+        input.focus();
+        var done = false;
+        function commit() {
+          if (done) return;
+          done = true;
+          var val = input.value || null;
+          if (val !== (value || null)) {
+            OvrykDB.updateExerciseCycleStartDate(exercise.id, val);
+            maybeAutoActivateForceCycle(exercise.id);
+          }
+          input.replaceWith(buildStartButton(val));
+        }
+        input.addEventListener('blur', commit);
+        input.addEventListener('change', commit);
+      });
+      return btn;
+    }
+    row.appendChild(buildStartButton(exercise.forceCycleStartDate || null));
+    return row;
+  }
+
   function renderExerciseDetailFicheExtra(exerciseId) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
     var container = document.getElementById('exercise-detail-fiche-extra');
@@ -17345,6 +18940,7 @@
 
     if (exercise.category === 'Lifting' && !OvrykDB.getForceCycle(exerciseId)) {
       container.appendChild(buildExerciseDetailOneRepMaxRow(exercise));
+      container.appendChild(buildExerciseDetailStartDateRow(exercise));
     }
   }
 
@@ -17434,7 +19030,9 @@
 
       var statusLine = document.createElement('div');
       statusLine.className = 'cycle-detail-status';
-      statusLine.innerHTML = cycleLabel(cycle.cycle_actif) + ' actif · <span class="cycle-detail-phase">Semaine ' + cycle.semaine_actuelle +
+      statusLine.innerHTML = isCycleReplaced(cycle)
+        ? cycleLabel(cycle.cycle_actif) + ' terminé · <span class="cycle-detail-phase">remplacé par ' + escapeHTML((OvrykDB.getExerciseById(cycle.remplace_par) || { name: 'un autre mouvement' }).name) + '</span>'
+        : cycleLabel(cycle.cycle_actif) + ' actif · <span class="cycle-detail-phase">Semaine ' + cycle.semaine_actuelle +
         '/' + cycleLength(cycle.cycle_actif) + ' · ' + escapeHTML(getCycleWeek(cycle).phase) + '</span>';
       cycleBlock.appendChild(statusLine);
 
@@ -17499,16 +19097,9 @@
 
   document.getElementById('exercise-detail-back-btn').addEventListener('click', function () {
     document.getElementById('progression-exercise-detail-view').hidden = true;
-    if (exerciseDetailOrigin === 'exercices') {
-      /* lot 10 : la fiche est accessible depuis l'onglet Exercices — revient
-         sur cet onglet au lieu de Progrès, même principe que le cas
-         "group" ci-dessus (setActiveView gère déjà tout l'affichage et le
-         rafraîchissement de la vue Exercices). */
-      setActiveView('exercices');
-    } else {
-      document.getElementById('progression-groups-view').hidden = false;
-      renderProgressionGroups();
-    }
+    /* étape 7 : l'onglet Exercices n'est plus atteignable, le retour va toujours sur Progrès */
+    document.getElementById('progression-groups-view').hidden = false;
+    renderProgressionGroups();
     scrollMainToTop();
   });
 
@@ -17887,156 +19478,270 @@
     };
   }
 
-  /* jour sélectionné dans la bande de l'Accueil (1 à 7) — remis à
-     currentWeekdayNum() uniquement à l'entrée sur l'onglet (setActiveView),
-     jamais ici : rester sur le jour tapé tant qu'on reste sur l'Accueil. */
-  var dashboardSelectedDay = null;
+  /* ---- refonte, étape 2 : Accueil par mouvements ---- */
+
+  /* date de la dernière séance terminée contenant ce mouvement (ms), null
+     si jamais jouée. Lecture seule. */
+  function getLastCompletedSessionTimeForExercise(exerciseId) {
+    var last = null;
+    OvrykDB.getSessions().forEach(function (s) {
+      if (s.status !== 'completed' || !findExerciseInSession(s, exerciseId)) return;
+      var t = new Date(s.date).getTime();
+      if (isFinite(t) && (last === null || t > last)) last = t;
+    });
+    return last;
+  }
+
+  /* "26 octobre" : date de départ d'un cycle dont le départ est futur */
+  function formatForceCycleStartDateFr(exercise) {
+    if (!exercise || !exercise.forceCycleStartDate) return '';
+    var d = new Date(exercise.forceCycleStartDate + 'T00:00:00');
+    return isFinite(d.getTime()) ? formatDayMonthFr(d) : '';
+  }
+
+  /* âge d'un cycle : date la plus ancienne de son historique de 1RM, null
+     si l'historique est vide (alors l'ordre de création fait foi) */
+  function getForceCycleOldestTime(cycle) {
+    var times = (Array.isArray(cycle.historique_1rm) ? cycle.historique_1rm : [])
+      .map(function (e) { return e ? new Date(e.date).getTime() : NaN; })
+      .filter(function (t) { return isFinite(t); });
+    return times.length ? Math.min.apply(null, times) : null;
+  }
+
+  /* cycles du programme dans l'ordre où il faut les jouer : dernière séance
+     la plus ancienne d'abord (jamais joué = tout en tête), égalité au cycle
+     le plus ancien, puis à l'ordre de création. Les cycles en attente de
+     validation passent après les autres et ne sont jamais le mouvement du
+     jour. Lecture seule. */
+  function getMovementPriorityList() {
+    var cycles = getProgrammeForceCycles();
+    var list = [];
+    Object.keys(cycles).forEach(function (exerciseId, index) {
+      var exercise = OvrykDB.getExerciseById(exerciseId);
+      if (!exercise || !isVisibleCategory(exercise.category)) return;
+      var cycle = cycles[exerciseId];
+      list.push({
+        exerciseId: exerciseId,
+        exercise: exercise,
+        cycle: cycle,
+        pending: !!cycle.en_attente_de_validation,
+        future: !cycle.en_attente_de_validation && isBeforeForceCycleStart(exercise),
+        lastTime: getLastCompletedSessionTimeForExercise(exerciseId),
+        oldest: getForceCycleOldestTime(cycle),
+        index: index
+      });
+    });
+    var num = function (v, whenNull) { return v === null ? whenNull : v; };
+    list.sort(function (a, b) {
+      /* en cours d'abord, puis départ futur, puis en attente de validation */
+      var ra = a.pending ? 2 : (a.future ? 1 : 0), rb = b.pending ? 2 : (b.future ? 1 : 0);
+      if (ra !== rb) return ra - rb;
+      var la = num(a.lastTime, -Infinity), lb = num(b.lastTime, -Infinity);
+      if (la !== lb) return la < lb ? -1 : 1;
+      var oa = num(a.oldest, Infinity), ob = num(b.oldest, Infinity);
+      if (oa !== ob) return oa < ob ? -1 : 1;
+      return a.index - b.index;
+    });
+    return list;
+  }
+
+  /* séance d'un seul mouvement, sans routine. Même constructeur de carte
+     que buildSessionFromRoutine (buildSessionExerciseFromRex) : prescription
+     du cycle, semaine, séance légère R12, mode de base avant un départ
+     décalé ou après un cycle terminé, 1RM figé dans oneRepMaxSnapshot. La
+     ligne de routine fictive n'est lue que pour une reprise d'historique,
+     jamais utilisée ici car le mouvement a toujours un cycle. Rien n'est
+     écrit : la séance n'est enregistrée que par startSession. */
+  function buildMovementSession(exerciseId, gym) {
+    var exercise = OvrykDB.getExerciseById(exerciseId);
+    if (!exercise || !OvrykDB.getForceCycle(exerciseId)) return null;
+    var now = new Date().toISOString();
+    gym = isKnownGym(gym) ? gym : getLastUsedGym();
+    var rex = { exerciseId: exerciseId, sets: [], restSeconds: 90, groupId: null, groupType: null };
+    var pseudoRoutine = { id: null, name: exercise.name, updatedAt: null, exercises: [rex] };
+    return {
+      id: 'sess-' + OvrykDB.generateId(),
+      routineId: null,
+      routineName: exercise.name,
+      date: now,
+      startedAt: now,
+      completedAt: null,
+      status: 'in_progress',
+      durationSeconds: null,
+      notes: '',
+      gym: gym,
+      exercises: [buildSessionExerciseFromRex(pseudoRoutine, rex, gym, now, null)]
+    };
+  }
+
+  /* point d'entrée d'une séance par mouvement : même popup de choix que
+     launchRoutineSession quand le cycle est en semaine de test non faite
+     (et pas déjà joué cette semaine civile), sinon départ direct. La suite
+     (finishActiveSession) avance le cycle par exerciseId, routine ou non. */
+  function launchMovementSession(exerciseId, afterStart, gym) {
+    var cycle = OvrykDB.getForceCycle(exerciseId);
+    if (!cycle) return;
+    function launch() {
+      var session = buildMovementSession(exerciseId, isKnownGym(gym) ? gym : getLastUsedGym());
+      if (!session) return;
+      startSession(session);
+      if (afterStart) afterStart();
+    }
+    var needsChoice = isCycleTestWeekPending(cycle, OvrykDB.getExerciseById(exerciseId)) &&
+      getPriorCompletedSessionsThisWeekForExercise(exerciseId, new Date().toISOString(), null).length === 0;
+    if (needsChoice) resolvePendingCycleTestChoices([exerciseId], launch, function () { /* interrompu : rien ne démarre */ });
+    else launch();
+  }
+
+  /* lignes de montée d'une carte : séries consécutives identiques
+     regroupées ("4 séries de 2 reps"), la ou les plus lourdes en avant */
+  function buildTodayRampLines(sex) {
+    var isCycle = sex.cycleWeekUsed != null;
+    var repsOf = function (set) {
+      if (set.repType === 'range') return set.targetReps != null ? set.targetReps : set.repsMin;
+      return set.reps;
+    };
+    var lines = [];
+    sex.sets.filter(Boolean).forEach(function (set) {
+      var percent = isCycle && set.percent1rm != null ? set.percent1rm : null;
+      var weight = isCycle ? computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm) : set.weightKg;
+      if (typeof weight !== 'number' || !isFinite(weight)) weight = null;
+      var reps = repsOf(set);
+      var key = percent + '|' + reps + '|' + weight;
+      var prev = lines[lines.length - 1];
+      if (prev && prev.key === key) { prev.count += 1; return; }
+      lines.push({ key: key, percent: percent, reps: reps, weight: weight, count: 1, top: false });
+    });
+    var topWeight = null;
+    lines.forEach(function (l) { if (l.weight !== null && (topWeight === null || l.weight > topWeight)) topWeight = l.weight; });
+    lines.forEach(function (l) { l.top = topWeight !== null && l.weight === topWeight; });
+    return { lines: lines, topWeight: topWeight };
+  }
+
+  function renderTodayCard(entry) {
+    var card = document.getElementById('today-card');
+    var sex = null;
+    var session = buildMovementSession(entry.exerciseId, getSeanceStartGym());
+    if (session) sex = session.exercises[0];
+    if (!sex) { card.hidden = true; return; }
+
+    var isCycle = sex.cycleWeekUsed != null;
+    document.getElementById('today-chip').textContent = entry.exercise.name;
+    var weekEl = document.getElementById('today-week');
+    var subEl = document.getElementById('today-load-sub');
+    var cycle = entry.cycle;
+    var ramp = buildTodayRampLines(sex);
+
+    if (isCycle) {
+      var total = cycleLength(sex.cycleIdUsed);
+      weekEl.textContent = 'Semaine ' + sex.cycleWeekUsed + ' sur ' + total;
+      var week = getCycleWeekAt(cycle, sex.cycleWeekUsed);
+      var topLine = ramp.lines.filter(function (l) { return l.top; })[0];
+      var sub = (week && week.isTestWeek ? 'Semaine de test 1RM' : 'Charge de travail');
+      if (topLine && topLine.percent != null && sex.oneRepMaxSnapshot != null) {
+        sub += ', ' + formatKgFr(topLine.percent) + ' % de ton 1RM de ' + formatKgFr(sex.oneRepMaxSnapshot) + ' kg';
+      }
+      if (sex.isLightSession) sub += ', séance légère';
+      subEl.textContent = sub;
+    } else {
+      weekEl.textContent = isBeforeForceCycleStart(entry.exercise)
+        ? 'Départ dans ' + getWeeksUntilForceCycleStart(entry.exercise) + ' sem.'
+        : 'Mode de base';
+      subEl.textContent = 'Charge de travail';
+    }
+    document.getElementById('today-load').textContent = ramp.topWeight !== null ? formatKgFr(ramp.topWeight) + ' kg' : '';
+
+    var rampEl = document.getElementById('today-ramp');
+    rampEl.innerHTML = '';
+    ramp.lines.forEach(function (l) {
+      var row = document.createElement('div');
+      row.className = 'today-ramp-row' + (l.top ? ' is-top' : '');
+      var repsText = l.reps == null ? '' : (l.count > 1 ? l.count + ' séries de ' + l.reps + ' reps' : l.reps + (l.reps > 1 ? ' reps' : ' rep'));
+      row.innerHTML = '<span class="today-ramp-pct">' + (l.percent != null ? escapeHTML(formatKgFr(l.percent)) + ' %' : '') + '</span>' +
+        '<span>' + escapeHTML(repsText) + '</span>' +
+        '<span class="today-ramp-kg">' + (l.weight !== null ? escapeHTML(formatKgFr(l.weight)) + ' kg' : '') + '</span>';
+      rampEl.appendChild(row);
+    });
+
+    var cta = document.getElementById('today-cta');
+    cta.onclick = function () {
+      launchMovementSession(entry.exerciseId, function () { setActiveView('seance'); }, getSeanceStartGym());
+    };
+    card.hidden = false;
+  }
+
+  function renderMovementsList(list) {
+    var titleEl = document.getElementById('movements-title');
+    var listEl = document.getElementById('movements-list');
+    listEl.innerHTML = '';
+    titleEl.hidden = list.length === 0;
+    listEl.hidden = list.length === 0;
+    list.forEach(function (entry) {
+      var total = cycleLength(entry.cycle.cycle_actif);
+      var meta, ratio;
+      if (entry.pending) {
+        meta = 'Cycle terminé, à lancer';
+        ratio = 1;
+      } else if (entry.future) {
+        var startText = formatForceCycleStartDateFr(entry.exercise);
+        meta = '1RM ' + formatKgFr(entry.cycle.one_rm_actuel) + ' kg, départ' + (startText ? ' le ' + startText : ' à venir');
+        ratio = 0;
+      } else {
+        meta = '1RM ' + formatKgFr(entry.cycle.one_rm_actuel) + ' kg, semaine ' + entry.cycle.semaine_actuelle + ' sur ' + total;
+        ratio = Math.max(0, Math.min(1, entry.cycle.semaine_actuelle / total));
+      }
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'movement-row';
+      row.setAttribute('aria-label', 'Voir le cycle de ' + entry.exercise.name);
+      row.innerHTML = '<span class="movement-row-top"><span class="movement-row-name">' + escapeHTML(entry.exercise.name) + '</span>' +
+        '<span class="movement-row-meta">' + escapeHTML(meta) + '</span></span>' +
+        '<span class="movement-row-bar"><span class="movement-row-fill" style="width:' + Math.round(ratio * 100) + '%"></span></span>';
+      row.addEventListener('click', function () {
+        if (entry.pending) openCycleEndPage(entry.exerciseId);
+        else openCycleDetailPage(entry.exerciseId, null, renderDashboardHome);
+      });
+      listEl.appendChild(row);
+    });
+  }
 
   function renderDashboardHero() {
     var emptyEl = document.getElementById('dash-hero');
     var cardEl = document.getElementById('dash-session-card');
-    var panelEl = document.getElementById('dash-day-panel');
-    var routines = getVisibleRoutines();
-    /* "Au programme", "Prochaine séance" et le volume n'existent qu'avec la
-       carte du jour (renderDashboardSessionCardPlan les réaffiche) */
+    var todayEl = document.getElementById('today-card');
+    var movements = getMovementPriorityList();
+    /* "Au programme" et "Prochaine séance" n'existent qu'avec l'ancienne
+       carte de routine (Lifting sans cycle, renderDashboardSessionCardPlan) */
     document.getElementById('dash-programme').hidden = true;
     document.getElementById('dash-next-session').hidden = true;
+    todayEl.hidden = true;
+    cardEl.hidden = true;
+    renderMovementsList(movements);
 
-    if (routines.length === 0) {
+    var active = OvrykDB.getActiveSession();
+    if (movements.length === 0 && !active) {
       emptyEl.hidden = false;
-      cardEl.hidden = true;
-      panelEl.hidden = true;
       return;
     }
     emptyEl.hidden = true;
 
-    var todayNum = currentWeekdayNum();
-    var selectedDay = dashboardSelectedDay != null ? dashboardSelectedDay : todayNum;
-
-    var active = OvrykDB.getActiveSession();
+    /* séance déjà en cours : la carte permet de la reprendre, jamais d'en
+       démarrer une autre */
     if (active) {
       cardEl.hidden = false;
       renderDashboardSessionCardResume(active);
-      /* point 7 : aujourd'hui + séance en cours = comportement actuel
-         inchangé (panneau masqué) ; un autre jour tapé affiche le panneau
-         en lecture seule en dessous, la carte "Reprendre" restant visible. */
-      if (selectedDay === todayNum) {
-        panelEl.hidden = true;
-      } else {
-        panelEl.hidden = false;
-        renderDashboardDayPanel(selectedDay);
-      }
       return;
     }
 
-    if (selectedDay === todayNum) {
-      cardEl.hidden = false;
-      panelEl.hidden = true;
-      var todaysRoutines = routines.filter(function (r) { return r.weekdays && r.weekdays.indexOf(todayNum) !== -1; });
-      var routine = todaysRoutines.length ? todaysRoutines[0] : computeNextRoutine();
-      renderDashboardSessionCardPlan(routine);
-    } else {
-      cardEl.hidden = true;
-      panelEl.hidden = false;
-      renderDashboardDayPanel(selectedDay);
-    }
-  }
-
-  /* panneau en lecture seule d'un jour ≠ aujourd'hui : réutilise les
-     cartes compactes du panneau du jour de Programme
-     (buildProgrammeDayPanelCard), jamais démarrable depuis l'Accueil —
-     une séance est toujours datée d'aujourd'hui (buildSessionFromRoutine),
-     donc "Démarrer" n'a de sens que sur le jour courant. */
-  function renderDashboardDayPanel(day) {
-    var panel = document.getElementById('dash-day-panel');
-    var todayNum = currentWeekdayNum();
-    var routines = getVisibleRoutines().filter(function (r) {
-      return r.weekdays && r.weekdays.indexOf(day) !== -1;
-    });
-    panel.innerHTML = '';
-
-    if (routines.length === 0) {
-      var rest = document.createElement('div');
-      rest.className = 'programme-day-panel-rest';
-      rest.textContent = 'Repos';
-      panel.appendChild(rest);
+    var today = movements.filter(function (m) { return !m.pending && !m.future; })[0];
+    if (today) {
+      renderTodayCard(today);
       return;
     }
-
-    var dayLabel = WEEKDAY_NAMES_FR[day - 1].toLowerCase();
-    var readOnlyLabel = (day < todayNum ? 'Était prévue ' : 'Prévue ') + dayLabel + '.';
-    routines.forEach(function (routine) {
-      panel.appendChild(buildProgrammeDayPanelCard(routine, false, readOnlyLabel, renderDashboardHome));
-    });
+    /* tous les cycles attendent leur validation ou leur départ. Étape 7 : la carte "sans cycle mais avec
+       routines" (renderDashboardSessionCardPlan) n'est plus affichée. */
   }
 
-  /* Les deux tuiles "Séances cette semaine" / "Volume cette semaine" (lot 03).
-     Prévues = nombre de jours distincts couverts par au moins une routine
-     (somme des weekdays). Sans aucun jour programmé nulle part, pas de
-     valeur par défaut : la tuile n'affiche que le nombre de séances
-     faites, sans "/N". */
-  function renderDashboardWeekSummary() {
-    var tilesEl = document.getElementById('dash-week-tiles');
-    var routines = getVisibleRoutines();
-    if (routines.length === 0) { tilesEl.hidden = true; return; }
-
-    var weekStart = startOfWeek(new Date());
-    var weekSessions = OvrykDB.getSessions().filter(function (s) {
-      return s.status === 'completed' && new Date(s.date) >= weekStart;
-    });
-
-    var scheduledDays = {};
-    routines.forEach(function (r) { (r.weekdays || []).forEach(function (d) { scheduledDays[d] = true; }); });
-    var plannedCount = Object.keys(scheduledDays).length;
-
-    document.getElementById('dash-week-count').textContent = plannedCount > 0
-      ? (weekSessions.length + ' / ' + plannedCount)
-      : String(weekSessions.length);
-
-    var weekVolume = 0;
-    weekSessions.forEach(function (s) { weekVolume += sessionVolume(s); });
-    document.getElementById('dash-week-volume').textContent = Math.round(weekVolume) + ' kg';
-
-    tilesEl.hidden = false;
-  }
-
-  /* Bande de 7 pastilles L M M J V S D (lot 03). Réutilise startOfWeek,
-     addDays, isSameLocalDay, WEEKDAY_LABELS du lot 02 — même semaine civile
-     que l'écran Programme, qui réutilise cette même fonction (pas une
-     copie) dans #programme-week-strip. selectedDay (1 à 7, optionnel) est
-     purement cosmétique ici : l'Accueil ne l'utilise jamais et ne pose
-     aucun écouteur de clic, son comportement ne change pas. */
-  function renderDashboardWeekStrip(containerId, selectedDay) {
-    var el = document.getElementById(containerId);
-    el.innerHTML = '';
-    var routines = getVisibleRoutines();
-    var sessions = OvrykDB.getSessions();
-    var monday = startOfWeek(new Date());
-    var today = new Date();
-
-    for (var i = 1; i <= 7; i++) {
-      var date = addDays(monday, i - 1);
-      var isToday = isSameLocalDay(date, today);
-      var hasRoutine = routines.some(function (r) { return r.weekdays && r.weekdays.indexOf(i) !== -1; });
-      var hasCompletedSession = sessions.some(function (s) {
-        return s.status === 'completed' && isSameLocalDay(new Date(s.date), date);
-      });
-
-      var cell = document.createElement('div');
-      cell.className = 'dash-week-day' + (isToday ? ' is-today' : '') + (hasRoutine ? '' : ' is-rest') +
-        (selectedDay === i ? ' is-selected' : '');
-      cell.dataset.weekday = i;
-      cell.innerHTML = '<span class="dash-week-day-label">' + WEEKDAY_LABELS[i - 1] + '</span>' +
-        '<span class="dash-week-day-num mono">' + date.getDate() + '</span>' +
-        (hasCompletedSession ? '<span class="dash-week-day-dot"></span>' : '');
-      el.appendChild(cell);
-    }
-  }
-
-  /* Mouvement dont le test 1RM est le plus proche (R7 : semaine de test =
-     dernière semaine du cycle). Masqué si aucun cycle actif, ou si
-     renderCycleAlertBanner affiche déjà son alerte pour un test dû cette
-     semaine ou la prochaine — doit donc tourner après elle. */
   function renderDashboardNextTest() {
     var block = document.getElementById('dash-next-test');
     var alertShown = !document.getElementById('cycle-alert-banner').hidden;
@@ -18064,42 +19769,11 @@
     block.hidden = false;
   }
 
-  /* bande de l'Accueil, cliquable : réutilise renderDashboardWeekStrip
-     (même fonction que Programme, pas une copie), ajoute le clic ici
-     uniquement. Un clic ne rappelle jamais renderDashboardHome() en
-     entier : seules la bande et la carte du jour se rafraîchissent. */
-  function renderDashboardWeekStripWired() {
-    renderDashboardWeekStrip('dash-week-strip', dashboardSelectedDay);
-    var cells = document.querySelectorAll('#dash-week-strip .dash-week-day');
-    var monday = startOfWeek(new Date());
-    cells.forEach(function (cell) {
-      var day = Number(cell.dataset.weekday);
-      var select = function () {
-        dashboardSelectedDay = day;
-        renderDashboardWeekStripWired();
-        renderDashboardHero();
-        var again = document.querySelector('#dash-week-strip .dash-week-day[data-weekday="' + day + '"]');
-        if (again && document.activeElement === document.body) again.focus();
-      };
-      cell.setAttribute('role', 'button');
-      cell.setAttribute('tabindex', '0');
-      cell.setAttribute('aria-pressed', dashboardSelectedDay === day ? 'true' : 'false');
-      cell.setAttribute('aria-label', WEEKDAY_NAMES_FR[day - 1] + ' ' + addDays(monday, day - 1).getDate() +
-        (cell.querySelector('.dash-week-day-dot') ? ', séance faite' : '') + (cell.classList.contains('is-today') ? ", aujourd'hui" : ''));
-      cell.addEventListener('click', select);
-      cell.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); }
-      });
-    });
-  }
-
   function renderDashboardHome() {
     var today = new Date();
     document.getElementById('dash-header-date').textContent =
       WEEKDAY_NAMES_FR[currentWeekdayNum() - 1] + ' ' + formatDayMonthFr(today);
-    renderDashboardWeekStripWired();
     renderDashboardHero();
-    renderDashboardWeekSummary();
     renderDashboardNextTest();
   }
 
@@ -18185,7 +19859,7 @@
 
   document.getElementById('dash-hero-cta').addEventListener('click', function () {
     setActiveView('routine');
-    document.getElementById('routine-create-btn').click();
+    openNewCyclePage();
   });
 
   /* ============================================================
@@ -20258,7 +21932,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v178';
+  var APP_VERSION = 'v197';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

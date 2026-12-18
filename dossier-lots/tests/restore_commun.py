@@ -37,13 +37,13 @@ def fnv(s):
 # ---------- données fabriquées ----------
 CYCLE = {'exercise_id': 'ex-fab-l', 'cycle_actif': '1', 'semaine_actuelle': 2, 'one_rm_actuel': 100, 'historique_1rm': [], 'historique_cycles': [],
          'prochain_cycle': None, 'en_attente_de_validation': False, 'semaines_modifiees': {}, 'test_report_used': False, 'decalage_semaines': 0}
-def ex(eid, name, cat='Pectoraux'):
+def ex(eid, name, cat='Lifting'):
     return {'id': eid, 'name': name, 'category': cat, 'equipment': 'Barre', 'unit': 'kg', 'isCustom': True}
 def done_session(sid, day, month=9, ex_id='ex-fab-1'):
     d = '2026-%02d-%02d' % (month, day)
     return {'id': sid, 'status': 'completed', 'date': d + 'T10:00:00.000Z', 'startedAt': d + 'T10:00:00.000Z', 'completedAt': d + 'T11:00:00.000Z',
             'durationSeconds': 3600, 'routineId': None, 'routineName': None, 'notes': '',
-            'exercises': [{'id': 'sex-' + sid, 'exerciseId': ex_id, 'exerciseName': 'Mouvement fabriqué', 'category': 'Pectoraux',
+            'exercises': [{'id': 'sex-' + sid, 'exerciseId': ex_id, 'exerciseName': 'Mouvement fabriqué', 'category': 'Lifting',
                            'restSeconds': 90, 'sets': [{'reps': 5, 'weightKg': 60, 'done': True}]}]}
 def live_session(sid, day=15, month=10):
     s = done_session(sid, day, month); s['status'] = 'in_progress'; s['completedAt'] = None; s['durationSeconds'] = None
@@ -91,7 +91,7 @@ def fresh(b, d, clock=False, init_script=None):
     if init_script: ctx.add_init_script(init_script)
     page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
     if clock: page.clock.install()
-    page.goto(URL); page.evaluate("() => localStorage.clear()")
+    page.goto(URL); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     if d is not None:
         for k, v in d.items(): jset(page, 'ovryk.' + k, v)
     page.reload(); page.wait_for_timeout(300); page.reload(); page.wait_for_timeout(300)

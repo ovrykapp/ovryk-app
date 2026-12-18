@@ -23,6 +23,8 @@ def cycle(eid, orm, cyc='D', week=2):
     return {'exercise_id': eid, 'cycle_actif': cyc, 'one_rm_actuel': orm, 'semaine_actuelle': week,
             'historique_1rm': [{'date': '2026-08-01T10:00:00.000Z', 'valeur': orm}], 'historique_cycles': [], 'prochain_cycle': None,
             'en_attente_de_validation': False, 'semaines_modifiees': {}, 'test_report_used': False, 'decalage_semaines': 0}
+def replaced(eid, orm, cyc, week):
+    c = cycle(eid, orm, cyc, week); c['en_attente_de_validation'] = True; c['remplace_par'] = 'ex-bs'; return c
 def rex(eid): return {'exerciseId': eid, 'restSeconds': 120, 'sets': [{'reps': 5, 'weight': 40, 'weightKg': 40}]}
 def routine(rid, name, eids):
     return {'id': rid, 'name': name, 'weekdays': [], 'updatedAt': '2026-09-01T00:00:00.000Z', 'createdAt': '2026-09-01T00:00:00.000Z',
@@ -43,14 +45,16 @@ def last_done(page):
 def fresh(b, d):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
     page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL); page.evaluate("() => localStorage.clear()")
+    page.goto(URL); page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
     for k, v in d.items(): page.evaluate("([k, v]) => localStorage.setItem(k, v)", ['ovryk.' + k, json.dumps(v)])
     page.reload(); page.wait_for_timeout(300); page.reload(); page.wait_for_timeout(300)
     return ctx, page, errors
 def nav(page, target): page.click('.nav-btn[data-target="%s"]' % target); page.wait_for_timeout(300)
 def start_empty(page): nav(page, 'seance'); page.click('#seance-start-empty-btn'); page.wait_for_timeout(500)
 def start_routine(page, name):
-    nav(page, 'seance'); page.locator('#seance-routine-list .routine-row-main', has_text=name).first.click(); page.wait_for_timeout(700)
+    # étape 7 : la liste "Depuis une routine" est masquée ; même appel que le bouton d'autrefois (launchRoutineSession) via le crochet de test
+    rid = [r['id'] for r in json.loads(page.evaluate("() => localStorage.getItem('ovryk.routines')")) if r['name'] == name][0]
+    nav(page, 'seance'); page.evaluate("(id) => window.__ovrykTest.launchRoutine(id, 'onair')", rid); page.wait_for_timeout(700)
 def add_ex(page, name):
     page.click('#seance-add-exercise-btn'); page.wait_for_timeout(300)
     page.locator('#seance-exercise-picker .picker-row', has_text=name).first.click(); page.wait_for_timeout(400)
@@ -69,8 +73,8 @@ with sync_playwright() as p:
     BS, ZS, DL = 'ex-bs', 'ex-zs', 'ex-dl'
     base = [ex(BS, 'Back Squat fab', 100), ex(ZS, 'Zercher fab', 80), ex(DL, 'Presse fab', None, 'Jambes')]
 
-    # S1 : séance libre, orphelin en semaine 2 : comme un exercice sans cycle, forceCycles intact octet pour octet
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: cycle(ZS, 80, 'D', 2)})
+    # S1 (refonte étape 4 : « hors programme » = cycle terminé et remplacé, champ remplace_par) : séance libre, orphelin en semaine 2 : comme un exercice sans cycle, forceCycles intact octet pour octet
+    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 2)})
     ctx, page, errors = fresh(b, d)
     fc0 = raw_cycles(page)
     start_empty(page); add_ex(page, 'Zercher fab')
@@ -85,7 +89,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # S2 : séance libre, orphelin en semaine de test : pas de choix du test, pas de formulaire, rien écrit
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: cycle(ZS, 80, 'D', 6)})
+    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 6)})
     ctx, page, errors = fresh(b, d)
     fc0 = raw_cycles(page)
     start_empty(page); add_ex(page, 'Zercher fab')
@@ -137,9 +141,9 @@ with sync_playwright() as p:
     start_routine(page, 'Jambes fab')
     validate_one(page)
     done_before = [s for s in live(page)['exercises'][0]['sets'] if s.get('done')]
-    nav(page, 'routine')
-    page.locator('.routine-row', has_text='Jambes fab').first.locator('.routine-action-btn.danger').click(); page.wait_for_timeout(200)
-    page.click('#confirm-modal-confirm'); page.wait_for_timeout(300)
+    # étape 7 : la suppression de routine n'est plus accessible à l'écran ; on retire routine et cycle dans le stockage, puis rechargement
+    page.evaluate("() => { localStorage.setItem('ovryk.routines', '[]'); localStorage.setItem('ovryk.forceCycles', '{}'); }")
+    page.reload(); page.wait_for_timeout(500)
     gone = json.loads(ls(page)['ovryk.routines']) == [] and BS not in cycles(page)
     nav(page, 'seance')
     lv = live(page)
@@ -148,7 +152,7 @@ with sync_playwright() as p:
     dn = last_done(page)
     check(gone and kept and dn and [s for s in dn['exercises'][0]['sets'] if s.get('done')] == done_before
           and ADV not in msg and cycles(page) == {} and not errors,
-          'S5 routine supprimée en cours de séance : séries validées conservées, séance terminée, aucun cycle avancé (%s)' % errors[:1])
+          'S5 routine et cycle retirés des données en cours de séance : séries validées conservées, séance terminée, aucun cycle avancé (%s)' % errors[:1])
     ctx.close()
 
     b.close()

@@ -1,7 +1,7 @@
 {
-  "name": "Ovryk — Suivi de musculation",
+  "name": "Ovryk, suivi Lifting",
   "short_name": "Ovryk",
-  "description": "Suivi de musculation personnel : routines, séances, progression et cycles de force.",
+  "description": "Suivi Lifting personnel : cycles de force, séances et progression.",
   "start_url": "./index.html",
   "scope": "./",
   "id": "/index.html",
