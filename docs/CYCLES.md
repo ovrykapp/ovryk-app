@@ -311,12 +311,12 @@ Cinq semaines qui changent de format : séries de 5, séries de 4 avec pause en 
 
 | Semaine | Phase | Séries (reps à % du 1RM) | Repos |
 |---|---|---|---|
-| 1 | 5x5 à 65 % | 5 x 5 à 65 % | 90 s |
+| 1 | 5x5 à 65 % | 5 x 5 à 65 % | 120 s |
 | 2 | 4x4 à 70 %, pause 2 s en bas | 4 x 4 à 70 % | 120 s |
 | 3 | Pyramide 6, 5, 4, 3, 2 à 68, 71, 74, 77, 80 % | 6 à 68 %, 5 à 71 %, 4 à 74 %, 3 à 77 %, 2 à 80 % | 150 s |
 | 4 | 2 vagues 3, 2, 1 à 75, 80, 84 % puis 77, 82, 86 % | 3 à 75 %, 2 à 80 %, 1 à 84 %, 3 à 77 %, 2 à 82 %, 1 à 86 % | 150 s |
 | 5 | 1x2 à 90 % puis 3x3 à 80 % | 2 à 90 %, 3 x 3 à 80 % | 180 s |
-| 6 | Allégée 3x3 à 65 % | 3 x 3 à 65 % | 90 s |
+| 6 | Allégée 3x3 à 65 % | 3 x 3 à 65 % | 120 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
 ## Cycle 22 (C22) : Squat B, tempo et clusters (Technique, famille squat, 6 semaines + test)
@@ -328,7 +328,7 @@ Tempo lent en descente, séries de 3, pause d'1 s en bas, clusters de 3 reps pui
 | 1 | 3x8 à 60 %, tempo 3 s en descente | 3 x 8 à 60 % | 90 s |
 | 2 | 6x3 à 68 % | 6 x 3 à 68 % | 90 s |
 | 3 | 4x5 à 70 %, pause 1 s en bas | 4 x 5 à 70 % | 120 s |
-| 4 | 5 clusters de 3 reps à 80 % (15 s entre les reps) | 5 x 3 à 80 % | 120 s |
+| 4 | 5 clusters de 3 reps à 80 % (15 s entre les reps) | 5 x 3 à 80 % | 150 s |
 | 5 | 3 à 77 %, 2 à 82 %, 2 à 85 %, 1 à 88 %, 1 à 90 % | 3 à 77 %, 2 à 82 %, 2 à 85 %, 1 à 88 %, 1 à 90 % | 180 s |
 | 6 | Allégée 3x5 à 60 % | 3 x 5 à 60 % | 90 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
@@ -339,12 +339,12 @@ Du volume de séries de 5 vers des doubles, des triples avec pause sous les geno
 
 | Semaine | Phase | Séries (reps à % du 1RM) | Repos |
 |---|---|---|---|
-| 1 | 4x5 à 65 % | 4 x 5 à 65 % | 90 s |
+| 1 | 4x5 à 65 % | 4 x 5 à 65 % | 120 s |
 | 2 | 6x2 à 72 % | 6 x 2 à 72 % | 120 s |
-| 3 | 4x3 à 75 %, pause 2 s sous les genoux | 4 x 3 à 75 % | 120 s |
-| 4 | Pyramide 5, 3, 2, 1 à 68, 76, 83, 88 % | 5 à 68 %, 3 à 76 %, 2 à 83 %, 1 à 88 % | 150 s |
+| 3 | 4x3 à 75 %, pause 2 s sous les genoux | 4 x 3 à 75 % | 150 s |
+| 4 | Pyramide 5, 3, 2, 1 à 68, 76, 83, 88 % | 5 à 68 %, 3 à 76 %, 2 à 83 %, 1 à 88 % | 180 s |
 | 5 | 1 à 92 % puis 3x3 à 80 % | 1 à 92 %, 3 x 3 à 80 % | 180 s |
-| 6 | Allégée 3x3 à 65 % | 3 x 3 à 65 % | 90 s |
+| 6 | Allégée 3x3 à 65 % | 3 x 3 à 65 % | 120 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
 ## Cycle 24 (C24) : Tirage B, séries longues puis singles (Volume, famille tirage, 6 semaines + test)
@@ -355,10 +355,10 @@ Séries longues de 8 reps puis triples, une grande série de 8, une vague 5, 3, 
 |---|---|---|---|
 | 1 | 3x8 à 60 % | 3 x 8 à 60 % | 90 s |
 | 2 | 5x3 à 70 % | 5 x 3 à 70 % | 120 s |
-| 3 | 3x3 à 75 % puis 1x8 à 62 % | 3 x 3 à 75 %, 8 à 62 % | 120 s |
-| 4 | 1 vague 5, 3, 1 à 71, 80, 86 % puis 2x2 à 80 % | 5 à 71 %, 3 à 80 %, 1 à 86 %, 2 x 2 à 80 % | 150 s |
+| 3 | 3x3 à 75 % puis 1x8 à 62 % | 3 x 3 à 75 %, 8 à 62 % | 150 s |
+| 4 | 1 vague 5, 3, 1 à 71, 80, 86 % puis 2x2 à 80 % | 5 à 71 %, 3 à 80 %, 1 à 86 %, 2 x 2 à 80 % | 180 s |
 | 5 | Singles à 85, 90, 93 % | 1 à 85 %, 1 à 90 %, 1 à 93 % | 180 s |
-| 6 | Allégée 3x3 à 62 % | 3 x 3 à 62 % | 90 s |
+| 6 | Allégée 3x3 à 62 % | 3 x 3 à 62 % | 120 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
 ## Cycle 25 (C25) : Épaulé A, doubles et EMOM (Technique, famille epaule, 6 semaines + test)
@@ -370,8 +370,8 @@ Triples et doubles légers pour la technique, une semaine EMOM d'une rep par min
 | 1 | 6x3 à 60 % | 6 x 3 à 60 % | 90 s |
 | 2 | 8x2 à 68 % | 8 x 2 à 68 % | 90 s |
 | 3 | EMOM 8 min, 1 rep à 75 % | 8 x 1 à 75 % | chronométré |
-| 4 | 2 vagues 3, 2, 1 à 72, 78, 82 % | 3 à 72 %, 2 à 78 %, 1 à 82 %, 3 à 72 %, 2 à 78 %, 1 à 82 % | 150 s |
-| 5 | Pyramide 2, 2, 1, 1, 1 à 75, 80, 85, 88, 90 % | 2 à 75 %, 2 à 80 %, 1 à 85 %, 1 à 88 %, 1 à 90 % | 180 s |
+| 4 | 2 vagues 3, 2, 1 à 72, 78, 82 % | 3 à 72 %, 2 à 78 %, 1 à 82 %, 3 à 72 %, 2 à 78 %, 1 à 82 % | 120 s |
+| 5 | Pyramide 2, 2, 1, 1, 1 à 75, 80, 85, 88, 90 % | 2 à 75 %, 2 à 80 %, 1 à 85 %, 1 à 88 %, 1 à 90 % | 150 s |
 | 6 | Allégée 4x2 à 60 % | 4 x 2 à 60 % | 90 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
@@ -384,8 +384,8 @@ Complexes tirage et épaulé, triples, dix singles à 60 s de repos, un triple s
 | 1 | 5 complexes (1 tirage + 1 épaulé, 2 reps) à 62 % | 5 x 2 à 62 % | 90 s |
 | 2 | 4x3 à 70 % | 4 x 3 à 70 % | 120 s |
 | 3 | 10x1 à 72 %, 60 s de repos | 10 x 1 à 72 % | 60 s |
-| 4 | 1x3 à 70 % puis 4x1 à 80 % | 3 à 70 %, 4 x 1 à 80 % | 150 s |
-| 5 | Pyramide 3, 2, 1, 1, 1 à 70, 78, 85, 88, 90 % | 3 à 70 %, 2 à 78 %, 1 à 85 %, 1 à 88 %, 1 à 90 % | 180 s |
+| 4 | 1x3 à 70 % puis 4x1 à 80 % | 3 à 70 %, 4 x 1 à 80 % | 120 s |
+| 5 | Pyramide 3, 2, 1, 1, 1 à 70, 78, 85, 88, 90 % | 3 à 70 %, 2 à 78 %, 1 à 85 %, 1 à 88 %, 1 à 90 % | 150 s |
 | 6 | Allégée 3x2 à 60 % | 3 x 2 à 60 % | 90 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
@@ -396,10 +396,10 @@ Triples, huit singles, vagues de 2 puis 1 rep, puis des singles en escalier. Bea
 | Semaine | Phase | Séries (reps à % du 1RM) | Repos |
 |---|---|---|---|
 | 1 | 5x3 à 58 % | 5 x 3 à 58 % | 90 s |
-| 2 | 8x1 à 70 % | 8 x 1 à 70 % | 120 s |
+| 2 | 8x1 à 70 % | 8 x 1 à 70 % | 75 s |
 | 3 | 3 vagues 2, 1 à 72, 78 % | 2 à 72 %, 1 à 78 %, 2 à 72 %, 1 à 78 %, 2 à 72 %, 1 à 78 % | 120 s |
-| 4 | Singles à 70, 78, 83 % puis 3x1 à 80 % | 1 à 70 %, 1 à 78 %, 1 à 83 %, 3 x 1 à 80 % | 150 s |
-| 5 | Singles à 75, 82, 87, 90 % puis 2x1 à 85 % | 1 à 75 %, 1 à 82 %, 1 à 87 %, 1 à 90 %, 2 x 1 à 85 % | 180 s |
+| 4 | Singles à 70, 78, 83 % puis 3x1 à 80 % | 1 à 70 %, 1 à 78 %, 1 à 83 %, 3 x 1 à 80 % | 120 s |
+| 5 | Singles à 75, 82, 87, 90 % puis 2x1 à 85 % | 1 à 75 %, 1 à 82 %, 1 à 87 %, 1 à 90 %, 2 x 1 à 85 % | 150 s |
 | 6 | Allégée 4x2 à 60 % | 4 x 2 à 60 % | 90 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
@@ -410,10 +410,10 @@ Tenue de 2 s à la réception, doubles, une semaine EMOM d'une rep par minute pu
 | Semaine | Phase | Séries (reps à % du 1RM) | Repos |
 |---|---|---|---|
 | 1 | 4x3 à 60 %, tenue 2 s à la réception | 4 x 3 à 60 % | 90 s |
-| 2 | 5x2 à 70 % | 5 x 2 à 70 % | 120 s |
+| 2 | 5x2 à 70 % | 5 x 2 à 70 % | 75 s |
 | 3 | 3x2 à 70 % puis 3x1 à 78 % | 3 x 2 à 70 %, 3 x 1 à 78 % | 120 s |
 | 4 | EMOM 6 min, 1 rep à 80 % | 6 x 1 à 80 % | chronométré |
-| 5 | Pyramide 2, 1, 1, 1, 1 à 75, 82, 87, 90, 88 % | 2 à 75 %, 1 à 82 %, 1 à 87 %, 1 à 90 %, 1 à 88 % | 180 s |
+| 5 | Pyramide 2, 1, 1, 1, 1 à 75, 82, 87, 90, 88 % | 2 à 75 %, 1 à 82 %, 1 à 87 %, 1 à 90 %, 1 à 88 % | 150 s |
 | 6 | Allégée 3x2 à 58 % | 3 x 2 à 58 % | 90 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
@@ -424,8 +424,8 @@ Triples et doubles, pyramide 3, 2, 2, 1, vagues 3, 2, 1 puis un single lourd sui
 | Semaine | Phase | Séries (reps à % du 1RM) | Repos |
 |---|---|---|---|
 | 1 | 5x3 à 62 % | 5 x 3 à 62 % | 90 s |
-| 2 | 6x2 à 70 % | 6 x 2 à 70 % | 120 s |
-| 3 | Pyramide 3, 2, 2, 1 à 65, 72, 76, 80 % | 3 à 65 %, 2 à 72 %, 2 à 76 %, 1 à 80 % | 150 s |
+| 2 | 6x2 à 70 % | 6 x 2 à 70 % | 90 s |
+| 3 | Pyramide 3, 2, 2, 1 à 65, 72, 76, 80 % | 3 à 65 %, 2 à 72 %, 2 à 76 %, 1 à 80 % | 120 s |
 | 4 | 2 vagues 3, 2, 1 à 74, 80, 85 % | 3 à 74 %, 2 à 80 %, 1 à 85 %, 3 à 74 %, 2 à 80 %, 1 à 85 % | 150 s |
 | 5 | 1 à 90 % puis 3x2 à 80 % | 1 à 90 %, 3 x 2 à 80 % | 180 s |
 | 6 | Allégée 3x3 à 60 % | 3 x 3 à 60 % | 90 s |
@@ -439,9 +439,9 @@ Séries de 4, une semaine EMOM de doubles, huit singles, un triple suivi de doub
 |---|---|---|---|
 | 1 | 4x4 à 60 % | 4 x 4 à 60 % | 90 s |
 | 2 | EMOM 8 min, 2 reps à 68 % | 8 x 2 à 68 % | chronométré |
-| 3 | 8x1 à 76 % | 8 x 1 à 76 % | 120 s |
-| 4 | 1x3 à 75 % puis 4x2 à 80 % | 3 à 75 %, 4 x 2 à 80 % | 150 s |
-| 5 | Singles à 80, 85, 88, 90, 85 % | 1 à 80 %, 1 à 85 %, 1 à 88 %, 1 à 90 %, 1 à 85 % | 180 s |
+| 3 | 8x1 à 76 % | 8 x 1 à 76 % | 75 s |
+| 4 | 1x3 à 75 % puis 4x2 à 80 % | 3 à 75 %, 4 x 2 à 80 % | 120 s |
+| 5 | Singles à 80, 85, 88, 90, 85 % | 1 à 80 %, 1 à 85 %, 1 à 88 %, 1 à 90 %, 1 à 85 % | 150 s |
 | 6 | Allégée 4x2 à 58 % | 4 x 2 à 58 % | 90 s |
 | 7 | Test 1RM séparé | 5 à 40 %, 3 à 60 %, 1 à 75 %, 1 à 85 %, 1 à 92 %, 1 à 97 %, 1 à 100 % | 180 s |
 
