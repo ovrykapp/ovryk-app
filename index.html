@@ -15207,7 +15207,7 @@
         if (targetKg != null && targetKg === currentKg) btn.classList.add('active');
         btn.addEventListener('click', function () {
           if (targetKg == null) return;
-          set.percent1rm = Math.round((targetKg / oneRM) * 100);
+          set.percent1rm = Math.round(targetKg / oneRM * 10000) / 100;
           persistActiveSession();
           renderSeanceActiveView();
         });
@@ -15232,7 +15232,7 @@
       return;
     }
     var newKg = Math.max(0, currentKg + delta);
-    set.percent1rm = Math.round((newKg / oneRM) * 100);
+    set.percent1rm = Math.round(newKg / oneRM * 10000) / 100;
     persistActiveSession();
     renderSeanceActiveView();
   }
@@ -21932,7 +21932,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v197';
+  var APP_VERSION = 'v198';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
