@@ -1,11 +1,12 @@
 {
   "_info": "Généré par outils/exporter-cycles-json.js depuis index.html. Ne pas modifier à la main.",
-  "nombre_de_cycles": 32,
+  "nombre_de_cycles": 48,
   "cycles": [
     {
       "id": "C1",
       "nom": "Linéaire simple",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Volume",
       "explication": "Progression simple et régulière : même nombre de séries, la charge monte de 3% par semaine. Sert à accumuler du volume propre avant d'attaquer plus lourd. Repos 2 min entre les séries.",
       "duree_semaines": 7,
@@ -223,6 +224,7 @@
       "id": "C2",
       "nom": "Volume décroissant, charge croissante",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Mixte",
       "explication": "Le volume baisse et la charge monte chaque semaine. Tu commences par beaucoup de doubles légers pour bâtir la technique, tu finis avec peu de reps sur du lourd.",
       "duree_semaines": 7,
@@ -428,6 +430,7 @@
       "id": "C3",
       "nom": "EMOM léger",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Technique",
       "explication": "Une série de 2 reps au début de chaque minute, à charge légère. Le chrono t'oblige à enchaîner des reps propres sans te précipiter. Objectif : régularité de la technique, pas de la force.",
       "duree_semaines": 7,
@@ -705,6 +708,7 @@
       "id": "C4",
       "nom": "Complexes (1+1)",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Technique",
       "explication": "Chaque série combine un tirage depuis les genoux et un mouvement complet. Le tirage corrige la trajectoire de la barre, le mouvement complet la remet en pratique. Sur un squat, le tirage devient 1 rep avec pause de 3 s en bas.",
       "duree_semaines": 7,
@@ -926,6 +930,7 @@
       "id": "C5",
       "nom": "Vagues 3.2.1",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Mixte",
       "explication": "Trois séries de 3, 2 puis 1 rep à charge croissante, répétées deux fois. Tu t'habitues à monter en charge en peu de reps tout en gardant une technique propre sur la dernière rep.",
       "duree_semaines": 7,
@@ -1167,6 +1172,7 @@
       "id": "C6",
       "nom": "Pause 2 s",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Technique",
       "explication": "Chaque rep s'arrête 2 s en position basse (réception ou bas du squat). La pause supprime l'élan : tu corriges positions et stabilité. Les charges sont plus basses que d'habitude, c'est voulu.",
       "duree_semaines": 7,
@@ -1384,6 +1390,7 @@
       "id": "C7",
       "nom": "Densité E90s",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Volume",
       "explication": "Une série toutes les 90 secondes, beaucoup de volume à charge modérée. Travaille l'endurance technique : garder des reps propres quand la fatigue arrive. Arrête dès que la technique se dégrade.",
       "duree_semaines": 7,
@@ -1609,6 +1616,7 @@
       "id": "C8",
       "nom": "Top single + back off",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Intensité",
       "explication": "Une seule série lourde d'1 rep, suivie de séries plus légères pour accumuler du volume. La série lourde grimpe de 3% par semaine. Les séries de back off consolident la technique sous charge.",
       "duree_semaines": 7,
@@ -1806,6 +1814,7 @@
       "id": "C9",
       "nom": "Clusters (1.1.1)",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Intensité",
       "explication": "Chaque cluster = 3 reps séparées de 15 s barre posée, 2 min entre clusters. Tu soulèves plus lourd qu'en série continue car tu récupères entre les reps. Idéal pour apprendre à tenir des charges proches du max.",
       "duree_semaines": 7,
@@ -2003,6 +2012,7 @@
       "id": "C10",
       "nom": "Échelles 1.2.3",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Volume",
       "explication": "Une échelle = 1 rep, 45 s de repos, 2 reps, 45 s, 3 reps, puis 2 min avant la suivante. Beaucoup de reps à charge modérée avec des repos courts pour garder la technique pendant la fatigue.",
       "duree_semaines": 7,
@@ -2337,6 +2347,7 @@
       "id": "C11",
       "nom": "Bloc classique",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Mixte",
       "explication": "Le cycle de référence : trois semaines de construction, une de décharge, trois d'intensité, puis le test. Sert de base de comparaison avec les autres méthodes.",
       "duree_semaines": 8,
@@ -2584,6 +2595,7 @@
       "id": "C12",
       "nom": "Ondulé",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Mixte",
       "explication": "Les semaines alternent moyen, léger puis lourd. Les semaines légères laissent récupérer, les lourdes poussent la force.",
       "duree_semaines": 8,
@@ -2827,6 +2839,7 @@
       "id": "C13",
       "nom": "Paliers fixes",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Volume",
       "explication": "Même charge pendant trois semaines, tu ajoutes une série à chaque fois. La progression vient du volume, pas de la charge. Même logique ensuite à une charge plus haute.",
       "duree_semaines": 8,
@@ -3070,6 +3083,7 @@
       "id": "C14",
       "nom": "Escalier EMOM",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Intensité",
       "explication": "Chaque minute, 1 rep, et la charge monte de 2% par minute. Le dernier palier est ton plus lourd du jour. Si tu rates un palier, tu arrêtes l'escalier là pour la séance.",
       "duree_semaines": 8,
@@ -3409,6 +3423,7 @@
       "id": "C15",
       "nom": "Pyramide descendante",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Mixte",
       "explication": "Tu commences par la série la plus lourde, puis tu baisses la charge de 5% et tu fais plus de reps. La fraîcheur sert au lourd, le volume vient après.",
       "duree_semaines": 8,
@@ -3612,6 +3627,7 @@
       "id": "C16",
       "nom": "Bloc technique puis force",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Mixte",
       "explication": "Un bloc EMOM de singles légers sert d'échauffement technique, puis le bloc de force enchaîne. Avec une seule séance par semaine, tu pratiques la technique à chaque fois. Le bloc EMOM ne compte pas dans les séries de travail.",
       "duree_semaines": 8,
@@ -4033,6 +4049,7 @@
       "id": "C17",
       "nom": "Singles E2min",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Intensité",
       "explication": "Un single toutes les 2 minutes à charge lourde. Le repos long garde la qualité sur des charges proches du max. Peu de volume, beaucoup d'intensité. Arrête dès que la technique se dégrade.",
       "duree_semaines": 8,
@@ -4308,6 +4325,7 @@
       "id": "C18",
       "nom": "Pyramide 3.2.1.2.3",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Mixte",
       "explication": "Les reps montent puis redescendent avec les charges : 3, 2, 1, puis 2 et 3 aux mêmes charges. Tu fais le lourd au milieu de la séance, quand tu es échauffé.",
       "duree_semaines": 8,
@@ -4563,6 +4581,7 @@
       "id": "C19",
       "nom": "Singles de précision",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Technique",
       "explication": "10 singles propres à charge modérée, repos libre de 60 à 90 s. Chaque rep doit être parfaite : une rep ratée se refait, 2 reprises maximum. Priorité à la qualité, pas à la charge.",
       "duree_semaines": 8,
@@ -4918,6 +4937,7 @@
       "id": "C20",
       "nom": "Doubles vitesse",
       "dans_le_tirage": true,
+      "familles": null,
       "type": "Technique",
       "explication": "Doubles à charge légère avec la barre la plus rapide possible. Travaille la vitesse sous la barre et le timing. Si la vitesse chute, la série s'arrête.",
       "duree_semaines": 8,
@@ -5242,9 +5262,3682 @@
       ]
     },
     {
+      "id": "C21",
+      "nom": "Squat A, pyramide et vagues",
+      "dans_le_tirage": true,
+      "familles": [
+        "squat"
+      ],
+      "type": "Mixte",
+      "explication": "Cinq semaines qui changent de format : séries de 5, séries de 4 avec pause en bas, pyramide, vagues 3, 2, 1 puis un double lourd suivi de triples. Le pourcentage max monte chaque semaine.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "5x5 à 65 %",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "4x4 à 70 %, pause 2 s en bas",
+          "sets": [
+            {
+              "reps": 4,
+              "percent": 70
+            },
+            {
+              "reps": 4,
+              "percent": 70
+            },
+            {
+              "reps": 4,
+              "percent": 70
+            },
+            {
+              "reps": 4,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "Pyramide 6, 5, 4, 3, 2 à 68, 71, 74, 77, 80 %",
+          "sets": [
+            {
+              "reps": 6,
+              "percent": 68
+            },
+            {
+              "reps": 5,
+              "percent": 71
+            },
+            {
+              "reps": 4,
+              "percent": 74
+            },
+            {
+              "reps": 3,
+              "percent": 77
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "2 vagues 3, 2, 1 à 75, 80, 84 % puis 77, 82, 86 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 84
+            },
+            {
+              "reps": 3,
+              "percent": 77
+            },
+            {
+              "reps": 2,
+              "percent": 82
+            },
+            {
+              "reps": 1,
+              "percent": 86
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "1x2 à 90 % puis 3x3 à 80 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 90
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x3 à 65 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 65
+            },
+            {
+              "reps": 3,
+              "percent": 65
+            },
+            {
+              "reps": 3,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C22",
+      "nom": "Squat B, tempo et clusters",
+      "dans_le_tirage": true,
+      "familles": [
+        "squat"
+      ],
+      "type": "Technique",
+      "explication": "Tempo lent en descente, séries de 3, pause d'1 s en bas, clusters de 3 reps puis une série en escalier. Le contrôle du mouvement passe avant la charge.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "3x8 à 60 %, tempo 3 s en descente",
+          "sets": [
+            {
+              "reps": 8,
+              "percent": 60
+            },
+            {
+              "reps": 8,
+              "percent": 60
+            },
+            {
+              "reps": 8,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "6x3 à 68 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "4x5 à 70 %, pause 1 s en bas",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 70
+            },
+            {
+              "reps": 5,
+              "percent": 70
+            },
+            {
+              "reps": 5,
+              "percent": 70
+            },
+            {
+              "reps": 5,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "5 clusters de 3 reps à 80 % (15 s entre les reps)",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "3 à 77 %, 2 à 82 %, 2 à 85 %, 1 à 88 %, 1 à 90 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 77
+            },
+            {
+              "reps": 2,
+              "percent": 82
+            },
+            {
+              "reps": 2,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x5 à 60 %",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 60
+            },
+            {
+              "reps": 5,
+              "percent": 60
+            },
+            {
+              "reps": 5,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C23",
+      "nom": "Tirage A, volume puis pyramide",
+      "dans_le_tirage": true,
+      "familles": [
+        "tirage"
+      ],
+      "type": "Mixte",
+      "explication": "Du volume de séries de 5 vers des doubles, des triples avec pause sous les genoux, une pyramide puis un single lourd suivi de triples.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "4x5 à 65 %",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "6x2 à 72 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "4x3 à 75 %, pause 2 s sous les genoux",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 3,
+              "percent": 75
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "Pyramide 5, 3, 2, 1 à 68, 76, 83, 88 %",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 76
+            },
+            {
+              "reps": 2,
+              "percent": 83
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "1 à 92 % puis 3x3 à 80 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x3 à 65 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 65
+            },
+            {
+              "reps": 3,
+              "percent": 65
+            },
+            {
+              "reps": 3,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C24",
+      "nom": "Tirage B, séries longues puis singles",
+      "dans_le_tirage": true,
+      "familles": [
+        "tirage"
+      ],
+      "type": "Volume",
+      "explication": "Séries longues de 8 reps puis triples, une grande série de 8, une vague 5, 3, 1 et enfin des singles lourds.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "3x8 à 60 %",
+          "sets": [
+            {
+              "reps": 8,
+              "percent": 60
+            },
+            {
+              "reps": 8,
+              "percent": 60
+            },
+            {
+              "reps": 8,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "5x3 à 70 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 3,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "3x3 à 75 % puis 1x8 à 62 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 8,
+              "percent": 62
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "1 vague 5, 3, 1 à 71, 80, 86 % puis 2x2 à 80 %",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 71
+            },
+            {
+              "reps": 3,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 86
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "Singles à 85, 90, 93 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            },
+            {
+              "reps": 1,
+              "percent": 93
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x3 à 62 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 62
+            },
+            {
+              "reps": 3,
+              "percent": 62
+            },
+            {
+              "reps": 3,
+              "percent": 62
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C25",
+      "nom": "Épaulé A, doubles et EMOM",
+      "dans_le_tirage": true,
+      "familles": [
+        "epaule"
+      ],
+      "type": "Technique",
+      "explication": "Triples et doubles légers pour la technique, une semaine EMOM d'une rep par minute, des vagues puis une pyramide jusqu'à 90 %.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "6x3 à 60 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "8x2 à 68 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "EMOM 8 min, 1 rep à 75 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            }
+          ],
+          "restSeconds": 60,
+          "timed": true,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "2 vagues 3, 2, 1 à 72, 78, 82 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 78
+            },
+            {
+              "reps": 1,
+              "percent": 82
+            },
+            {
+              "reps": 3,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 78
+            },
+            {
+              "reps": 1,
+              "percent": 82
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "Pyramide 2, 2, 1, 1, 1 à 75, 80, 85, 88, 90 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 4x2 à 60 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C26",
+      "nom": "Épaulé B, complexes et singles",
+      "dans_le_tirage": true,
+      "familles": [
+        "epaule"
+      ],
+      "type": "Mixte",
+      "explication": "Complexes tirage et épaulé, triples, dix singles à 60 s de repos, un triple suivi de singles lourds puis une pyramide.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "5 complexes (1 tirage + 1 épaulé, 2 reps) à 62 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "4x3 à 70 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 3,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "10x1 à 72 %, 60 s de repos",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 72
+            }
+          ],
+          "restSeconds": 60,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "1x3 à 70 % puis 4x1 à 80 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "Pyramide 3, 2, 1, 1, 1 à 70, 78, 85, 88, 90 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 78
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x2 à 60 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C27",
+      "nom": "Arraché A, singles et vagues",
+      "dans_le_tirage": true,
+      "familles": [
+        "arrache"
+      ],
+      "type": "Technique",
+      "explication": "Triples, huit singles, vagues de 2 puis 1 rep, puis des singles en escalier. Beaucoup de reps propres à charge croissante.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "5x3 à 58 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 58
+            },
+            {
+              "reps": 3,
+              "percent": 58
+            },
+            {
+              "reps": 3,
+              "percent": 58
+            },
+            {
+              "reps": 3,
+              "percent": 58
+            },
+            {
+              "reps": 3,
+              "percent": 58
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "8x1 à 70 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "3 vagues 2, 1 à 72, 78 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 78
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 78
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 78
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "Singles à 70, 78, 83 % puis 3x1 à 80 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 78
+            },
+            {
+              "reps": 1,
+              "percent": 83
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "Singles à 75, 82, 87, 90 % puis 2x1 à 85 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 82
+            },
+            {
+              "reps": 1,
+              "percent": 87
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 4x2 à 60 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C28",
+      "nom": "Arraché B, tenue et EMOM",
+      "dans_le_tirage": true,
+      "familles": [
+        "arrache"
+      ],
+      "type": "Technique",
+      "explication": "Tenue de 2 s à la réception, doubles, une semaine EMOM d'une rep par minute puis une pyramide de singles jusqu'à 90 %.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "4x3 à 60 %, tenue 2 s à la réception",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "5x2 à 70 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "3x2 à 70 % puis 3x1 à 78 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 78
+            },
+            {
+              "reps": 1,
+              "percent": 78
+            },
+            {
+              "reps": 1,
+              "percent": 78
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "EMOM 6 min, 1 rep à 80 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 60,
+          "timed": true,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "Pyramide 2, 1, 1, 1, 1 à 75, 82, 87, 90, 88 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 82
+            },
+            {
+              "reps": 1,
+              "percent": 87
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x2 à 58 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C29",
+      "nom": "Jeté A, pyramide et vagues",
+      "dans_le_tirage": true,
+      "familles": [
+        "jete"
+      ],
+      "type": "Mixte",
+      "explication": "Triples et doubles, pyramide 3, 2, 2, 1, vagues 3, 2, 1 puis un single lourd suivi de doubles.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "5x3 à 62 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 62
+            },
+            {
+              "reps": 3,
+              "percent": 62
+            },
+            {
+              "reps": 3,
+              "percent": 62
+            },
+            {
+              "reps": 3,
+              "percent": 62
+            },
+            {
+              "reps": 3,
+              "percent": 62
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "6x2 à 70 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "Pyramide 3, 2, 2, 1 à 65, 72, 76, 80 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 65
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "2 vagues 3, 2, 1 à 74, 80, 85 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 74
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 3,
+              "percent": 74
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "1 à 90 % puis 3x2 à 80 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 90
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x3 à 60 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C30",
+      "nom": "Développé A, EMOM et singles",
+      "dans_le_tirage": true,
+      "familles": [
+        "developpe"
+      ],
+      "type": "Mixte",
+      "explication": "Séries de 4, une semaine EMOM de doubles, huit singles, un triple suivi de doubles puis des singles jusqu'à 90 %.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "4x4 à 60 %",
+          "sets": [
+            {
+              "reps": 4,
+              "percent": 60
+            },
+            {
+              "reps": 4,
+              "percent": 60
+            },
+            {
+              "reps": 4,
+              "percent": 60
+            },
+            {
+              "reps": 4,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "EMOM 8 min, 2 reps à 68 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            }
+          ],
+          "restSeconds": 60,
+          "timed": true,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "8x1 à 76 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 76
+            },
+            {
+              "reps": 1,
+              "percent": 76
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "1x3 à 75 % puis 4x2 à 80 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "Singles à 80, 85, 88, 90, 85 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 4x2 à 58 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C31",
+      "nom": "Squat C, volume vers force",
+      "dans_le_tirage": true,
+      "familles": [
+        "squat"
+      ],
+      "type": "Volume",
+      "explication": "Du volume de séries de 6 vers des doubles lourds, puis un triple suivi de séries de 5 et un 92 % en semaine 5. Repos longs.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "4x6 à 65 %",
+          "sets": [
+            {
+              "reps": 6,
+              "percent": 65
+            },
+            {
+              "reps": 6,
+              "percent": 65
+            },
+            {
+              "reps": 6,
+              "percent": 65
+            },
+            {
+              "reps": 6,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "5x4 à 72 %",
+          "sets": [
+            {
+              "reps": 4,
+              "percent": 72
+            },
+            {
+              "reps": 4,
+              "percent": 72
+            },
+            {
+              "reps": 4,
+              "percent": 72
+            },
+            {
+              "reps": 4,
+              "percent": 72
+            },
+            {
+              "reps": 4,
+              "percent": 72
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "6x2 à 80 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "3x3 à 83 % puis 2x5 à 70 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 83
+            },
+            {
+              "reps": 3,
+              "percent": 83
+            },
+            {
+              "reps": 3,
+              "percent": 83
+            },
+            {
+              "reps": 5,
+              "percent": 70
+            },
+            {
+              "reps": 5,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "1 à 88 %, 1 à 92 % puis 2x2 à 85 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 2,
+              "percent": 85
+            },
+            {
+              "reps": 2,
+              "percent": 85
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x4 à 60 %",
+          "sets": [
+            {
+              "reps": 4,
+              "percent": 60
+            },
+            {
+              "reps": 4,
+              "percent": 60
+            },
+            {
+              "reps": 4,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C32",
+      "nom": "Tirage C, explosif",
+      "dans_le_tirage": true,
+      "familles": [
+        "tirage"
+      ],
+      "type": "Technique",
+      "explication": "Tirage explosif en triples, séries de 4, doubles lourds suivis de séries de 5, vagues de 2 puis 1 rep et singles à 91 %.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "5x3 à 68 %, tirage explosif",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            },
+            {
+              "reps": 3,
+              "percent": 68
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "4x4 à 72 %",
+          "sets": [
+            {
+              "reps": 4,
+              "percent": 72
+            },
+            {
+              "reps": 4,
+              "percent": 72
+            },
+            {
+              "reps": 4,
+              "percent": 72
+            },
+            {
+              "reps": 4,
+              "percent": 72
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "3x2 à 80 % puis 2x5 à 65 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            },
+            {
+              "reps": 5,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "2 vagues 2, 1 à 80, 85 % puis 82, 87 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 2,
+              "percent": 82
+            },
+            {
+              "reps": 1,
+              "percent": 87
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "3x1 à 91 % puis 2x3 à 75 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 91
+            },
+            {
+              "reps": 1,
+              "percent": 91
+            },
+            {
+              "reps": 1,
+              "percent": 91
+            },
+            {
+              "reps": 3,
+              "percent": 75
+            },
+            {
+              "reps": 3,
+              "percent": 75
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x3 à 60 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C33",
+      "nom": "Épaulé C, pause puis singles",
+      "dans_le_tirage": true,
+      "familles": [
+        "epaule"
+      ],
+      "type": "Technique",
+      "explication": "Doubles avec pause de 2 s au dessus du genou, doubles à charge moyenne, doubles puis singles lourds, puis une série de singles jusqu'à 91 %.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "5x2 à 65 %, pause 2 s au dessus du genou",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 65
+            },
+            {
+              "reps": 2,
+              "percent": 65
+            },
+            {
+              "reps": 2,
+              "percent": 65
+            },
+            {
+              "reps": 2,
+              "percent": 65
+            },
+            {
+              "reps": 2,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "6x2 à 70 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            },
+            {
+              "reps": 2,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "3x2 à 75 % puis 3x1 à 80 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "4x1 à 85 % puis 2x2 à 75 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "1 à 80, 85, 88, 91 % puis 2x1 à 85 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 91
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 4x2 à 60 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C34",
+      "nom": "Arraché C, pause, EMOM et singles",
+      "dans_le_tirage": true,
+      "familles": [
+        "arrache"
+      ],
+      "type": "Technique",
+      "explication": "Pause de 2 s au genou, doubles, une semaine EMOM d'une rep par minute, doubles suivis de singles puis singles jusqu'à 91 %.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "4x2 à 62 %, pause 2 s au genou",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "5x2 à 68 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            },
+            {
+              "reps": 2,
+              "percent": 68
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "EMOM 8 min, 1 rep à 75 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            }
+          ],
+          "restSeconds": 60,
+          "timed": true,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "3x2 à 72 % puis 3x1 à 83 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 83
+            },
+            {
+              "reps": 1,
+              "percent": 83
+            },
+            {
+              "reps": 1,
+              "percent": 83
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "1 à 80, 85, 88, 91 % puis 1 à 85 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 91
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x2 à 60 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            },
+            {
+              "reps": 2,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C35",
+      "nom": "Jeté B, tenue et vagues",
+      "dans_le_tirage": true,
+      "familles": [
+        "jete"
+      ],
+      "type": "Technique",
+      "explication": "Tenue de 2 s à la réception, huit singles rapides, doubles, vagues de 2 puis 1 rep et singles jusqu'à 90 %.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "6x2 à 62 %, tenue 2 s à la réception",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            },
+            {
+              "reps": 2,
+              "percent": 62
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "8x1 à 70 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            },
+            {
+              "reps": 1,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 75,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "4x2 à 75 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "2 vagues 2, 1 à 72, 80 % puis 75, 83 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 72
+            },
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 2,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 83
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "1 à 80, 85, 88, 90 % puis 2x1 à 85 %",
+          "sets": [
+            {
+              "reps": 1,
+              "percent": 80
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 88
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 4x2 à 58 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            },
+            {
+              "reps": 2,
+              "percent": 58
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
+      "id": "C36",
+      "nom": "Développé B, volume vers force",
+      "dans_le_tirage": true,
+      "familles": [
+        "developpe"
+      ],
+      "type": "Volume",
+      "explication": "Séries de 6, de 4 puis de 3, un triple lourd suivi de séries de 5, puis 85 et 90 % suivis de triples. Repos longs.",
+      "duree_semaines": 7,
+      "test_1rm": "séparé en dernière semaine",
+      "semaines": [
+        {
+          "week": 1,
+          "phase": "4x6 à 65 %",
+          "sets": [
+            {
+              "reps": 6,
+              "percent": 65
+            },
+            {
+              "reps": 6,
+              "percent": 65
+            },
+            {
+              "reps": 6,
+              "percent": 65
+            },
+            {
+              "reps": 6,
+              "percent": 65
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 2,
+          "phase": "5x4 à 70 %",
+          "sets": [
+            {
+              "reps": 4,
+              "percent": 70
+            },
+            {
+              "reps": 4,
+              "percent": 70
+            },
+            {
+              "reps": 4,
+              "percent": 70
+            },
+            {
+              "reps": 4,
+              "percent": 70
+            },
+            {
+              "reps": 4,
+              "percent": 70
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 3,
+          "phase": "5x3 à 77 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 77
+            },
+            {
+              "reps": 3,
+              "percent": 77
+            },
+            {
+              "reps": 3,
+              "percent": 77
+            },
+            {
+              "reps": 3,
+              "percent": 77
+            },
+            {
+              "reps": 3,
+              "percent": 77
+            }
+          ],
+          "restSeconds": 120,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 4,
+          "phase": "1x3 à 82 % puis 3x5 à 68 %",
+          "sets": [
+            {
+              "reps": 3,
+              "percent": 82
+            },
+            {
+              "reps": 5,
+              "percent": 68
+            },
+            {
+              "reps": 5,
+              "percent": 68
+            },
+            {
+              "reps": 5,
+              "percent": 68
+            }
+          ],
+          "restSeconds": 150,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 5,
+          "phase": "2 à 85 %, 1 à 90 % puis 2x3 à 78 %",
+          "sets": [
+            {
+              "reps": 2,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 90
+            },
+            {
+              "reps": 3,
+              "percent": 78
+            },
+            {
+              "reps": 3,
+              "percent": 78
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": false
+        },
+        {
+          "week": 6,
+          "phase": "Allégée 3x5 à 60 %",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 60
+            },
+            {
+              "reps": 5,
+              "percent": 60
+            },
+            {
+              "reps": 5,
+              "percent": 60
+            }
+          ],
+          "restSeconds": 90,
+          "timed": false,
+          "isTestWeek": false,
+          "deload": true
+        },
+        {
+          "week": 7,
+          "phase": "Test 1RM séparé",
+          "sets": [
+            {
+              "reps": 5,
+              "percent": 40
+            },
+            {
+              "reps": 3,
+              "percent": 60
+            },
+            {
+              "reps": 1,
+              "percent": 75
+            },
+            {
+              "reps": 1,
+              "percent": 85
+            },
+            {
+              "reps": 1,
+              "percent": 92
+            },
+            {
+              "reps": 1,
+              "percent": 97
+            },
+            {
+              "reps": 1,
+              "percent": 100
+            }
+          ],
+          "restSeconds": 180,
+          "timed": false,
+          "isTestWeek": true,
+          "deload": false
+        }
+      ]
+    },
+    {
       "id": "1",
       "nom": "Volume long, pic à 90 %",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 8,
@@ -5508,6 +9201,7 @@
       "id": "2",
       "nom": "Single lourd puis séries",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 8,
@@ -5767,6 +9461,7 @@
       "id": "3",
       "nom": "Paliers, EMOM allégée, singles",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 7,
@@ -5988,6 +9683,7 @@
       "id": "4",
       "nom": "Pyramide, vagues et pic",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 7,
@@ -6257,6 +9953,7 @@
       "id": "5",
       "nom": "Volume léger puis pic",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 7,
@@ -6574,6 +10271,7 @@
       "id": "6",
       "nom": "Complexes, vagues et test",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 8,
@@ -6853,6 +10551,7 @@
       "id": "7",
       "nom": "Volume vers vagues et test",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 8,
@@ -7136,6 +10835,7 @@
       "id": "8",
       "nom": "Volume, force puis pic",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 7,
@@ -7437,6 +11137,7 @@
       "id": "9",
       "nom": "Séries courtes, EMOM et pic",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 7,
@@ -7802,6 +11503,7 @@
       "id": "10",
       "nom": "Force progressive, pic court",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 7,
@@ -8027,6 +11729,7 @@
       "id": "11",
       "nom": "Montée régulière, singles",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 7,
@@ -8264,6 +11967,7 @@
       "id": "12",
       "nom": "Vagues et test de pic",
       "dans_le_tirage": false,
+      "familles": null,
       "type": null,
       "explication": null,
       "duree_semaines": 6,
