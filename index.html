@@ -5846,6 +5846,13 @@
   .progress-recent-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress-recent-sub { font-size: 13px; color: var(--text-2); }
   .progress-recent-kg { font-family: var(--font-num); font-size: 18px; font-weight: 600; flex-shrink: 0; }
+
+  /* disques du jour : repère discret sous la barre de progression, lien d'accès au réglage */
+  .live-progress-label.has-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .day-plates-chip { margin: 0; padding: 0 9px; height: 20px; line-height: 18px; border-radius: 999px; border: 1px solid var(--glass-border-faint); background: transparent; color: var(--steel); font-size: 11px; letter-spacing: 0.02em; white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+  .day-plates-chip.is-active { color: var(--accent); border-color: var(--accent); }
+  .day-plates-row .day-plates-state::after { content: 'Dispo'; color: var(--steel); }
+  .day-plates-row.is-on .day-plates-state::after { content: 'Manque'; color: var(--accent); }
 </style>
 </head>
 <body>
@@ -6566,6 +6573,29 @@
     </div>
     <div class="fullscreen-page-body history-body" id="history-detail-body"></div>
     <div class="history-detail-footer" id="history-detail-footer"></div>
+  </div>
+
+  <!-- disques du jour : réglage de la séance en cours, rien n'est écrit ailleurs que dans cette séance. -->
+  <div id="day-plates-page" class="fullscreen-page" hidden>
+    <div class="fullscreen-page-topbar">
+      <button type="button" id="day-plates-cancel-btn" class="fullscreen-page-action cancel">Fermer</button>
+      <span class="fullscreen-page-title">Disques du jour</span>
+      <button type="button" id="day-plates-apply-btn" class="fullscreen-page-action confirm">Appliquer</button>
+    </div>
+    <div class="fullscreen-page-body">
+      <p class="settings-note">Coche les disques qui manquent aujourd'hui. Les charges de cette séance sont arrondies à une charge que tu peux charger. Le cycle, les semaines suivantes et Réglages ne changent pas. Le réglage repart à zéro à la prochaine séance.</p>
+      <div class="settings-group">
+        <button type="button" id="day-plates-no-125" class="settings-row is-button day-plates-row" aria-pressed="false">
+          <span class="settings-row-label">Pas de disques de 1,25 kg</span>
+          <span class="day-plates-state mono"></span>
+        </button>
+        <button type="button" id="day-plates-no-25" class="settings-row is-button day-plates-row" aria-pressed="false">
+          <span class="settings-row-label">Pas de disques de 2,5 kg</span>
+          <span class="day-plates-state mono"></span>
+        </button>
+      </div>
+      <p class="settings-note mono" id="day-plates-note"></p>
+    </div>
   </div>
 
   <!-- étape 7 : "+ Exercice" déplacé de l'onglet Exercices vers Réglages, catégorie Lifting seulement. -->
@@ -7598,16 +7628,18 @@
      séries d'échauffement jamais touchées, sauf l'échauffement que l'on
      règle lui-même. plannedPercent1rm garde le % prévu à la première
      modification (comparé en fin de séance). % réel = kg / 1RM. */
-  function shiftCycleSessionSets(sets, index, newKg, oneRM) {
+  function shiftCycleSessionSets(sets, index, newKg, oneRM, sex) {
     var target = sets[index];
-    var currentKg = computeWeightFromPercent(oneRM, target.percent1rm) || 0;
-    var diff = Math.max(20, Math.round(newKg / 2.5) * 2.5) - currentKg;
+    /* disques du jour : l'écart se mesure et s'applique sur les charges affichées (faisables), arrondies au plus proche */
+    var cfg = sex && isValidDayPlateConfig(sex.disquesDuJour) ? sex.disquesDuJour : null;
+    var currentKg = (cfg ? sexSetKg(sex, target) : computeWeightFromPercent(oneRM, target.percent1rm)) || 0;
+    var diff = (cfg ? newKg : Math.max(20, Math.round(newKg / 2.5) * 2.5)) - currentKg;
     if (!diff) return false;
     sets.forEach(function (s, i) {
       if (i < index || s.done) return;
       if (i > index && (s.warmup || target.warmup)) return;
-      var kg = computeWeightFromPercent(oneRM, s.percent1rm) || 0;
-      var shifted = Math.max(20, Math.round((kg + diff) / 2.5) * 2.5);
+      var kg = (cfg ? sexSetKg(sex, s) : computeWeightFromPercent(oneRM, s.percent1rm)) || 0;
+      var shifted = cfg ? dayRoundKg(cfg, kg + diff, null, true) : Math.max(20, Math.round((kg + diff) / 2.5) * 2.5);
       if (s.plannedPercent1rm == null) s.plannedPercent1rm = s.percent1rm;
       s.percent1rm = Math.round(shifted / oneRM * 10000) / 100;
     });
@@ -8942,7 +8974,7 @@
 
   function renderFailSheetRateNote() {
     var note = document.getElementById('fail-sheet-rate-note');
-    var kg = computeWeightFromPercent(failSheetSex.oneRepMaxSnapshot, failSheetSet.percent1rm);
+    var kg = sexSetKg(failSheetSex, failSheetSet);
     if (kg == null) { note.textContent = ''; return; }
     var rate = computeSuccessRate(failSheetSex.exerciseId, kg);
     if (!rate) {
@@ -8968,7 +9000,7 @@
 
     var setIndex = sex.sets.indexOf(set);
     document.getElementById('fail-sheet-title').textContent = 'Un raté sur la série ' + (setIndex + 1);
-    var kg = computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm);
+    var kg = sexSetKg(sex, set);
     document.getElementById('fail-sheet-subtitle').textContent =
       (kg != null ? kg + ' kg, ' : '') + (set.reps || 0) + ' reps prévues';
 
@@ -8997,6 +9029,7 @@
     set.result = 'fail';
     set.failRep = failSheetRep;
     set.failCause = failSheetCause;
+    freezeSetKg(sex, set);
     set.done = true;
     persistActiveSession();
     closeFailSheet();
@@ -11822,6 +11855,81 @@
     return Math.round(raw / 2.5) * 2.5;
   }
 
+  /* ---- disques du jour (séance en cours seulement) ----
+     sex.disquesDuJour (optionnel) = { sans: [1.25, 2.5], barre, disques } : les disques exclus aujourd'hui, la barre et
+     les disques disponibles au moment du réglage. Absent = comportement d'avant (pas de 2,5 kg). Le % de chaque série
+     (percent1rm) n'est jamais réécrit par l'arrondi : seule la charge affichée change. set.chargeKg (optionnel) fige la
+     charge des séries faites quand l'arrondi du jour est actif, pour que l'historique reste exact. */
+  var dayLoadsCache = {};
+  function isValidDayPlateConfig(cfg) {
+    return !!cfg && typeof cfg.barre === 'number' && isFinite(cfg.barre) && cfg.barre > 0 &&
+      Array.isArray(cfg.disques) && cfg.disques.length > 0 &&
+      cfg.disques.every(function (w) { return typeof w === 'number' && isFinite(w) && w > 0; });
+  }
+  /* charges faisables : barre + 2 x une somme de disques disponibles (autant de disques de chaque poids que voulu) */
+  function getDayFeasibleLoads(cfg) {
+    var key = cfg.barre + '|' + cfg.disques.join(',');
+    if (dayLoadsCache[key]) return dayLoadsCache[key];
+    var MAX = 25000; /* 250 kg par côté, en centièmes de kg */
+    var reach = new Uint8Array(MAX + 1);
+    reach[0] = 1;
+    cfg.disques.forEach(function (w) {
+      var u = Math.round(w * 100);
+      if (u <= 0) return;
+      for (var i = u; i <= MAX; i++) { if (reach[i - u]) reach[i] = 1; }
+    });
+    var loads = [];
+    for (var j = 0; j <= MAX; j++) { if (reach[j]) loads.push(Math.round(cfg.barre * 100 + 2 * j) / 100); }
+    dayLoadsCache[key] = loads;
+    return loads;
+  }
+  function dayStepKg(cfg) {
+    return Math.round(Math.min.apply(null, cfg.disques) * 200) / 100;
+  }
+  /* plus proche charge faisable (égalité : la plus basse) ; à 85 % ou plus, jamais au-dessus de la cible, sauf pour une
+     charge choisie à la main (exact) qui est déjà faisable */
+  function dayRoundKg(cfg, kg, percent, exact) {
+    var loads = getDayFeasibleLoads(cfg);
+    if (!(kg > loads[0])) return kg;
+    var lo = 0, hi = loads.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (loads[mid] <= kg + 1e-6) lo = mid; else hi = mid - 1;
+    }
+    var below = loads[lo];
+    if (Math.abs(below - kg) < 1e-6) return below;
+    if (lo + 1 >= loads.length) return below;
+    var above = loads[lo + 1];
+    if (!exact && percent != null && percent >= 85) return below;
+    return (kg - below) <= (above - kg) + 1e-9 ? below : above;
+  }
+  function dayNeighborKg(cfg, kg, dir) {
+    var loads = getDayFeasibleLoads(cfg);
+    var i;
+    if (dir > 0) {
+      for (i = 0; i < loads.length; i++) { if (loads[i] > kg + 1e-6) return loads[i]; }
+      return kg;
+    }
+    for (i = loads.length - 1; i >= 0; i--) { if (loads[i] < kg - 1e-6) return loads[i]; }
+    return kg;
+  }
+  /* charge d'une série de séance : celle figée si la série est faite, sinon la charge prévue arrondie du jour */
+  function sexSetKg(sex, set) {
+    if (set && set.done && typeof set.chargeKg === 'number' && isFinite(set.chargeKg)) return set.chargeKg;
+    var raw = computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm);
+    var cfg = sex.disquesDuJour;
+    if (raw == null || !isValidDayPlateConfig(cfg)) return raw;
+    var modified = set.plannedPercent1rm != null;
+    var target = modified ? Math.round(sex.oneRepMaxSnapshot * set.percent1rm) / 100 : raw;
+    return dayRoundKg(cfg, target, set.percent1rm, modified);
+  }
+  /* à la validation d'une série, la charge faite est figée, seulement si l'arrondi du jour est actif */
+  function freezeSetKg(sex, set) {
+    if (!isValidDayPlateConfig(sex.disquesDuJour)) return;
+    var kg = sexSetKg(sex, set);
+    if (kg != null) set.chargeKg = kg;
+  }
+
   function createDefaultSet(exercise) {
     if (exercise && exercise.category === 'Lifting') {
       return { id: 'set-' + OvrykDB.generateId(), repType: 'fixed', reps: 5, percent1rm: 60 };
@@ -14137,6 +14245,7 @@
   function cloneSessionSet(set) {
     var clone = cloneSetForAdd(set);
     clone.done = false;
+    delete clone.chargeKg;
     clone.rpe = null;
     if (clone.repType === 'range' || clone.repsActual != null) clone.repsActual = null;
     /* une série copiée repart propre : ni résultat, ni raté, ni compteur de
@@ -14187,7 +14296,7 @@
         if (sex.exerciseId !== exerciseId || sex.category !== 'Lifting') return;
         sex.sets.forEach(function (set) {
           if (!set.done || !set.reps) return;
-          var kg = computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm);
+          var kg = sexSetKg(sex, set);
           if (kg == null || Math.abs(kg - weightKg) > 0.01) return;
           /* un raté arrête la série : les reps tentées s'arrêtent à la
              rep ratée (repResults.length), pas au nombre prévu (set.reps).
@@ -14227,7 +14336,7 @@
     }
     var weight;
     if (sex.category === 'Lifting') {
-      weight = computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm) || 0;
+      weight = sexSetKg(sex, set) || 0;
     } else {
       weight = set.weightKg || 0;
     }
@@ -14381,7 +14490,7 @@
       }
       var weight;
       if (sex.category === 'Lifting') {
-        weight = computeWeightFromPercent(sex.oneRepMaxSnapshot, s.percent1rm) || 0;
+        weight = sexSetKg(sex, s) || 0;
       } else {
         weight = s.weightKg || 0;
       }
@@ -14782,6 +14891,90 @@
      s'écrivent que par les handlers de validation existants. */
   var liveScrollToIndex = null;
 
+  /* ---- disques du jour : réglage de la séance en cours ---- */
+  function isDayPlatesEligible(sex) {
+    if (!sex || sex.category !== 'Lifting') return false;
+    var ex = OvrykDB.getExerciseById(sex.exerciseId);
+    var eq = ex ? ex.equipment : null;
+    return !eq || eq === 'Barre';
+  }
+  function getActiveDayPlatesSans() {
+    return activeSession && activeSession.disquesDuJour && Array.isArray(activeSession.disquesDuJour.sans)
+      ? activeSession.disquesDuJour.sans : [];
+  }
+  function describeDayPlates(sans) {
+    if (!sans.length) return '';
+    return 'Arrondi sans ' + sans.slice().sort(function (a, b) { return a - b; }).map(formatKgFr).join(' kg ni ') + ' kg';
+  }
+  function copyDayPlateConfig(cfg) {
+    return { sans: cfg.sans.slice(), barre: cfg.barre, disques: cfg.disques.slice() };
+  }
+  /* applique (ou retire) l'arrondi du jour à toute la séance. Les séries déjà faites gardent la charge affichée
+     jusque-là (chargeKg). Rien d'autre n'est modifié : ni les %, ni le cycle, ni Réglages. */
+  function applyDayPlates(sans) {
+    if (!activeSession) return false;
+    var disques = getPlateSetForDisplay().filter(function (w) { return sans.indexOf(w) === -1; });
+    if (sans.length && !disques.length) return false;
+    var cfg = sans.length ? { sans: sans.slice(), barre: getBarWeightKg(), disques: disques } : null;
+    activeSession.exercises.forEach(function (sex) {
+      if (!isDayPlatesEligible(sex)) return;
+      sex.sets.forEach(function (st) {
+        if (st.done && st.chargeKg == null) { var kg = sexSetKg(sex, st); if (kg != null) st.chargeKg = kg; }
+      });
+      if (cfg) sex.disquesDuJour = copyDayPlateConfig(cfg); else delete sex.disquesDuJour;
+    });
+    if (cfg) activeSession.disquesDuJour = copyDayPlateConfig(cfg); else delete activeSession.disquesDuJour;
+    persistActiveSession();
+    renderSeanceActiveView();
+    return true;
+  }
+  function buildDayPlatesChip() {
+    if (!activeSession || !activeSession.exercises.some(isDayPlatesEligible)) return null;
+    var sans = getActiveDayPlatesSans();
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'day-plates-chip';
+    btn.className = 'day-plates-chip mono' + (sans.length ? ' is-active' : '');
+    btn.textContent = sans.length ? describeDayPlates(sans) : 'Disques du jour';
+    btn.addEventListener('click', openDayPlatesPage);
+    return btn;
+  }
+  var dayPlatesDraft = [];
+  function renderDayPlatesPage() {
+    var set = getPlateSetForDisplay();
+    [1.25, 2.5].forEach(function (w) {
+      var id = w === 1.25 ? 'day-plates-no-125' : 'day-plates-no-25';
+      var row = document.getElementById(id);
+      var present = set.indexOf(w) !== -1;
+      row.hidden = !present;
+      var off = dayPlatesDraft.indexOf(w) !== -1;
+      row.setAttribute('aria-pressed', off ? 'true' : 'false');
+      row.classList.toggle('is-on', off);
+    });
+    var remaining = set.filter(function (w) { return dayPlatesDraft.indexOf(w) === -1; });
+    var note = document.getElementById('day-plates-note');
+    if (!remaining.length) note.textContent = 'Il faut au moins un disque.';
+    else note.textContent = 'Plus petit pas de charge : ' + formatKgFr(Math.round(Math.min.apply(null, remaining) * 200) / 100) + ' kg.';
+    document.getElementById('day-plates-apply-btn').disabled = !remaining.length;
+  }
+  function openDayPlatesPage() {
+    dayPlatesDraft = getActiveDayPlatesSans().slice();
+    renderDayPlatesPage();
+    document.getElementById('day-plates-page').hidden = false;
+  }
+  function closeDayPlatesPage() { document.getElementById('day-plates-page').hidden = true; }
+  function toggleDayPlate(w) {
+    var i = dayPlatesDraft.indexOf(w);
+    if (i === -1) dayPlatesDraft.push(w); else dayPlatesDraft.splice(i, 1);
+    renderDayPlatesPage();
+  }
+  document.getElementById('day-plates-no-125').addEventListener('click', function () { toggleDayPlate(1.25); });
+  document.getElementById('day-plates-no-25').addEventListener('click', function () { toggleDayPlate(2.5); });
+  document.getElementById('day-plates-cancel-btn').addEventListener('click', closeDayPlatesPage);
+  document.getElementById('day-plates-apply-btn').addEventListener('click', function () {
+    if (applyDayPlates(dayPlatesDraft)) closeDayPlatesPage();
+  });
+
   function renderSeanceActiveView() {
     if (!activeSession) return;
     document.getElementById('seance-name-label').textContent = activeSession.routineName || 'Séance libre';
@@ -15005,6 +15198,13 @@
     wrap.innerHTML = '<div class="live-progress-label">' + done + (done > 1 ? ' exercices' : ' exercice') + ' sur ' + total +
       (done > 1 ? ' terminés' : ' terminé') + '</div>' +
       '<div class="live-progress-track"><div class="live-progress-fill" style="width:' + Math.round(done / total * 100) + '%"></div></div>';
+    /* disques du jour : le repère partage la ligne du libellé, aucune hauteur de plus (séance compacte) */
+    var chip = buildDayPlatesChip();
+    if (chip) {
+      var labelEl = wrap.firstChild;
+      labelEl.classList.add('has-chip');
+      labelEl.appendChild(chip);
+    }
     return wrap;
   }
 
@@ -15022,7 +15222,7 @@
   }
 
   function getLiveSetKg(sex, set) {
-    if (sex.category === 'Lifting') return computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm);
+    if (sex.category === 'Lifting') return sexSetKg(sex, set);
     return set.weightKg != null ? set.weightKg : null;
   }
 
@@ -15192,7 +15392,8 @@
   function buildHalteroPercentPills(sex, set) {
     var oneRM = sex.oneRepMaxSnapshot;
     var center = roundToMultipleOf5(set.percent1rm != null ? set.percent1rm : 70);
-    var currentKg = oneRM != null ? computeWeightFromPercent(oneRM, set.percent1rm) : null;
+    var currentKg = oneRM != null ? sexSetKg(sex, set) : null;
+    var pillCfg = isValidDayPlateConfig(sex.disquesDuJour) ? sex.disquesDuJour : null;
 
     var row = document.createElement('div');
     row.className = 'haltero-percent-row';
@@ -15204,6 +15405,7 @@
       btn.textContent = pct + ' %';
       if (oneRM != null) {
         var targetKg = computeWeightFromPercent(oneRM, pct);
+        if (targetKg != null && pillCfg) targetKg = dayRoundKg(pillCfg, targetKg, pct, false);
         if (targetKg != null && targetKg === currentKg) btn.classList.add('active');
         btn.addEventListener('click', function () {
           if (targetKg == null) return;
@@ -15222,16 +15424,19 @@
   function adjustHalteroCharge(sex, set, delta) {
     var oneRM = sex.oneRepMaxSnapshot;
     if (oneRM == null) return;
-    var currentKg = computeWeightFromPercent(oneRM, set.percent1rm) || 0;
+    var currentKg = sexSetKg(sex, set) || 0;
+    /* disques du jour : le pas suivant est la prochaine charge faisable, pas currentKg +/- 2,5 */
+    var dayCfg = isValidDayPlateConfig(sex.disquesDuJour) ? sex.disquesDuJour : null;
+    var targetKg = dayCfg ? dayNeighborKg(dayCfg, currentKg, delta > 0 ? 1 : -1) : currentKg + delta;
     /* v165 : mouvement de cycle, les séries suivantes suivent le même écart */
     if (sex.cycleIdUsed) {
-      if (shiftCycleSessionSets(sex.sets, sex.sets.indexOf(set), currentKg + delta, oneRM)) {
+      if (shiftCycleSessionSets(sex.sets, sex.sets.indexOf(set), targetKg, oneRM, sex)) {
         persistActiveSession();
         renderSeanceActiveView();
       }
       return;
     }
-    var newKg = Math.max(0, currentKg + delta);
+    var newKg = Math.max(0, targetKg);
     set.percent1rm = Math.round(newKg / oneRM * 10000) / 100;
     persistActiveSession();
     renderSeanceActiveView();
@@ -15252,12 +15457,13 @@
     var minusBtn = document.createElement('button');
     minusBtn.type = 'button';
     minusBtn.className = 'haltero-charge-step';
-    minusBtn.textContent = '−2,5';
+    var stepKg = isValidDayPlateConfig(sex.disquesDuJour) ? dayStepKg(sex.disquesDuJour) : 2.5;
+    minusBtn.textContent = '−' + formatKgFr(stepKg);
     minusBtn.disabled = sex.oneRepMaxSnapshot == null;
-    minusBtn.addEventListener('click', function () { adjustHalteroCharge(sex, set, -2.5); });
+    minusBtn.addEventListener('click', function () { adjustHalteroCharge(sex, set, -stepKg); });
     row.appendChild(minusBtn);
 
-    var kg = computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm);
+    var kg = sexSetKg(sex, set);
     var kgWrap = document.createElement('div');
     kgWrap.className = 'haltero-charge-kg';
     kgWrap.innerHTML = (kg != null ? kg : '-') + '<span class="haltero-charge-unit">kg</span>';
@@ -15266,9 +15472,9 @@
     var plusBtn = document.createElement('button');
     plusBtn.type = 'button';
     plusBtn.className = 'haltero-charge-step';
-    plusBtn.textContent = '+2,5';
+    plusBtn.textContent = '+' + formatKgFr(stepKg);
     plusBtn.disabled = sex.oneRepMaxSnapshot == null;
-    plusBtn.addEventListener('click', function () { adjustHalteroCharge(sex, set, 2.5); });
+    plusBtn.addEventListener('click', function () { adjustHalteroCharge(sex, set, stepKg); });
     row.appendChild(plusBtn);
 
     card.appendChild(row);
@@ -15322,6 +15528,7 @@
       set.repResults = results;
       set.result = 'ok';
     }
+    freezeSetKg(sex, set);
     set.done = true;
     persistActiveSession();
     startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90);
@@ -15331,6 +15538,7 @@
 
   function unvalidateHalteroSet(set) {
     set.done = false;
+    delete set.chargeKg;
     set.result = null;
     set.repResults = null;
     set.failRep = null;
@@ -15346,7 +15554,7 @@
 
     var label = document.createElement('div');
     label.className = 'haltero-set-label';
-    var kg = computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm);
+    var kg = sexSetKg(sex, set);
     label.innerHTML = '<span class="haltero-set-name">Série ' + (setIndex + 1) + '</span>' +
       '<span class="haltero-set-kg mono">' + (kg != null ? formatKgFr(kg) + ' kg' : '-') +
       (set.percent1rm != null ? ', ' + Math.round(set.percent1rm) + ' %' : '') + '</span>';
@@ -15610,7 +15818,7 @@
     var refSet = currentSet || sex.sets[sex.sets.length - 1];
     if (refSet) {
       var halteroLoadCard = buildEquipmentLoadCard(OvrykDB.getExerciseById(sex.exerciseId),
-        computeWeightFromPercent(sex.oneRepMaxSnapshot, refSet.percent1rm));
+        sexSetKg(sex, refSet), sex.disquesDuJour);
       if (halteroLoadCard) frag.appendChild(halteroLoadCard);
     }
     if (currentSet) frag.appendChild(buildHalteroChargeToggle(sex, currentSet));
@@ -15813,13 +16021,15 @@
     return card;
   }
 
-  function buildBarLoadCard(targetWeight) {
-    var bar = getBarWeightKg();
+  function buildBarLoadCard(targetWeight, dayCfg) {
+    /* disques du jour : le jeu de disques de Réglages moins ceux qui manquent, avec la barre notée au réglage */
+    var plateSet = dayCfg ? dayCfg.disques : getPlateSetForDisplay();
+    var bar = dayCfg ? dayCfg.barre : getBarWeightKg();
     var barText = 'barre de ' + formatKgFr(bar) + ' kg';
     if (targetWeight == null || isNaN(targetWeight) || targetWeight <= 0) {
       return buildLoadCardShell('Chargement par côté', 'Barre de ' + formatKgFr(bar) + ' kg');
     }
-    var result = computePlateLoad(targetWeight, getPlateSetForDisplay());
+    var result = computePlateLoad(targetWeight, plateSet, bar);
     if (result.tooLight) {
       return buildLoadCardShell('Chargement par côté', 'Barre de ' + formatKgFr(bar) + ' kg seule');
     }
@@ -15845,9 +16055,9 @@
     return card;
   }
 
-  function buildEquipmentLoadCard(exercise, targetWeight) {
+  function buildEquipmentLoadCard(exercise, targetWeight, dayCfg) {
     var equipment = exercise ? exercise.equipment : null;
-    if (!equipment || equipment === 'Barre') return buildBarLoadCard(targetWeight);
+    if (!equipment || equipment === 'Barre') return buildBarLoadCard(targetWeight, isValidDayPlateConfig(dayCfg) ? dayCfg : null);
     var hasWeight = targetWeight != null && !isNaN(targetWeight) && targetWeight > 0;
     if (equipment === 'Poids du corps') {
       return buildLoadCardShell('Chargement', 'Poids du corps' + (hasWeight ? ', + ' + formatKgFr(targetWeight) + ' kg de lest' : ''));
@@ -16131,7 +16341,7 @@
     for (var i = 0; i < sex.sets.length; i++) {
       var s = sex.sets[i];
       if (sex.category === 'Lifting') {
-        var kg = computeWeightFromPercent(sex.oneRepMaxSnapshot, s.percent1rm);
+        var kg = sexSetKg(sex, s);
         if (kg) return kg;
       } else if (s.weightKg) {
         return s.weightKg;
@@ -16619,6 +16829,9 @@
       cycleIdUsed: cycleBuild ? cycleBuild.cycleIdUsed : null,
       isLightSession: cycleBuild ? cycleBuild.isLightSession : false
     };
+    if (activeSession.disquesDuJour && isValidDayPlateConfig(activeSession.disquesDuJour) && isDayPlatesEligible(sex)) {
+      sex.disquesDuJour = copyDayPlateConfig(activeSession.disquesDuJour);
+    }
     activeSession.exercises.push(sex);
     persistActiveSession();
 
@@ -16693,6 +16906,7 @@
       var doneSets = sex.sets.filter(function (s) { return s.done && !s.warmup; });
       var last = doneSets[doneSets.length - 1];
       if (!last || last.plannedPercent1rm == null) return;
+      /* charge PRÉVUE (grille de 2,5 kg), jamais l'arrondi du jour : une série non touchée n'a pas de plannedPercent1rm */
       var diffKg = computeWeightFromPercent(sex.oneRepMaxSnapshot, last.percent1rm) - computeWeightFromPercent(sex.oneRepMaxSnapshot, last.plannedPercent1rm);
       if (!diffKg) return;
       seenAdjust[sex.exerciseId] = true;
@@ -16899,7 +17113,7 @@
       restRingKgEl.textContent = sex && sex.sets.length ? 'Fini' : '-';
       restRingSubEl.textContent = sex && sex.sets.length ? 'Séries validées' : '';
     } else {
-      var kg = set.percent1rm != null ? computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm) : null;
+      var kg = set.percent1rm != null ? sexSetKg(sex, set) : null;
       if (kg == null) kg = set.weightKg != null ? set.weightKg : (set.weight != null ? set.weight : null);
       restRingKgEl.textContent = kg != null ? formatKgFr(kg) + ' kg' : '-';
       var parts = [];
@@ -17284,7 +17498,7 @@
   }
 
   function getHistorySetKg(sex, set) {
-    if (sex.category === 'Lifting') return computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm);
+    if (sex.category === 'Lifting') return sexSetKg(sex, set);
     return typeof set.weightKg === 'number' ? set.weightKg : null;
   }
 
@@ -18472,6 +18686,7 @@
       var built = buildSessionExerciseFromRex(routine, rex, nextGym, now, lastSession);
       built.groupId = sex.groupId || null;
       built.groupType = sex.groupType || null;
+      if (sex.disquesDuJour) built.disquesDuJour = sex.disquesDuJour;
       return built;
     });
   }
@@ -19255,7 +19470,7 @@
     if (sets.some(function (s) { return repsOf(s) !== reps; })) reps = null;
     var top = null, topWeight = null;
     sets.forEach(function (s) {
-      var w = isCycle ? computeWeightFromPercent(sex.oneRepMaxSnapshot, s.percent1rm) : s.weightKg;
+      var w = isCycle ? sexSetKg(sex, s) : s.weightKg;
       if (typeof w === 'number' && (topWeight === null || w >= topWeight)) { topWeight = w; top = s; }
     });
     return {
@@ -19604,7 +19819,7 @@
     var lines = [];
     sex.sets.filter(Boolean).forEach(function (set) {
       var percent = isCycle && set.percent1rm != null ? set.percent1rm : null;
-      var weight = isCycle ? computeWeightFromPercent(sex.oneRepMaxSnapshot, set.percent1rm) : set.weightKg;
+      var weight = isCycle ? sexSetKg(sex, set) : set.weightKg;
       if (typeof weight !== 'number' || !isFinite(weight)) weight = null;
       var reps = repsOf(set);
       var key = percent + '|' + reps + '|' + weight;
@@ -21932,7 +22147,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v198';
+  var APP_VERSION = 'v199';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
