@@ -7943,12 +7943,26 @@
      de type Intensité, seuls Volume, Technique et Mixte sont tirés.
      cyclePrecedent (optionnel) : cycle dont le type compte pour cette
      règle, quand il diffère de cycleActuel (relance d'une carte). */
-  function tirerProchainCycle(cycleActuel, extraActifs, cyclePrecedent) {
+  /* v201 : exerciseId (optionnel) : un mouvement d'une famille de cycles
+     (CYCLE_FAMILIES : squat, tirage, épaulé, arraché, jeté, développé) ne
+     tire que parmi les cycles de sa famille (C21 à C36) ; les autres
+     mouvements et un appel sans mouvement tirent toujours dans C1 à C20.
+     Le cycle qui vient de finir (cycleActuel, et cyclePrecedent s'il
+     diffère) n'est jamais retiré tant qu'un autre cycle de la famille
+     existe. */
+  function tirerProchainCycle(cycleActuel, extraActifs, cyclePrecedent, exerciseId) {
     var precedent = cyclePrecedent !== undefined ? cyclePrecedent : cycleActuel;
     var apresIntensite = !!CYCLE_META[precedent] && CYCLE_META[precedent].type === 'Intensité';
-    var candidates = NEW_CYCLE_IDS.filter(function (id) {
-      return id !== cycleActuel && !(apresIntensite && CYCLE_META[id].type === 'Intensité');
+    var familyKey = exerciseId ? getCycleFamilyKey(exerciseId) : null;
+    var pool = familyKey
+      ? FAMILY_CYCLE_IDS.filter(function (id) { return CYCLE_META[id].familles.indexOf(familyKey) !== -1; })
+      : NEW_CYCLE_IDS;
+    var candidates = pool.filter(function (id) {
+      return id !== cycleActuel && id !== cyclePrecedent && !(apresIntensite && CYCLE_META[id].type === 'Intensité');
     });
+    if (!candidates.length) candidates = pool.filter(function (id) { return id !== cycleActuel && id !== cyclePrecedent; });
+    if (!candidates.length) candidates = pool.filter(function (id) { return id !== cycleActuel; });
+    if (!candidates.length) candidates = pool;
     var actifs = getActiveCycleIds().concat(extraActifs || []);
     var preferes = candidates.filter(function (id) { return actifs.indexOf(id) === -1; });
     var pool = preferes.length ? preferes : candidates;
@@ -8248,7 +8262,7 @@
       var now = new Date().toISOString();
       map[exerciseId] = {
         exercise_id: exerciseId,
-        cycle_actif: imposedCycle || tirerProchainCycle(null),
+        cycle_actif: imposedCycle || tirerProchainCycle(null, undefined, undefined, exerciseId),
         one_rm_actuel: startingOneRM,
         semaine_actuelle: 1,
         historique_1rm: [{ date: now, valeur: startingOneRM }],
@@ -8349,7 +8363,7 @@
 
       cycle.one_rm_actuel = newOneRM;
       cycle.historique_1rm.push({ date: now, valeur: newOneRM });
-      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif);
+      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif, undefined, undefined, exerciseId);
       cycle.en_attente_de_validation = true;
       /* lot 07 : les pourcentages modifiés appartiennent au cycle qui se
          termine, jamais reportés sur le suivant. */
@@ -8365,7 +8379,7 @@
       var map = this.getForceCycles();
       var cycle = map[exerciseId];
       if (!cycle || !cycle.en_attente_de_validation) return;
-      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif);
+      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif, undefined, undefined, exerciseId);
       this.saveForceCycles(map);
       return cycle;
     },
@@ -11206,7 +11220,7 @@
     function propose(ex) {
       draw.current = ex;
       draw.drawn.push(ex.id);
-      draw.cycleId = tirerProchainCycle(closed.cycle);
+      draw.cycleId = tirerProchainCycle(closed.cycle, undefined, undefined, ex.id);
     }
     function pickNext() {
       var picked = pickNextMovementFromPool(remainingPool(), getOccupiedZones(exerciseId));
@@ -11285,7 +11299,7 @@
         cycleBtn.className = 'routine-action-btn';
         cycleBtn.textContent = 'Relancer le cycle';
         cycleBtn.addEventListener('click', function () {
-          draw.cycleId = tirerProchainCycle(draw.cycleId, [], closed.cycle);
+          draw.cycleId = tirerProchainCycle(draw.cycleId, [], closed.cycle, draw.current.id);
           renderDraw();
         });
         drawActions.appendChild(cycleBtn);
@@ -11439,7 +11453,7 @@
     var chooseList = document.createElement('div');
     chooseList.className = 'exercise-list';
     chooseList.hidden = true;
-    NEW_CYCLE_IDS.forEach(function (cycleId) {
+    NEW_CYCLE_IDS.concat(FAMILY_CYCLE_IDS).forEach(function (cycleId) {
       var row = document.createElement('button');
       row.type = 'button';
       row.className = 'picker-row';
@@ -11671,7 +11685,7 @@
     cyclesDrawnBatch = selectedIds.map(function (exerciseId) {
       var exercise = exercises.filter(function (e) { return e.id === exerciseId; })[0];
       var existingCycle = OvrykDB.getForceCycle(exerciseId);
-      var cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar);
+      var cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar, undefined, exerciseId);
       assignedSoFar.push(cycleId);
       return { exerciseId: exerciseId, exercise: exercise, oneRM: activateCyclesSelection[exerciseId].oneRM, cycleId: cycleId };
     });
@@ -11763,7 +11777,7 @@
       .filter(function (e) { return e.exerciseId !== exerciseId; })
       .map(function (e) { return e.cycleId; });
     var existingForType = OvrykDB.getForceCycle(exerciseId);
-    entry.cycleId = tirerProchainCycle(entry.cycleId, assignedSoFar, existingForType ? existingForType.cycle_actif : null);
+    entry.cycleId = tirerProchainCycle(entry.cycleId, assignedSoFar, existingForType ? existingForType.cycle_actif : null, exerciseId);
     renderCyclesDrawnCards();
   }
 
@@ -11771,7 +11785,7 @@
     var assignedSoFar = [];
     cyclesDrawnBatch.forEach(function (entry) {
       var existingCycle = OvrykDB.getForceCycle(entry.exerciseId);
-      entry.cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar);
+      entry.cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar, undefined, entry.exerciseId);
       assignedSoFar.push(entry.cycleId);
     });
     renderCyclesDrawnCards();
@@ -12578,7 +12592,7 @@
       exerciseId: exerciseId,
       exercise: exercise,
       oneRM: oneRM,
-      cycleId: tirerProchainCycle(null, [])
+      cycleId: tirerProchainCycle(null, [], undefined, exerciseId)
     }];
     cyclesSelectedId = exerciseId;
     closeNewCyclePage();
@@ -22342,7 +22356,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v201';
+  var APP_VERSION = 'v202';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

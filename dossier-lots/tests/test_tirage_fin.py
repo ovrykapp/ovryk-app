@@ -171,6 +171,10 @@ with sync_playwright() as p:
     low = [r[2].lower() for r in e['rows']]
     check(any('cycle en cours' in r for r in low) and any('pas de 1rm' in r for r in low) and any('vient de finir' in r for r in low), 'pool vide : les raisons sont affichées')
     pg0.locator('#cycle-end-same-toggle').click(); pg0.wait_for_timeout(100)
+    # v201 : "Choisir moi même" propose les 36 cycles (C1 à C36), y compris ceux des familles
+    pg0.locator('.cycle-end-choose-toggle', has_text='Choisir moi').click(); pg0.wait_for_timeout(100)
+    choix = pg0.evaluate("() => [...document.querySelectorAll('#cycle-end-same-box .exercise-list .picker-row-name')].map(r => r.innerText)")
+    check(len(choix) == 36 and choix[0].startswith('Cycle 1 ') and choix[-1].startswith('Cycle 36 ') and any('Cycle 21 ' in c for c in choix), '"Choisir moi même" : 36 cycles, de Cycle 1 à Cycle 36 (%d, dernier "%s")' % (len(choix), choix[-1] if choix else ''))
     check(pg0.evaluate("!document.getElementById('cycle-end-same-box').hidden") and pg0.locator('.cycle-end-launch-btn', has_text='Lancer ce cycle').count() == 1, 'pool vide : "Continuer avec le même mouvement" propose toujours de relancer le même mouvement')
     pg0.close()
 

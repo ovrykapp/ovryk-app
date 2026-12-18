@@ -79,7 +79,8 @@ with sync_playwright() as p:
     draws = page.evaluate("""() => { const raw = localStorage.getItem('ovryk.forceCycles'); const out = [];
       for (let i = 0; i < 150; i++) { localStorage.setItem('ovryk.forceCycles', raw); out.push(OvrykDB.closeCycleAndDrawNext('ex-deadlift', 135).prochain_cycle); }
       localStorage.setItem('ovryk.forceCycles', raw); return out; }""")
-    check(all(x in NEW for x in draws) and len(set(draws)) >= 15, 'T1 fin de l\'ancien cycle C : prochain tiré parmi C1 à C20 (%d distincts sur 150)' % len(set(draws)))
+    # v201 : Deadlift est dans la famille Tirage, le tirage ne sort que C23, C24 ou C32 (les autres mouvements restent sur C1 à C20, voir T2)
+    check(set(draws) == {'C23', 'C24', 'C32'}, 'T1 fin de l\'ancien cycle C sur Deadlift (famille Tirage) : prochain tiré parmi C23, C24, C32 (%s sur 150)' % sorted(set(draws)))
     check(not errors, 'T1 aucune erreur JS ' + str(errors[:2]))
     ctx.close()
 
