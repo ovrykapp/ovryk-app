@@ -7621,6 +7621,37 @@
     });
   }
 
+  /* v200 : écart de fin de séance. Moyenne, arrondie à 2,5 kg, des écarts en
+     kg de TOUTES les séries modifiées (plannedPercent1rm posé par
+     shiftCycleSessionSets), faites et réussies (ni ratées, ni non faites,
+     ni échauffement). Mesuré contre le schéma de BASE de la semaine
+     (gabarit et montée, sans l'ajustement déjà accepté) : un ajustement
+     remplace le précédent, donc +2,5 kg en S3 puis +2,5 kg de plus en S4
+     donnent +5 kg à partir de S5, pas +2,5 kg. Si le schéma de base n'est
+     pas lisible (cycle changé, nombre de séries différent), repli sur la
+     charge prévue de la série. Charges brutes (grille 2,5 kg), jamais
+     l'arrondi des disques du jour. */
+  function computeSessionAdjustDiffKg(sex, cycle) {
+    var rm = sex.oneRepMaxSnapshot;
+    if (!(rm > 0)) return 0;
+    var base = null;
+    if (cycle && cycle.cycle_actif === sex.cycleIdUsed && FORCE_CYCLES[sex.cycleIdUsed] && FORCE_CYCLES[sex.cycleIdUsed][sex.cycleWeekUsed - 1]) {
+      var plain = Object.assign({}, cycle, { one_rm_actuel: rm, ajustement_pct: null, ajustement_depuis_semaine: null });
+      var baseSets = getCycleWeekAt(plain, sex.cycleWeekUsed).sets;
+      /* séance légère (R12) : le schéma de base est celui de la séance légère */
+      if (sex.isLightSession) baseSets = applyJ2Offset(baseSets);
+      if (baseSets.length === sex.sets.length) base = baseSets;
+    }
+    var sum = 0, n = 0;
+    sex.sets.forEach(function (set, i) {
+      if (!set.done || set.warmup || set.result === 'fail' || set.plannedPercent1rm == null) return;
+      var baseKg = computeWeightFromPercent(rm, base ? base[i].percent : set.plannedPercent1rm);
+      sum += computeWeightFromPercent(rm, set.percent1rm) - baseKg;
+      n++;
+    });
+    return n ? Math.round(sum / n / 2.5) * 2.5 : 0;
+  }
+
   /* v165 : charge changée en séance sur une série d'un mouvement de cycle.
      La série index passe à newKg (arrondi 2,5 kg, plancher 20 kg) et
      chaque série suivante non faite est décalée du même écart en kg, ce
@@ -16894,8 +16925,8 @@
        départ, envoi en ligne) ni laisser la séance affichée après coup. */
     try { downloadOvrykExport(); } catch (e) { /* l'export est un bonus, jamais bloquant pour la séance */ }
 
-    /* v165 : dernière série faite à une charge différente de la charge
-       prévue (plannedPercent1rm, posé par shiftCycleSessionSets). Jamais
+    /* v165, v200 : écart de la séance sur les séries modifiées et réussies,
+       mesuré contre le schéma de base (computeSessionAdjustDiffKg). Jamais
        après un test soumis ni sur une semaine de test. */
     var adjustPrompts = [];
     var seenAdjust = {};
@@ -16903,11 +16934,7 @@
       if (!sex.cycleIdUsed || seenAdjust[sex.exerciseId] || cycleTestSubmittedIds[sex.exerciseId]) return;
       var weeks = FORCE_CYCLES[sex.cycleIdUsed];
       if (!weeks || !weeks[sex.cycleWeekUsed - 1] || weeks[sex.cycleWeekUsed - 1].isTestWeek) return;
-      var doneSets = sex.sets.filter(function (s) { return s.done && !s.warmup; });
-      var last = doneSets[doneSets.length - 1];
-      if (!last || last.plannedPercent1rm == null) return;
-      /* charge PRÉVUE (grille de 2,5 kg), jamais l'arrondi du jour : une série non touchée n'a pas de plannedPercent1rm */
-      var diffKg = computeWeightFromPercent(sex.oneRepMaxSnapshot, last.percent1rm) - computeWeightFromPercent(sex.oneRepMaxSnapshot, last.plannedPercent1rm);
+      var diffKg = computeSessionAdjustDiffKg(sex, OvrykDB.getForceCycle(sex.exerciseId));
       if (!diffKg) return;
       seenAdjust[sex.exerciseId] = true;
       adjustPrompts.push({ exerciseId: sex.exerciseId, name: sex.exerciseName, cycleId: sex.cycleIdUsed, fromWeek: sex.cycleWeekUsed + 1, diffKg: diffKg });
@@ -16942,7 +16969,7 @@
     }
     var label = (next.diffKg > 0 ? '+' : '−') + formatKgFr(Math.abs(next.diffKg)) + ' kg';
     showConfirmModal(
-      next.name + ' : ' + label + ' sur la dernière série. Appliquer cet écart aux prochaines semaines de ce cycle ?',
+      next.name + ' : ' + label + ' sur les séries modifiées. Appliquer cet écart aux prochaines semaines de ce cycle ?',
       function () {
         OvrykDB.setForceCycleAdjustment(next.exerciseId, Math.round(next.diffKg / cycle.one_rm_actuel * 10000) / 100, next.fromWeek);
         askCycleAdjustments(prompts);
@@ -18732,6 +18759,7 @@
       if (routine) launchRoutineSession(routine, function () { setActiveView('seance'); }, gym);
     },
     switchActiveSessionGym: function (gym) { switchActiveSessionGym(gym); },
+    sessionAdjustDiffKg: function (sex, cycle) { return computeSessionAdjustDiffKg(sex, cycle); },
     openExerciseEquivPage: function (exerciseId) { openExerciseEquivPage(exerciseId); }
   });
 
@@ -22147,7 +22175,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v199';
+  var APP_VERSION = 'v200';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

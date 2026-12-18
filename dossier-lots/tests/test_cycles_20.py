@@ -196,7 +196,7 @@ with sync_playwright() as p:
     check(all(abs(70 * x['percent1rm'] / 100 - k) < 0.01 for x, k in zip(sx['sets'][1:], k1[1:])), 'T7 % réel stocké (kg / 1RM)')
     for _ in range(4): validate_current(page)
     msg = finish_with_adjust(page, True)
-    check(msg == 'Back Squat fab : +2,5 kg sur la dernière série. Appliquer cet écart aux prochaines semaines de ce cycle ?', 'T7 confirmation de fin : "%s"' % msg)
+    check(msg == 'Back Squat fab : +2,5 kg sur les séries modifiées. Appliquer cet écart aux prochaines semaines de ce cycle ?', 'T7 confirmation de fin : "%s"' % msg)
     fc = cycles(page)[BS]
     check(abs(fc.get('ajustement_pct', 0) - 3.57) < 0.001 and fc.get('ajustement_depuis_semaine') == 2 and fc['semaine_actuelle'] == 2, 'T7 Oui : ajustement %s points à partir de S%s' % (fc.get('ajustement_pct'), fc.get('ajustement_depuis_semaine')))
     past = last_done(page)['exercises'][0]['sets']
