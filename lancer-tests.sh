@@ -91,6 +91,9 @@ suite "push lot 4 (finitions)" $PY $T/test_push_finitions.py index.html
 # échappement des textes saisis (point 2.11)
 suite "échappement HTML" $PY $T/test_escape_html.py index.html
 
+# stockage plein (écritures refusées, bandeau, cycle différé, nettoyage des copies du jour)
+suite "stockage plein" $PY $T/test_stockage_plein.py "$OUT"
+
 # comparaisons avec la référence
 suite "progrès (avant / après)" $PY $T/test_progres.py index.html "$REF" "$E1"
 suite "séance (avant / après)" $PY $T/avant_apres_seance.py "$REF" index.html "$E1"
