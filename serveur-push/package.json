@@ -1,0 +1,15 @@
+{
+  "name": "ovryk-push",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serveur de notification de fin de repos (lot 1 de docs/PUSH.md) : Cloudflare Worker et Durable Object, sans dépendance d'exécution.",
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "cles": "node scripts/generer-cles-vapid.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

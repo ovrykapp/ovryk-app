@@ -53,3 +53,12 @@ CYCLE/
 
 # originaux des icones (1254 px, 1,2 Mo chacun) : seules les versions reduites de icones/ sont suivies
 sources-icones/
+
+# serveur-push : secrets et dossiers locaux (la clé privée VAPID ne doit jamais exister dans un fichier du dépôt)
+serveur-push/.dev.vars*
+serveur-push/.env*
+serveur-push/.wrangler/
+serveur-push/node_modules/
+*.secret
+*.key
+vapid-private*
