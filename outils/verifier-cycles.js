@@ -11,7 +11,7 @@
    d'une série à la suivante, plancher 20 kg, échauffement et test
    inchangés, une échelle garde une seule charge. Les 8 autres cycles et les
    anciens restent exactement leur gabarit.
-   v201 : les 16 cycles par famille C21 à C36 (FAMILY_CYCLE_IDS) : 7 semaines, S6 seule allégée et sous
+   v201, v211 : les 30 cycles par famille C21 à C50 (FAMILY_CYCLE_IDS) : 7 semaines, S6 seule allégée et sous
    65 %, S7 test séparé standard, % max strictement croissant de S1 à S5, structure différente d'une semaine
    à l'autre (S1 à S5 deux à deux), pas de montée automatique, familles valides, chaque famille couverte, et
    gel de C1 à C20 et des anciens cycles (outils/gel-cycles.json). */
@@ -72,8 +72,13 @@ function verifierNouveau(id, semaines, problemes) {
   });
 }
 
-/* v201 : cycles par famille C21 à C36 */
-const FAMILLES_ATTENDUES = { squat: ['C21', 'C22', 'C31'], tirage: ['C23', 'C24', 'C32'], epaule: ['C25', 'C26', 'C33'], arrache: ['C27', 'C28', 'C34'], jete: ['C29', 'C35'], developpe: ['C30', 'C36'] };
+/* v201 : cycles par famille C21 à C36, v211 : C21 à C50 */
+const FAMILLES_ATTENDUES = { squat: ['C21', 'C22', 'C31', 'C37', 'C38'], tirage: ['C23', 'C24', 'C32', 'C39', 'C40'], epaule: ['C25', 'C26', 'C33', 'C41', 'C42'], arrache: ['C27', 'C28', 'C34', 'C43', 'C44'], jete: ['C29', 'C35', 'C45', 'C46', 'C47'], developpe: ['C30', 'C36', 'C48', 'C49', 'C50'] };
+/* v211 : épaulé, arraché et jeté (mouvements techniques) : 90 % et 5 reps au plus sur C37 à C50 ; repos
+   conformes ; garde-fou de charge de C37 à C50 (au plus 10 séries, 6 à plus de 80 %) */
+const TECHNIQUES = ['epaule', 'arrache', 'jete'];
+const REPOS_VALIDES = [60, 75, 90, 120, 150, 180];
+const IDS_V211 = ['C37', 'C38', 'C39', 'C40', 'C41', 'C42', 'C43', 'C44', 'C45', 'C46', 'C47', 'C48', 'C49', 'C50'];
 const TEST_STANDARD = [[5, 40], [3, 60], [1, 75], [1, 85], [1, 92], [1, 97], [1, 100]];
 function maxTravail(w) { return Math.max.apply(null, w.sets.filter(function (s) { return !s.warmup; }).map(function (s) { return s.percent; })); }
 /* structure d'une semaine : suite des reps et forme de la suite des % (hausse, baisse, égal) */
@@ -104,6 +109,26 @@ function verifierFamille(id, semaines, problemes) {
       if (s.percent > 95) problemes.push('semaine ' + w.week + ' : ' + s.percent + ' % au dessus de 95');
       if (s.reps > 8) problemes.push('semaine ' + w.week + ' : ' + s.reps + ' reps au dessus de 8');
     });
+  });
+  if (IDS_V211.indexOf(id) !== -1) {
+    const technique = meta && TECHNIQUES.indexOf(meta.familles[0]) !== -1;
+    semaines.slice(0, 6).forEach(function (w) {
+      if (technique) w.sets.forEach(function (s) {
+        if (s.percent > 90) problemes.push('semaine ' + w.week + ' : ' + s.percent + ' % au dessus de 90 sur un mouvement technique');
+        if (s.reps > 5) problemes.push('semaine ' + w.week + ' : ' + s.reps + ' reps au dessus de 5 sur un mouvement technique');
+      });
+      if (w.sets.length > 10) problemes.push('semaine ' + w.week + ' : ' + w.sets.length + ' séries (10 au plus)');
+      if (w.sets.filter(function (s) { return s.percent > 80; }).length > 6) problemes.push('semaine ' + w.week + ' : plus de 6 séries à plus de 80 %');
+    });
+    if (technique && !/rep en réserve/.test(meta.explication)) problemes.push('explication sans la consigne "rep en réserve" (mouvement technique)');
+  }
+  semaines.slice(0, 6).forEach(function (w) {
+    const emom = /^EMOM/.test(w.phase);
+    if (REPOS_VALIDES.indexOf(w.restSeconds) === -1) problemes.push('semaine ' + w.week + ' : repos ' + w.restSeconds + ' s inconnu');
+    if (emom !== !!w.timed) problemes.push('semaine ' + w.week + ' : EMOM et chronométrage incohérents');
+    if (emom && w.restSeconds !== 60) problemes.push('semaine ' + w.week + ' : EMOM à ' + w.restSeconds + ' s au lieu de 60');
+    if (w.deload && w.restSeconds > 120) problemes.push('semaine ' + w.week + ' : allégée avec ' + w.restSeconds + ' s de repos');
+    if (!emom && maxTravail(w) >= 85 && w.restSeconds < 150) problemes.push('semaine ' + w.week + ' : ' + maxTravail(w) + ' % avec seulement ' + w.restSeconds + ' s de repos');
   });
   const vues = {};
   travail.forEach(function (w) {
@@ -166,10 +191,20 @@ ANCIENS.concat(NEW_CYCLE_IDS, FAMILY_CYCLE_IDS).forEach(function (id) {
 const MONTEE_ATTENDUE = ['C1', 'C2', 'C3', 'C4', 'C6', 'C7', 'C10', 'C11', 'C12', 'C16', 'C20'];
 if (RAMP_CYCLE_IDS.join() !== MONTEE_ATTENDUE.join()) { console.log('ERREUR cycles à montée : ' + RAMP_CYCLE_IDS.join(', ') + ' au lieu de ' + MONTEE_ATTENDUE.join(', ')); erreurs++; }
 if (NEW_CYCLE_IDS.length !== 20) { console.log('ERREUR ' + NEW_CYCLE_IDS.length + ' cycles dans le tirage au lieu de 20'); erreurs++; }
-if (FAMILY_CYCLE_IDS.length !== 16 || FAMILY_CYCLE_IDS.join() !== 'C21,C22,C23,C24,C25,C26,C27,C28,C29,C30,C31,C32,C33,C34,C35,C36') { console.log('ERREUR ' + FAMILY_CYCLE_IDS.length + ' cycles par famille au lieu de C21 à C36'); erreurs++; }
+if (FAMILY_CYCLE_IDS.length !== 30 || FAMILY_CYCLE_IDS.join() !== Array.from({ length: 30 }, function (_, i) { return 'C' + (21 + i); }).join()) { console.log('ERREUR ' + FAMILY_CYCLE_IDS.length + ' cycles par famille au lieu de C21 à C50'); erreurs++; }
 Object.keys(FAMILLES_ATTENDUES).forEach(function (f) {
   const trouves = FAMILY_CYCLE_IDS.filter(function (id) { return CYCLE_META[id] && CYCLE_META[id].familles && CYCLE_META[id].familles[0] === f; });
   if (trouves.join() !== FAMILLES_ATTENDUES[f].join()) { console.log('ERREUR famille ' + f + ' : ' + trouves.join() + ' au lieu de ' + FAMILLES_ATTENDUES[f].join()); erreurs++; }
+});
+/* v211 : aucun cycle identique (séries des 6 premières semaines) à un autre de sa famille */
+Object.keys(FAMILLES_ATTENDUES).forEach(function (f) {
+  const ids = FAMILLES_ATTENDUES[f];
+  ids.forEach(function (a, i) {
+    ids.slice(i + 1).forEach(function (b) {
+      const cle = function (id) { return JSON.stringify(FORCE_CYCLES[id].slice(0, 6).map(function (w) { return w.sets.map(function (s) { return [s.reps, s.percent]; }); })); };
+      if (cle(a) === cle(b)) { console.log('ERREUR ' + a + ' et ' + b + ' sont identiques (famille ' + f + ')'); erreurs++; }
+    });
+  });
 });
 /* gel : C1 à C20 (gabarit, nom, type, explication) et anciens cycles inchangés depuis outils/gel-cycles.json */
 (function () {

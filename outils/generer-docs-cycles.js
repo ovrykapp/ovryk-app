@@ -28,7 +28,7 @@ NEW_CYCLE_IDS.forEach(function (id) {
     md += '| ' + w.week + ' | ' + w.phase + ' | ' + resume(w.sets) + ' | ' + (w.timed ? 'chronométré' : w.restSeconds + ' s') + ' |\n';
   });
 });
-md += '\n# Les 16 cycles par famille (C21 à C36)\n\n' +
+md += '\n# Les 30 cycles par famille (C21 à C50)\n\n' +
   'Tirés au sort seulement pour les mouvements de leur famille (Squat, Tirage, Épaulé, Arraché, Jeté, Développé) ; les autres mouvements restent sur C1 à C20. 7 semaines : 5 semaines de construction, S6 allégée, S7 test 1RM séparé. Les cycles C1 à C20 restent disponibles en choix manuel.\n' +
   CYCLE_FAMILIES.map(function (f) { return '\n* ' + f.label + ' : ' + FAMILY_CYCLE_IDS.filter(function (id) { return CYCLE_META[id].familles[0] === f.key; }).join(', ') + ' (' + f.ids.length + ' mouvements)'; }).join('') + '\n';
 FAMILY_CYCLE_IDS.forEach(function (id) {

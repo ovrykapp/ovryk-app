@@ -1,4 +1,4 @@
-/* Écrit docs/CYCLES-KILOS.md : les cycles C21 à C36 en kilos pour les 1RM d'un export (par défaut
+/* Écrit docs/CYCLES-KILOS.md : les cycles C21 à C50 en kilos pour les 1RM d'un export (par défaut
    backups/ovryk-export-2026-12-03.json). Un 1RM absent reste en pourcentages ; un 1RM incohérent avec
    un autre mouvement est signalé par (!) : ses charges ne sont pas fiables.
    Usage : node outils/generer-kilos-cycles.js [export.json] */
@@ -32,7 +32,7 @@ function resume(sets, rmv) {
   });
   return g.map(function (x) { return (x.n > 1 ? x.n + 'x' : '') + x.reps + ' à ' + fr(x.v) + (rmv ? ' kg' : ' %'); }).join(', ');
 }
-let md = '# Cycles C21 à C36 en kilos\n\nFichier généré par outils/generer-kilos-cycles.js à partir de ' + path.basename(fichier) + ' : ne pas modifier à la main.\n' +
+let md = '# Cycles C21 à C50 en kilos\n\nFichier généré par outils/generer-kilos-cycles.js à partir de ' + path.basename(fichier) + ' : ne pas modifier à la main.\n' +
   'Charges arrondies à 2,5 kg (grille de base, sans Disques du jour). Un 1RM absent reste en pourcentages. **(!)** : 1RM en contradiction avec un autre mouvement, charges à ne pas lire comme fiables.\n' +
   'La semaine 7 (test 1RM séparé) est la même pour tous les cycles : 5 à 40 %, 3 à 60 %, 1 à 75, 85, 92, 97 et 100 %.\n\n## 1RM utilisés\n\n| Mouvement | 1RM | Remarque |\n|---|---|---|\n';
 CYCLE_FAMILIES.forEach(function (f) {

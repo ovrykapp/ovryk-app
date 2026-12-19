@@ -1,4 +1,4 @@
-/* Exporte les 20 cycles du tirage (C1 à C20, v161), les 16 cycles par famille (C21 à C36, v201) puis les 12 anciens cycles génériques de index.html vers data/cycles_generiques.json.
+/* Exporte les 20 cycles du tirage (C1 à C20, v161), les 30 cycles par famille (C21 à C50, v201 et v211) puis les 12 anciens cycles génériques de index.html vers data/cycles_generiques.json.
    Usage : node outils/exporter-cycles-json.js
    Le fichier est généré : la source de vérité reste FORCE_CYCLES dans index.html. */
 const fs = require('fs');

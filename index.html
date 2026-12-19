@@ -6366,7 +6366,7 @@
           </div>
           <div class="new-routine-choice-text">
             <span class="new-routine-choice-title">Tirer mes cycles au sort</span>
-            <p class="new-routine-choice-desc">Choisis tes mouvements, l'app tire un cycle parmi les 17 pour chacun.</p>
+            <p class="new-routine-choice-desc">Choisis tes mouvements, l'app tire un cycle adapté à chacun.</p>
           </div>
         </button>
 
@@ -6710,7 +6710,7 @@
       <span class="fullscreen-page-action" aria-hidden="true"></span>
     </div>
     <div class="fullscreen-page-body">
-      <p class="activate-cycles-intro">Choisis un mouvement. L'app tire un cycle parmi les 17 et te le montre avant de l'enregistrer.</p>
+      <p class="activate-cycles-intro">Choisis un mouvement. L'app tire un cycle adapté à ce mouvement et te le montre avant de l'enregistrer.</p>
       <div id="new-cycle-list"></div>
       <p class="cycles-note" id="new-cycle-unavailable" hidden></p>
     </div>
@@ -6723,7 +6723,7 @@
       <span class="fullscreen-page-action" aria-hidden="true"></span>
     </div>
     <div class="fullscreen-page-body">
-      <p class="activate-cycles-intro">Choisis tes mouvements et leur 1RM. L'app tire un cycle parmi les 17 pour chacun.</p>
+      <p class="activate-cycles-intro">Choisis tes mouvements et leur 1RM. L'app tire un cycle adapté à chacun.</p>
       <div id="activate-cycles-list"></div>
       <button type="button" id="activate-cycles-draw-btn" class="btn-primary" disabled>Tirer mes cycles</button>
       <div id="activate-cycles-orphans" class="activate-cycles-orphans" hidden></div>
@@ -7586,7 +7586,7 @@
   });
 
   /* ============================================================
-     v201 : 16 cycles C21 à C36, tirés par FAMILLE de mouvements
+     v201 : 16 cycles C21 à C36 (14 de plus, C37 à C50, en v211), tirés par FAMILLE de mouvements
      (CYCLE_META[id].familles, voir tirerProchainCycle). Chaque cycle fait
      7 semaines : 5 semaines de construction à structure et % max
      croissants, S6 allégée, S7 test 1RM séparé identique aux autres.
@@ -7602,7 +7602,8 @@
     return mkWeek(n, ((o && o.deload) ? 'Allégée ' : '') + phase, sets, o);
   }
   var FAMILY_CYCLE_IDS = ['C21', 'C22', 'C23', 'C24', 'C25', 'C26', 'C27', 'C28', 'C29', 'C30',
-    'C31', 'C32', 'C33', 'C34', 'C35', 'C36'];
+    'C31', 'C32', 'C33', 'C34', 'C35', 'C36', 'C37', 'C38', 'C39', 'C40', 'C41', 'C42', 'C43', 'C44',
+    'C45', 'C46', 'C47', 'C48', 'C49', 'C50'];
   var CYCLE_FAMILY_KEYS = ['squat', 'tirage', 'epaule', 'arrache', 'jete', 'developpe'];
   /* familles de cycles (séparées des familles du tirage de mouvement) */
   var CYCLE_FAMILIES = [
@@ -7923,6 +7924,143 @@
     C36: famMeta('Volume', ['developpe'], 'Séries de 6, de 4 puis de 3, un triple lourd suivi de séries de 5, puis 85 et 90 % suivis de triples. Repos longs.')
   });
 
+  /* v211 : 14 cycles de plus par famille, C37 à C50 (Squat D, E ; Tirage D, E ;
+     Épaulé D, E ; Arraché D, E ; Jeté C, D, E ; Développé C, D, E). Mêmes règles
+     que C21 à C36 ; épaulé, arraché et jeté : 90 % et 5 reps au plus. Tableaux
+     validés dans docs/CYCLES-NOUVEAUX.md. Les 37 cycles figés ne sont pas touchés. */
+  Object.assign(FORCE_CYCLES, {
+    C37: [gw(1, '4x6 à 62 %, tempo 3 s en descente', [[4, 6, 62]], { rest: 120 }),
+      gw(2, 'Escalier 5, 5, 3, 3 à 62, 66, 70, 70 %', [[1, 5, 62], [1, 5, 66], [2, 3, 70]], { rest: 120 }),
+      gw(3, '5x3 à 77 %, pause 2 s en bas', [[5, 3, 77]], { rest: 150 }),
+      gw(4, 'Top set 2 à 85 % puis 4x3 à 75 %', [[1, 2, 85], [4, 3, 75]], { rest: 180 }),
+      gw(5, 'Singles à 88 et 91 % puis 3x2 à 82 %', [[1, 1, 88], [1, 1, 91], [3, 2, 82]], { rest: 180 }),
+      gw(6, '3x4 à 62 %', [[3, 4, 62]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C38: [gw(1, '6x4 à 62 %', [[6, 4, 62]], { rest: 120 }),
+      gw(2, '4 clusters de 3 reps à 72 % (15 s entre les reps)', [[4, 3, 72]], { rest: 150 }),
+      gw(3, 'Pyramide descendante 2, 3, 4, 5 à 80, 76, 72, 68 %', [[1, 2, 80], [1, 3, 76], [1, 4, 72], [1, 5, 68]], { rest: 150 }),
+      gw(4, 'Singles à 80, 84, 87 % puis 3x3 à 75 %', [[1, 1, 80], [1, 1, 84], [1, 1, 87], [3, 3, 75]], { rest: 180 }),
+      gw(5, 'Singles à 85, 90, 92 % puis 1x4 à 75 %', [[1, 1, 85], [1, 1, 90], [1, 1, 92], [1, 4, 75]], { rest: 180 }),
+      gw(6, '3x4 à 60 %', [[3, 4, 60]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C39: [gw(1, '3x6 à 62 %, départ arrêté au sol', [[3, 6, 62]], { rest: 90 }),
+      gw(2, '1x5 à 70 % puis 3x5 à 62 %', [[1, 5, 70], [3, 5, 62]], { rest: 120 }),
+      gw(3, '6x1 à 77 %, départ arrêté au sol', [[6, 1, 77]], { rest: 150 }),
+      gw(4, '2 vagues 3, 2 à 72, 80 % puis 76, 84 %', [[1, 3, 72], [1, 2, 80], [1, 3, 76], [1, 2, 84]], { rest: 180 }),
+      gw(5, 'Singles à 85, 88, 91 % puis 2x3 à 78 %', [[1, 1, 85], [1, 1, 88], [1, 1, 91], [2, 3, 78]], { rest: 180 }),
+      gw(6, '3x4 à 60 %', [[3, 4, 60]], { rest: 120, deload: true }),
+      mkTestSeparate(7)],
+    C40: [gw(1, '4x8 à 60 %', [[4, 8, 60]], { rest: 90 }),
+      gw(2, '6x4 à 68 %', [[6, 4, 68]], { rest: 120 }),
+      gw(3, 'Pyramide 6, 5, 4, 3 à 64, 68, 72, 76 %', [[1, 6, 64], [1, 5, 68], [1, 4, 72], [1, 3, 76]], { rest: 150 }),
+      gw(4, '5x2 à 83 % puis 1x6 à 65 %', [[5, 2, 83], [1, 6, 65]], { rest: 180 }),
+      gw(5, '1 à 90 % puis 4x2 à 80 %', [[1, 1, 90], [4, 2, 80]], { rest: 180 }),
+      gw(6, '3x5 à 60 %', [[3, 5, 60]], { rest: 120, deload: true }),
+      mkTestSeparate(7)],
+    C41: [gw(1, '4x3 à 60 %, départ au dessus du genou', [[4, 3, 60]], { rest: 90 }),
+      gw(2, 'Escalier 3, 2, 2, 2 à 62, 66, 68, 68 %', [[1, 3, 62], [1, 2, 66], [2, 2, 68]], { rest: 90 }),
+      gw(3, 'EMOM 6 min, 2 reps à 72 %', [[6, 2, 72]], { timed: true, rest: 60 }),
+      gw(4, '5x1 à 80 %, pause 2 s au dessus du genou', [[5, 1, 80]], { rest: 120 }),
+      gw(5, 'Singles à 78, 83, 86, 88 % puis 1x2 à 80 %', [[1, 1, 78], [1, 1, 83], [1, 1, 86], [1, 1, 88], [1, 2, 80]], { rest: 150 }),
+      gw(6, '3x3 à 58 %', [[3, 3, 58]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C42: [gw(1, '3x4 à 60 %, tirage lent', [[3, 4, 60]], { rest: 90 }),
+      gw(2, '3 vagues 3, 2 à 66, 70 %', [[3, 3, 66], [3, 2, 70]], { rest: 120 }),
+      gw(3, '5x2 à 76 %', [[5, 2, 76]], { rest: 120 }),
+      gw(4, '1x2 à 82 % puis 3x1 à 78 %', [[1, 2, 82], [3, 1, 78]], { rest: 120 }),
+      gw(5, 'Singles à 82, 86, 90 % puis 3x2 à 75 %', [[1, 1, 82], [1, 1, 86], [1, 1, 90], [3, 2, 75]], { rest: 150 }),
+      gw(6, '4x2 à 60 %', [[4, 2, 60]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C43: [gw(1, '6x2 à 56 %, tenue 3 s à la réception', [[6, 2, 56]], { rest: 90 }),
+      gw(2, '4x3 à 64 %, départ au dessus du genou', [[4, 3, 64]], { rest: 90 }),
+      gw(3, '2 vagues 2, 1, 1 à 66, 70, 74 %', [[2, 2, 66], [2, 1, 70], [2, 1, 74]], { rest: 120 }),
+      gw(4, 'Singles à 72, 76, 80 % puis 2x2 à 70 %', [[1, 1, 72], [1, 1, 76], [1, 1, 80], [2, 2, 70]], { rest: 120 }),
+      gw(5, 'Singles à 80, 84, 88 % puis 3x1 à 82 %', [[1, 1, 80], [1, 1, 84], [1, 1, 88], [3, 1, 82]], { rest: 150 }),
+      gw(6, '3x2 à 58 %', [[3, 2, 58]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C44: [gw(1, '5 complexes (1 tirage + 1 arraché, 2 reps) à 58 %', [[5, 2, 58]], { rest: 90 }),
+      gw(2, '3x3 à 64 %, départ sous le genou', [[3, 3, 64]], { rest: 90 }),
+      gw(3, '6x1 à 72 %, tenue 2 s à la réception', [[6, 1, 72]], { rest: 75 }),
+      gw(4, '3x2 à 76 % puis 2x1 à 80 %', [[3, 2, 76], [2, 1, 80]], { rest: 120 }),
+      gw(5, 'Singles à 80, 85, 88 % puis 2x2 à 78 %', [[1, 1, 80], [1, 1, 85], [1, 1, 88], [2, 2, 78]], { rest: 150 }),
+      gw(6, '3x3 à 56 %', [[3, 3, 56]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C45: [gw(1, '4x4 à 60 %, dip lent 2 s', [[4, 4, 60]], { rest: 90 }),
+      gw(2, 'Escalier 3, 3, 2, 2 à 62, 66, 68, 68 %', [[1, 3, 62], [1, 3, 66], [2, 2, 68]], { rest: 90 }),
+      gw(3, 'EMOM 8 min, 1 rep à 74 %', [[8, 1, 74]], { timed: true, rest: 60 }),
+      gw(4, '4x2 à 76 % puis 2x1 à 80 %', [[4, 2, 76], [2, 1, 80]], { rest: 120 }),
+      gw(5, 'Singles à 82, 86, 88 % puis 2x2 à 78 %', [[1, 1, 82], [1, 1, 86], [1, 1, 88], [2, 2, 78]], { rest: 150 }),
+      gw(6, '3x3 à 58 %', [[3, 3, 58]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C46: [gw(1, '3x5 à 62 %', [[3, 5, 62]], { rest: 90 }),
+      gw(2, '5x2 à 70 %, tenue 3 s au dessus de la tête', [[5, 2, 70]], { rest: 90 }),
+      gw(3, 'Pyramide 3, 2, 1, 1 à 66, 72, 76, 76 %', [[1, 3, 66], [1, 2, 72], [2, 1, 76]], { rest: 120 }),
+      gw(4, '3 vagues 2, 1 à 74, 82 %', [[3, 2, 74], [3, 1, 82]], { rest: 150 }),
+      gw(5, '1 à 90 % puis 4x1 à 80 %', [[1, 1, 90], [4, 1, 80]], { rest: 180 }),
+      gw(6, '4x2 à 58 %', [[4, 2, 58]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C47: [gw(1, '3x4 à 58 %', [[3, 4, 58]], { rest: 90 }),
+      gw(2, 'Dégressif 3 à 66, 64, 62 %', [[1, 3, 66], [1, 3, 64], [1, 3, 62]], { rest: 90 }),
+      gw(3, '4x2 à 72 % puis 2x1 à 68 %', [[4, 2, 72], [2, 1, 68]], { rest: 120 }),
+      gw(4, '5x1 à 80 %', [[5, 1, 80]], { rest: 120 }),
+      gw(5, 'Singles à 78, 83, 87 % puis 2x2 à 80 %', [[1, 1, 78], [1, 1, 83], [1, 1, 87], [2, 2, 80]], { rest: 150 }),
+      gw(6, '3x2 à 58 %', [[3, 2, 58]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C48: [gw(1, '5x8 à 58 %', [[5, 8, 58]], { rest: 90 }),
+      gw(2, '6x5 à 66 %', [[6, 5, 66]], { rest: 120 }),
+      gw(3, 'Pyramide 6, 5, 4, 3 à 62, 66, 70, 74 %', [[1, 6, 62], [1, 5, 66], [1, 4, 70], [1, 3, 74]], { rest: 120 }),
+      gw(4, '4x3 à 80 % puis 1x8 à 62 %', [[4, 3, 80], [1, 8, 62]], { rest: 150 }),
+      gw(5, '1 à 88 % puis 4x2 à 80 %', [[1, 1, 88], [4, 2, 80]], { rest: 180 }),
+      gw(6, '3x6 à 58 %', [[3, 6, 58]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C49: [gw(1, '5x5 à 60 %, pause 1 s en bas', [[5, 5, 60]], { rest: 90 }),
+      gw(2, '6x3 à 68 %, tempo 3 s en descente', [[6, 3, 68]], { rest: 120 }),
+      gw(3, '5 clusters de 2 reps à 75 % (10 s entre les reps)', [[5, 2, 75]], { rest: 120 }),
+      gw(4, '2 vagues 3, 2, 1 à 72, 78, 82 %', [[2, 3, 72], [2, 2, 78], [2, 1, 82]], { rest: 120 }),
+      gw(5, 'Singles à 84, 88, 90 % puis 2x3 à 76 %', [[1, 1, 84], [1, 1, 88], [1, 1, 90], [2, 3, 76]], { rest: 150 }),
+      gw(6, '4x3 à 58 %', [[4, 3, 58]], { rest: 90, deload: true }),
+      mkTestSeparate(7)],
+    C50: [gw(1, '3x6 à 62 %', [[3, 6, 62]], { rest: 90 }),
+      gw(2, 'EMOM 6 min, 3 reps à 70 %', [[6, 3, 70]], { timed: true, rest: 60 }),
+      gw(3, '6x2 à 78 %', [[6, 2, 78]], { rest: 120 }),
+      gw(4, '3x2 à 85 % puis 1x5 à 70 %', [[3, 2, 85], [1, 5, 70]], { rest: 150 }),
+      gw(5, 'Singles à 85, 88, 90 % puis 3x3 à 78 %', [[1, 1, 85], [1, 1, 88], [1, 1, 90], [3, 3, 78]], { rest: 150 }),
+      gw(6, '3x4 à 60 %', [[3, 4, 60]], { rest: 90, deload: true }),
+      mkTestSeparate(7)]
+  });
+  Object.assign(CYCLE_NAMES, {
+    C37: 'Squat D, escalier et top set',
+    C38: 'Squat E, clusters puis singles',
+    C39: 'Tirage D, départ arrêté et dégressif',
+    C40: 'Tirage E, volume et pics',
+    C41: 'Épaulé D, genou, EMOM et singles',
+    C42: 'Épaulé E, vagues et singles',
+    C43: 'Arraché D, tenue, vagues et singles',
+    C44: 'Arraché E, complexes et singles',
+    C45: 'Jeté C, dip lent, EMOM et singles',
+    C46: 'Jeté D, tenue et pyramide',
+    C47: 'Jeté E, dégressif et singles',
+    C48: 'Développé C, volume et dégressif',
+    C49: 'Développé D, pause, clusters et singles',
+    C50: 'Développé E, EMOM, force et singles'
+  });
+  Object.assign(CYCLE_META, {
+    C37: famMeta('Mixte', ['squat'], 'Cinq semaines qui changent de format : séries de 6 en tempo lent, escalier 5, 5, 3, 3, séries de 3 avec pause en bas, un top set de 2 suivi de séries de 3 plus légères, puis deux singles lourds avec des doubles. Le pourcentage max monte chaque semaine.'),
+    C38: famMeta('Intensité', ['squat'], 'Séries de 4 en volume, clusters de 3 reps, pyramide descendante (la charge baisse quand les reps montent), singles puis triples, et un pic de trois singles lourds suivi d\'une série longue.'),
+    C39: famMeta('Mixte', ['tirage'], 'Séries de 6 avec départ arrêté au sol, série lourde suivie de séries dégressives, six singles à départ arrêté, deux vagues, puis trois singles lourds avec des triples plus légers.'),
+    C40: famMeta('Volume', ['tirage'], 'Du volume en séries de 8 puis de 4, une pyramide montante, des doubles lourds suivis d\'une série longue, et un single à 90 % avec des doubles.'),
+    C41: famMeta('Technique', ['epaule'], 'Départ au dessus du genou, escalier de doubles, EMOM de doubles, cinq singles avec pause, puis quatre singles croissants. Toujours une rep en réserve, jamais à l\'échec.'),
+    C42: famMeta('Mixte', ['epaule'], 'Séries de 4 avec tirage lent, trois vagues 3, 2, cinq doubles, un double suivi de trois singles, et trois singles croissants avec des doubles. Jamais plus de 90 %, toujours une rep en réserve.'),
+    C43: famMeta('Technique', ['arrache'], 'Doubles avec tenue à la réception, triples depuis le genou, deux vagues 2, 1, 1, singles croissants avec des doubles, puis six singles. Jamais plus de 90 %, toujours une rep en réserve.'),
+    C44: famMeta('Technique', ['arrache'], 'Complexes tirage puis arraché, triples depuis le dessous du genou, six singles avec tenue, doubles puis singles, et trois singles croissants avec des doubles. Jamais plus de 90 %, toujours une rep en réserve.'),
+    C45: famMeta('Technique', ['jete'], 'Séries de 4 avec dip lent, escalier, EMOM de singles, doubles puis singles, et singles croissants avec des doubles. Jamais plus de 90 %, toujours une rep en réserve.'),
+    C46: famMeta('Mixte', ['jete'], 'Triples en volume, doubles avec tenue au dessus de la tête, pyramide courte, trois vagues 2, 1, puis un single à 90 % avec des singles plus légers. Toujours une rep en réserve.'),
+    C47: famMeta('Mixte', ['jete'], 'Séries de 4, triples dégressifs, doubles suivis de singles, cinq singles, puis des singles croissants avec des doubles. Jamais plus de 90 %, toujours une rep en réserve.'),
+    C48: famMeta('Volume', ['developpe'], 'Du volume en séries de 8 puis de 5, une pyramide montante, des triples lourds suivis d\'une série longue, et un single à 88 % avec des doubles.'),
+    C49: famMeta('Technique', ['developpe'], 'Séries de 5 avec pause en bas, triples en tempo lent, clusters de doubles, deux vagues 3, 2, 1, et trois singles lourds avec des triples plus légers.'),
+    C50: famMeta('Intensité', ['developpe'], 'Séries de 6, EMOM de triples, six doubles, triples lourds suivis d\'une série de 5, et trois singles lourds avec des triples plus légers.')
+  });
+
   /* v162 : sur ces cycles la charge monte à chaque série (voir
      applyCycleRamp). La phase dit "jusqu'à P %" : P reste le % de la
      dernière série de travail. Le test n'est pas concerné. v163 : C19
@@ -8157,7 +8295,7 @@
 
   /* v201 : exerciseId (optionnel) : un mouvement d'une famille de cycles
      (CYCLE_FAMILIES : squat, tirage, épaulé, arraché, jeté, développé) ne
-     tire que parmi les cycles de sa famille (C21 à C36) ; les autres
+     tire que parmi les cycles de sa famille (C21 à C50) ; les autres
      mouvements et un appel sans mouvement tirent toujours dans C1 à C20.
      Le cycle qui vient de finir (cycleActuel, et cyclePrecedent s'il
      diffère) n'est jamais retiré tant qu'un autre cycle de la famille
@@ -8488,7 +8626,7 @@
     },
     /* imposedCycle (optionnel, lot 07) : utilisé par l'écran "Tirer mes
        cycles" qui a déjà tiré (et laissé relancer) le cycle avant validation
-       — sinon, tirage normal parmi les 17 (tirerProchainCycle). */
+       — sinon, tirage normal (tirerProchainCycle). */
     activateForceCycle: function (exerciseId, startingOneRM, imposedCycle) {
       var map = this.getForceCycles();
       var now = new Date().toISOString();
@@ -22918,7 +23056,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v210';
+  var APP_VERSION = 'v211';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
