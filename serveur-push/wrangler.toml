@@ -1,0 +1,25 @@
+# Serveur de notification de fin de repos (lot 1 de docs/PUSH.md).
+# Aucun secret ici : la clé privée VAPID et le secret des jetons sont rangés
+# directement dans les secrets Cloudflare par scripts/generer-cles-vapid.mjs.
+name = "ovryk-push"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# seule origine autorisée (CORS) : l'app, sans chemin
+ALLOWED_ORIGIN = "https://ovrykapp.github.io"
+# champ sub du jeton VAPID : une URL ou un mailto: (exigé par Apple, voir LISEZ-MOI.md)
+VAPID_SUBJECT = "https://ovrykapp.github.io/ovryk-app/"
+
+[[durable_objects.bindings]]
+name = "DEVICES"
+class_name = "Device"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+# l'offre gratuite n'accepte que les Durable Objects à stockage SQLite
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Device", "Limiter"]
