@@ -88,6 +88,9 @@ suite "push lot 2 (app minimale)" $PY $T/test_push_lot2.py index.html
 suite "push lot 3 (minuteur)" $PY $T/test_push_minuteur.py index.html
 suite "push lot 4 (finitions)" $PY $T/test_push_finitions.py index.html
 
+# échappement des textes saisis (point 2.11)
+suite "échappement HTML" $PY $T/test_escape_html.py index.html
+
 # comparaisons avec la référence
 suite "progrès (avant / après)" $PY $T/test_progres.py index.html "$REF" "$E1"
 suite "séance (avant / après)" $PY $T/avant_apres_seance.py "$REF" index.html "$E1"
