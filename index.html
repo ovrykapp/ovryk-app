@@ -7645,7 +7645,17 @@
     'C31', 'C32', 'C33', 'C34', 'C35', 'C36', 'C37', 'C38', 'C39', 'C40', 'C41', 'C42', 'C43', 'C44',
     'C45', 'C46', 'C47', 'C48', 'C49', 'C50'];
   var CYCLE_FAMILY_KEYS = ['squat', 'tirage', 'epaule', 'arrache', 'jete', 'developpe'];
-  /* familles de cycles (séparées des familles du tirage de mouvement) */
+  /* FAMILLES DE CYCLES : quel gabarit de cycle (C21 à C50) s'applique à quel mouvement.
+     Elles sont VOLONTAIREMENT différentes de MOVEMENT_FAMILIES (plus bas), qui
+     sert au tirage du mouvement suivant. Ne pas les fusionner ni les aligner :
+       - Clean Pull : famille Tirage ici (il se charge comme un tirage), mais
+         Épaulé dans MOVEMENT_FAMILIES (il entraîne l'épaulé) ;
+       - Overhead Squat : Squat ici, Arraché dans MOVEMENT_FAMILIES ;
+       - Jeté et Développé sont deux familles ici, une seule dans
+         MOVEMENT_FAMILIES ;
+       - pas de famille « Autres » ici : un mouvement hors liste n'a pas de
+         famille de cycles (findCycleFamilyKeyById renvoie null).
+     Utilisées par : findCycleFamilyKeyById, le choix du cycle d'un mouvement. */
   var CYCLE_FAMILIES = [
     { key: 'squat', label: 'Squat', ids: ['ex-back-squat', 'ex-front-squat', 'ex-zercher-squat', 'ex-overhead-squat'] },
     { key: 'tirage', label: 'Tirage', ids: ['ex-deadlift', 'ex-sumo-deadlift', 'ex-clean-pull'] },
@@ -11316,6 +11326,13 @@
      Les routines ne sont jamais touchées.
   ============================================================ */
 
+  /* FAMILLES DU TIRAGE DU MOUVEMENT SUIVANT : regroupent les mouvements par
+     zone musculaire pour pondérer le tirage (getMovementFamily). Elles sont
+     VOLONTAIREMENT différentes de CYCLE_FAMILIES (plus haut, familles des
+     cycles) : Clean Pull est classé Épaulé ici et Tirage là-bas, Overhead Squat
+     est classé Arraché ici et Squat là-bas, Jeté et Développé forment une seule
+     famille ici et deux là-bas, et « Autres » (dernière entrée, sans
+     mouvement) reçoit tout ce qui n'est dans aucune liste. Ne pas les fusionner. */
   var MOVEMENT_FAMILIES = [
     { key: 'squat', label: 'Squat', ids: ['ex-front-squat', 'ex-zercher-squat', 'ex-back-squat'] },
     { key: 'tirage', label: 'Tirage', ids: ['ex-deadlift', 'ex-sumo-deadlift'] },
