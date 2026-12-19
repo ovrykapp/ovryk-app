@@ -22,7 +22,7 @@ Ce qui n'a pas changé : le format des clés `ovryk.*`, les calculs de charge et
 
 * **Routines inaccessibles.** Aucun écran ne permet plus de les créer, modifier ou supprimer. Une routine existante reste dans les données et dans l'export. Une séance passée faite depuis une routine garde son bouton "Refaire cette séance" ; les autres se refont par leur mouvement.
 * **Fonctions de l'ancien onglet Exercices.** Recherche, filtres et liste complète ne sont plus à l'écran. L'ajout d'un exercice est dans Réglages, le 1RM et le départ du cycle dans la fiche du mouvement (Progrès). "Activer des cycles" en lot n'existe plus, seul "Nouveau cycle" (un mouvement à la fois) reste.
-* **Tests retirés.** Six tests qui pilotaient les écrans retirés sont dans `dossier-lots/tests/retires/` (voir `LISEZ-MOI.md`) : routines, programme, salle et équivalents, On Air, palier, carte "Au programme". Ils étaient déjà en échec avant l'étape 7. Les fonctions correspondantes ne sont plus couvertes par un test automatique.
+* **Tests retirés.** Six tests qui pilotaient les écrans retirés ont été supprimés ensuite (nettoyage groupé, ils restent dans l'historique git ; la note est dans `docs/TESTS-RETIRES.md`) : routines, programme, salle et équivalents, On Air, palier, carte "Au programme". Ils étaient déjà en échec avant l'étape 7. Les fonctions correspondantes ne sont plus couvertes par un test automatique.
 * **Données abîmées.** Le chantier "gardes de lecture" reste abandonné : 13 variantes de données abîmées peuvent encore faire planter le démarrage (risque accepté). Une seule garde a été ajoutée, dans `countSessionsForExercise`.
 * **Minuteur de repos.** Il n'est pas conservé après un rechargement de la page (comme avant). Mise à jour postérieure à la refonte : depuis v213 il survit au rechargement (clé temporaire `ovryk.restTimer`), et depuis v214 à v216 une alerte facultative écran verrouillé peut le doubler par un push (serveur Cloudflare à part, voir `docs/PUSH.md` et `docs/PUSH-LATENCY.md`).
 * **Purge muscu.** Au premier lancement, si l'appareil contient encore des exercices hors Lifting et que la purge n'a pas été faite, une confirmation s'affiche (déjà le cas sur `main`).
@@ -87,6 +87,6 @@ Ce qui ne change pas : clés `ovryk.*`, calculs de charge et de 1RM, `migrateSch
 
 Vérifications : 17 suites automatiques au vert (dont les 7 de restauration) (Chromium, 390 x 844) ; export du 03/12 chargé puis parcouru : les six clés sont identiques à celles produites par `main`, cycles C5 et C6, 10 séances et 5 routines intacts.
 
-Risques : voir `docs/REFONTE-RELEASE.md` (routines inaccessibles, six tests retirés dans `dossier-lots/tests/retires/`, rien vérifié sur iPhone).
+Risques : voir `docs/REFONTE-RELEASE.md` (routines inaccessibles, six tests retirés puis supprimés, voir `docs/TESTS-RETIRES.md`, rien vérifié sur iPhone).
 
 Avant de fusionner : export de l'app en ligne, aucune séance en cours, 2 rechargements sur le téléphone ensuite (checklist dans `docs/REFONTE-RELEASE.md`).
