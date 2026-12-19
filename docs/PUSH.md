@@ -180,6 +180,15 @@ Plan B si le lot 2 déçoit : ntfy (option b2), en un lot, ou simplement empêch
 
 Premier lot à coder : le lot 1 (serveur seul). Il n'exige de toi que la création du compte Cloudflare et le déploiement, et il peut être revu sans toucher à l'app.
 
+## 7. État de réalisation (mis à jour au lot 4)
+
+* Lot 1 (serveur, PR #17) : Worker et Durable Objects, CORS limité à `https://ovrykapp.github.io`, jeton d'appareil, limitation de débit, alarme de 60 minutes au plus, `sub` VAPID en URL https (exigence d'Apple), plus, au lot 4 : purge des appareils inactifs depuis 90 jours, TTL de 60 s, journal minimal, version 2.
+* Lot 2 (v214) : section Réglages « Alerte écran verrouillé », test de 30 secondes, gestionnaire push de `sw.js`, clé `ovryk.push` à part.
+* Lot 3 (v215) : le minuteur programme et annule l'alarme du serveur, annulation de dernière minute contre le doublon.
+* Lot 4 (v216) : révocation différée (`ovryk.pushRevoke`, trois essais puis abandon), états « À réactiver » et « Bloquée » cohérents après réinstallation, changement de permission iOS ou abonnement invalidé, diagnostic du retard (`docs/PUSH-LATENCY.md`).
+* Révocation : Désactiver (app et serveur, retenté hors ligne), Réinitialiser, 404 ou 410 d'Apple (appareil supprimé côté serveur), purge à 90 jours d'inactivité. Procédures de redéploiement, de révocation générale et de suppression du Worker : `serveur-push/LISEZ-MOI.md`.
+* Panne ou arrêt du service : l'app fonctionne comme avant (notification locale, son et vibration à l'écran), l'état de Réglages passe à « Serveur injoignable » sans message intrusif.
+
 ## Sources
 
 - [WebKit, Web Push for Web Apps on iOS and iPadOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
