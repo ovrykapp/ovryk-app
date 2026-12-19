@@ -18049,10 +18049,13 @@
   var PUSH_KEY = 'ovryk.push';
   var PUSH_SERVER_URL = 'https://ovryk-push.ovryk-app.workers.dev';
   var PUSH_PUBLIC_KEY = 'BBqxhTx7lQi5PVrh2OxpfiWIxv7lUQgXhU_fcIEABZAy3Yge2wp6D4F0B1-nw9mmNfOqzfI4zibz59Bp8ISU3EY';
+  var PUSH_REVOKE_KEY = 'ovryk.pushRevoke';
+  var PUSH_REVOKE_MAX_TRIES = 3;
   var PUSH_TIMEOUT_MS = 8000;
   var PUSH_TEST_DELAY_MS = 30000;
   var pushBusy = false;
   var pushUnreachable = false;
+  var pushSubMissing = false;
   var pushInfo = '';
 
   function readPushState() {
@@ -18063,12 +18066,55 @@
       return st && typeof st.token === 'string' && st.token ? st : null;
     } catch (err) { return null; }
   }
+  /* abonnement refusé ou perdu : on le garde pour le renouveler avec le même jeton, et on le dit dans Réglages */
+  function markPushInvalid() {
+    var st = readPushState();
+    if (st && !st.invalide) { st.invalide = true; savePushState(st); }
+  }
+  function pushNeedsReactivation(st) {
+    return !!st && (!!st.invalide || (pushSupported() && Notification.permission !== 'granted'));
+  }
   function savePushState(st) {
     try { localStorage.setItem(PUSH_KEY, JSON.stringify(st)); } catch (err) { /* stockage plein : l'alerte reste désactivée */ }
   }
   function clearPushState() {
     try { localStorage.removeItem(PUSH_KEY); } catch (err) { /* ignore */ }
   }
+  /* push, lot 4 : révocation différée. ovryk.pushRevoke = {token, essais} : un jeton dont le
+     serveur n'a pas encore été prévenu (Désactiver ou Réinitialiser hors ligne). Trois essais au
+     total (au démarrage, au retour au premier plan, au retour du réseau), puis la clé est
+     supprimée : le serveur nettoie de lui-même après 90 jours d'inactivité. Ne contient que le
+     jeton de l'appareil ; jamais exportée ni restaurée (hors DB_KEYS). */
+  var pushRevokeBusy = false;
+  function readPushRevoke() {
+    try {
+      var r = JSON.parse(localStorage.getItem(PUSH_REVOKE_KEY));
+      return r && typeof r.token === 'string' && r.token && typeof r.essais === 'number' ? r : null;
+    } catch (err) { return null; }
+  }
+  function writePushRevoke(r) {
+    try { localStorage.setItem(PUSH_REVOKE_KEY, JSON.stringify(r)); } catch (err) { /* ignore */ }
+  }
+  function clearPushRevoke() {
+    try { localStorage.removeItem(PUSH_REVOKE_KEY); } catch (err) { /* ignore */ }
+  }
+  function pushRevokeRetry() {
+    var r = readPushRevoke();
+    if (!r || pushRevokeBusy) return Promise.resolve();
+    if (navigator.onLine === false) return Promise.resolve();
+    pushRevokeBusy = true;
+    r.essais += 1;
+    writePushRevoke(r);
+    return pushCall('DELETE', '/device', r.token).then(function (res) {
+      /* 200 : fait. 401 : jeton déjà inconnu du serveur, rien à révoquer. */
+      if (!res.net && (res.status === 200 || res.status === 401)) clearPushRevoke();
+      else if (r.essais >= PUSH_REVOKE_MAX_TRIES) clearPushRevoke();
+    }).catch(function () { /* ignore */ }).then(function () { pushRevokeBusy = false; });
+  }
+  window.addEventListener('online', pushRevokeRetry);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'hidden') pushRevokeRetry(); });
+  window.addEventListener('pageshow', pushRevokeRetry);
+
   function pushSupported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
@@ -18144,7 +18190,10 @@
       /* abonnement oublié par le serveur (expiré, appareil supprimé) : on se réabonne, puis un seul nouvel essai */
       if ((r.status === 401 || r.status === 409) && !retried) {
         if (r.status === 401) clearPushState();
-        return pushSubscribeNow().then(function (res) { return res === 'ok' ? pushScheduleAt(finLe, true, keepalive) : res; });
+        return pushSubscribeNow().then(function (res) {
+          if (res === 'refus' || res === 'erreur') markPushInvalid();
+          return res === 'ok' ? pushScheduleAt(finLe, true, keepalive) : res;
+        });
       }
       return r.status >= 500 || r.status === 429 ? 'injoignable' : 'erreur';
     });
@@ -18154,7 +18203,10 @@
   function pushDisableNow() {
     var st = readPushState();
     clearPushState();
-    var p = st ? pushCall('DELETE', '/device', st.token) : Promise.resolve();
+    /* l'abonnement local part tout de suite ; si le serveur ne répond pas, la révocation est retentée plus tard */
+    var p = st ? pushCall('DELETE', '/device', st.token).then(function (res) {
+      if (res.net || !(res.status === 200 || res.status === 401)) writePushRevoke({ token: st.token, essais: 1 });
+    }) : Promise.resolve();
     return p.then(function () {
       if (!pushSupported()) return;
       return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
@@ -18172,36 +18224,45 @@
     var st = readPushState();
     var supported = pushSupported();
     var denied = supported && Notification.permission === 'denied';
+    var needs = pushNeedsReactivation(st);
     var text = 'Désactivée', note = '';
     if (!supported) {
       text = 'Indisponible';
       note = 'L’alerte écran verrouillé n’est disponible que depuis l’app installée sur l’écran d’accueil.';
     } else if (denied) {
       text = 'Bloquée';
-      note = 'Notifications bloquées pour Ovryk : active-les dans Réglages > Ovryk > Notifications.';
+      note = 'Les notifications sont bloquées pour Ovryk. Active-les dans Réglages > Ovryk > Notifications, puis reviens ici. Le minuteur continue de fonctionner sans alerte écran verrouillé.';
     } else if (pushUnreachable) {
       text = 'Serveur injoignable';
       note = 'L’alerte écran verrouillé est momentanément indisponible. Le minuteur et la notification locale fonctionnent comme avant.';
+    } else if (needs) {
+      text = 'À réactiver';
+      note = st.invalide
+        ? 'L’abonnement n’est plus valide. Touche Réactiver pour le renouveler.'
+        : 'L’autorisation de notification a été retirée ou modifiée. Touche Réactiver pour la redemander.';
     } else if (st) {
       text = 'Activée';
     }
     if (pushInfo && !pushUnreachable) note = pushInfo;
     statusEl.textContent = text;
-    toggleLabel.textContent = st ? 'Désactiver' : 'Activer';
+    toggleLabel.textContent = needs ? 'Réactiver' : (st ? 'Désactiver' : 'Activer');
     toggleBtn.hidden = !supported || denied;
-    testBtn.hidden = !st || !supported || denied;
+    testBtn.hidden = !st || needs || !supported || denied;
     toggleBtn.classList.toggle('is-busy', pushBusy);
     testBtn.classList.toggle('is-busy', pushBusy);
     noteEl.textContent = note;
     noteEl.hidden = !note;
-    /* l'abonnement du navigateur peut avoir disparu (iOS, désinstallation) : affichage seulement, rien n'est écrit */
-    if (st && supported && !denied) {
+    /* l'abonnement du navigateur peut avoir disparu (réinstallation, iOS) : affichage seulement, rien n'est écrit */
+    if (st && !needs && supported && !denied) {
       navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
         if (!sub && readPushState() && !pushBusy) {
-          statusEl.textContent = 'Désactivée';
-          toggleLabel.textContent = 'Activer';
+          statusEl.textContent = 'À réactiver';
+          toggleLabel.textContent = 'Réactiver';
           testBtn.hidden = true;
-        }
+          pushSubMissing = true;
+          noteEl.textContent = 'L’abonnement de cet appareil a disparu (réinstallation de l’app ?). Touche Réactiver pour le recréer.';
+          noteEl.hidden = false;
+        } else if (sub) { pushSubMissing = false; }
       }).catch(function () { /* ignore */ });
     }
   }
@@ -18227,8 +18288,13 @@
     var testBtn = document.getElementById('push-test-btn');
     if (!toggleBtn || !testBtn) return;
     toggleBtn.addEventListener('click', function () {
-      if (readPushState()) pushRun(function () { return pushDisableNow().then(function () { return 'ok'; }); }, '');
-      else pushRun(pushSubscribeNow, 'Alerte activée. Utilise « Tester dans 30 secondes » puis verrouille l’écran.');
+      var st = readPushState();
+      if (st && !pushNeedsReactivation(st) && !pushSubMissing) pushRun(function () { return pushDisableNow().then(function () { return 'ok'; }); }, '');
+      else pushRun(function () {
+        /* réactivation : on repart du même jeton (renouvellement), l'ancien état invalide est effacé par l'enregistrement */
+        pushSubMissing = false;
+        return pushSubscribeNow();
+      }, 'Alerte activée. Utilise « Tester dans 30 secondes » puis verrouille l’écran.');
     });
     testBtn.addEventListener('click', function () {
       pushRun(function () { return pushScheduleTest(); }, 'Test programmé : verrouille l’écran, la notification arrive dans 30 secondes.');
@@ -18261,7 +18327,8 @@
 
   function restPushActive() {
     try {
-      return !!readPushState() && pushSupported() && Notification.permission === 'granted' && getNotificationPrefs().repos !== false;   /* !== false : au démarrage les valeurs par défaut ne sont pas encore définies */
+      var st = readPushState();
+      return !!st && !st.invalide && pushSupported() && Notification.permission === 'granted' && getNotificationPrefs().repos !== false;   /* !== false : au démarrage les valeurs par défaut ne sont pas encore définies */
     } catch (err) { return false; }
   }
   function restPushCancelCall(keepalive) {
@@ -19158,6 +19225,7 @@
     showSeanceStart();
   }
   /* repos en cours avant un rechargement (ovryk.restTimer) */
+  pushRevokeRetry();
   resumeRestTimerFromStorage();
 
   /* ============================================================
@@ -23599,13 +23667,11 @@
     /* minuteur de repos en cours (état temporaire) */
     localStorage.removeItem('ovryk.restTimer');
     /* push, lot 2 : abonnement et jeton d'appareil (clé à part). Oubli
-       côté serveur au mieux (jeton seul, requête qui survit au rechargement). */
+       côté serveur : jeton seul, envoyé au redémarrage (ovryk.pushRevoke). */
     try {
       var pushRaw = localStorage.getItem('ovryk.push');
       var pushSt = pushRaw ? JSON.parse(pushRaw) : null;
-      if (pushSt && pushSt.token) {
-        fetch(PUSH_SERVER_URL + '/device', { method: 'DELETE', headers: { Authorization: 'Bearer ' + pushSt.token }, keepalive: true }).catch(function () {});
-      }
+      if (pushSt && pushSt.token) writePushRevoke({ token: pushSt.token, essais: 0 });   /* le DELETE part dès le redémarrage, avec les nouvelles tentatives si le réseau manque */
     } catch (err) { /* ignore */ }
     localStorage.removeItem('ovryk.push');
     /* plus de restauration interrompue à proposer après une
@@ -23667,7 +23733,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v215';
+  var APP_VERSION = 'v216';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
