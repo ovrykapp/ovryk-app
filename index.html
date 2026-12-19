@@ -11111,6 +11111,57 @@
     return OvrykDB.getExercises().filter(function (ex) { return isEligibleNextMovement(ex, finishedId); });
   }
 
+  /* règle de l'historique : un mouvement ne ressort qu'après deux AUTRES
+     mouvements différents dont un cycle a été terminé depuis le sien.
+     Source : historique_cycles de chaque cycle (date `fin` de chaque cycle
+     terminé), lue sans rien écrire. Un mouvement sans cycle terminé n'est
+     jamais écarté. Renvoie les mouvements triés du plus récemment terminé au
+     plus ancien : [{ id, last }]. */
+  function getFinishedMovementOrder() {
+    var cycles = OvrykDB.getForceCycles();
+    var order = [];
+    Object.keys(cycles).forEach(function (id) {
+      var history = cycles[id] && Array.isArray(cycles[id].historique_cycles) ? cycles[id].historique_cycles : [];
+      var last = -Infinity;
+      history.forEach(function (h) {
+        var t = h ? Date.parse(h.fin) : NaN;
+        if (!isNaN(t) && t > last) last = t;
+      });
+      if (last > -Infinity) order.push({ id: id, last: last });
+    });
+    order.sort(function (a, b) { return b.last - a.last; });
+    return order;
+  }
+  /* pool du tirage de mouvement avec la règle, repli en cascade :
+     niveau 0 = les deux derniers mouvements terminés écartés ; niveau 1 =
+     le dernier seulement ; niveau 2 = aucune exclusion de la règle. Le
+     mouvement qui finit reste exclu dans tous les cas (isEligibleNextMovement).
+     Jamais de pool vide tant que le pool de base ne l'est pas. Renvoie
+     { pool, level, excluded } : excluded = noms des mouvements éligibles
+     écartés par la règle au niveau retenu. */
+  function getRuledNextMovementPool(finishedId, alreadyDrawn) {
+    var drawn = alreadyDrawn || [];
+    var base = getNextMovementPool(finishedId).filter(function (ex) { return drawn.indexOf(ex.id) === -1; });
+    var order = getFinishedMovementOrder().map(function (o) { return o.id; });
+    for (var level = 0; level <= 2; level++) {
+      var banned = level === 0 ? order.slice(0, 2) : (level === 1 ? order.slice(0, 1) : []);
+      var pool = base.filter(function (ex) { return banned.indexOf(ex.id) === -1; });
+      if (pool.length > 0 || level === 2) {
+        return {
+          pool: pool,
+          level: level,
+          excluded: base.filter(function (ex) { return banned.indexOf(ex.id) !== -1; }).map(function (ex) { return ex.name; })
+        };
+      }
+    }
+  }
+  function describeNextMovementRule(rule) {
+    if (!rule) return '';
+    if (rule.level > 0) return 'Règle des deux derniers mouvements assouplie : pas assez d\'autres mouvements disponibles.';
+    if (rule.excluded.length) return 'Écarté par la règle des deux derniers mouvements : ' + rule.excluded.join(', ') + '.';
+    return '';
+  }
+
   /* pourquoi un mouvement Lifting n'est pas proposé (null s'il l'est) */
   function describeMovementUnavailable(exercise, finishedId) {
     if (exercise.id === finishedId) return 'vient de finir';
@@ -11328,11 +11379,11 @@
 
     /* tirage : mouvements déjà proposés dans ce tirage (jamais reproposés),
        proposition courante, nombre de "Retirer" */
-    var draw = { drawn: [], current: null, cycleId: null, retirerCount: 0, listOpen: false };
+    var draw = { drawn: [], current: null, cycleId: null, retirerCount: 0, listOpen: false, rule: null };
     var finishedCycleId = closed.cycle;
 
     function remainingPool() {
-      return getNextMovementPool(exerciseId).filter(function (ex) { return draw.drawn.indexOf(ex.id) === -1; });
+      return getRuledNextMovementPool(exerciseId, draw.drawn).pool;
     }
     function propose(ex) {
       draw.current = ex;
@@ -11340,8 +11391,9 @@
       draw.cycleId = tirerProchainCycle(closed.cycle, undefined, undefined, ex.id);
     }
     function pickNext() {
-      var picked = pickNextMovementFromPool(remainingPool(), getOccupiedZones(exerciseId));
-      if (picked) propose(picked.exercise);
+      var rule = getRuledNextMovementPool(exerciseId, draw.drawn);
+      var picked = pickNextMovementFromPool(rule.pool, getOccupiedZones(exerciseId));
+      if (picked) { draw.rule = rule; propose(picked.exercise); }
       else draw.current = null;
     }
 
@@ -11385,6 +11437,13 @@
           });
         });
         drawCard.appendChild(detailBtn);
+        var ruleText = describeNextMovementRule(draw.rule);
+        if (ruleText) {
+          var ruleNote = document.createElement('p');
+          ruleNote.className = 'cycle-end-note cycle-end-rule-note';
+          ruleNote.textContent = ruleText;
+          drawCard.appendChild(ruleNote);
+        }
       } else {
         var empty = document.createElement('p');
         empty.className = 'cycle-end-note cycle-end-move-empty';
@@ -22545,7 +22604,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v207';
+  var APP_VERSION = 'v209';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
