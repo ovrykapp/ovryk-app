@@ -10,8 +10,15 @@
    1RM : la dernière série garde le % du gabarit, les kg ne baissent jamais
    d'une série à la suivante, plancher 20 kg, échauffement et test
    inchangés, une échelle garde une seule charge. Les 8 autres cycles et les
-   anciens restent exactement leur gabarit. */
-const { FORCE_CYCLES, GENERIC_CYCLE_IDS, CYCLE_LETTERS, NEW_CYCLE_IDS, CYCLE_META, CYCLE_NAMES, RAMP_CYCLE_IDS, getCycleWeekAt, computeWeightFromPercent, shiftCycleSessionSets } = require('./extraire-cycles.js')();
+   anciens restent exactement leur gabarit.
+   v201 : les 16 cycles par famille C21 à C36 (FAMILY_CYCLE_IDS) : 7 semaines, S6 seule allégée et sous
+   65 %, S7 test séparé standard, % max strictement croissant de S1 à S5, structure différente d'une semaine
+   à l'autre (S1 à S5 deux à deux), pas de montée automatique, familles valides, chaque famille couverte, et
+   gel de C1 à C20 et des anciens cycles (outils/gel-cycles.json). */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { FORCE_CYCLES, GENERIC_CYCLE_IDS, CYCLE_LETTERS, NEW_CYCLE_IDS, FAMILY_CYCLE_IDS, CYCLE_FAMILIES, CYCLE_META, CYCLE_NAMES, RAMP_CYCLE_IDS, getCycleWeekAt, computeWeightFromPercent, shiftCycleSessionSets } = require('./extraire-cycles.js')();
 const ANCIENS = GENERIC_CYCLE_IDS.concat(CYCLE_LETTERS);
 const TYPES = ['Volume', 'Technique', 'Mixte', 'Intensité'];
 let erreurs = 0;
@@ -65,6 +72,54 @@ function verifierNouveau(id, semaines, problemes) {
   });
 }
 
+/* v201 : cycles par famille C21 à C36 */
+const FAMILLES_ATTENDUES = { squat: ['C21', 'C22', 'C31'], tirage: ['C23', 'C24', 'C32'], epaule: ['C25', 'C26', 'C33'], arrache: ['C27', 'C28', 'C34'], jete: ['C29', 'C35'], developpe: ['C30', 'C36'] };
+const TEST_STANDARD = [[5, 40], [3, 60], [1, 75], [1, 85], [1, 92], [1, 97], [1, 100]];
+function maxTravail(w) { return Math.max.apply(null, w.sets.filter(function (s) { return !s.warmup; }).map(function (s) { return s.percent; })); }
+/* structure d'une semaine : suite des reps et forme de la suite des % (hausse, baisse, égal) */
+function structure(w) {
+  const reps = w.sets.map(function (s) { return s.reps; }).join('-');
+  const forme = w.sets.slice(1).map(function (s, i) { return Math.sign(s.percent - w.sets[i].percent) > 0 ? '+' : (Math.sign(s.percent - w.sets[i].percent) < 0 ? '-' : '='); }).join('');
+  return reps + '|' + forme;
+}
+function verifierFamille(id, semaines, problemes) {
+  const meta = CYCLE_META[id];
+  if (!meta || TYPES.indexOf(meta.type) === -1) problemes.push('type absent ou inconnu');
+  if (!meta || !meta.explication) problemes.push('explication absente');
+  if (!meta || !Array.isArray(meta.familles) || meta.familles.length !== 1 || !CYCLE_FAMILIES.some(function (f) { return f.key === meta.familles[0]; })) problemes.push('famille absente ou inconnue');
+  else if ((FAMILLES_ATTENDUES[meta.familles[0]] || []).indexOf(id) === -1) problemes.push('famille ' + meta.familles[0] + ' inattendue pour ' + id);
+  if (meta && meta.montee) problemes.push('montée automatique interdite sur un cycle par famille');
+  if (RAMP_CYCLE_IDS.indexOf(id) !== -1) problemes.push('cycle par famille dans RAMP_CYCLE_IDS');
+  const textes = [CYCLE_NAMES[id], meta && meta.explication].concat(semaines.map(function (w) { return w.phase; }));
+  if (textes.some(function (t) { return /[–—]/.test(t || ''); })) problemes.push('tiret long ou moyen dans un texte');
+  if (semaines.length !== 7) { problemes.push('durée ' + semaines.length + ' au lieu de 7'); return; }
+  const deloads = semaines.filter(function (w) { return w.deload; }).map(function (w) { return w.week; });
+  if (deloads.join() !== '6') problemes.push('S6 doit être la seule allégée (' + deloads.join() + ')');
+  const test = semaines[6];
+  if (test.phase !== 'Test 1RM séparé' || !test.isTestWeek || JSON.stringify(test.sets.map(function (s) { return [s.reps, s.percent]; })) !== JSON.stringify(TEST_STANDARD)) problemes.push('S7 : test 1RM séparé standard attendu');
+  const travail = semaines.slice(0, 5);
+  travail.forEach(function (w, i) {
+    if (i > 0 && !(maxTravail(w) > maxTravail(travail[i - 1]))) problemes.push('% max non strictement croissant : S' + w.week + ' ' + maxTravail(w) + ' % après ' + maxTravail(travail[i - 1]) + ' %');
+    w.sets.forEach(function (s) {
+      if (s.percent > 95) problemes.push('semaine ' + w.week + ' : ' + s.percent + ' % au dessus de 95');
+      if (s.reps > 8) problemes.push('semaine ' + w.week + ' : ' + s.reps + ' reps au dessus de 8');
+    });
+  });
+  const vues = {};
+  travail.forEach(function (w) {
+    const st = structure(w);
+    if (vues[st]) problemes.push('S' + w.week + ' a la même structure que S' + vues[st]);
+    vues[st] = w.week;
+  });
+  if (!(maxTravail(semaines[5]) <= 65)) problemes.push('S6 allégée à ' + maxTravail(semaines[5]) + ' % : 65 % maximum');
+  if (!(maxTravail(semaines[5]) < maxTravail(semaines[4]))) problemes.push('S6 pas plus légère que S5');
+  semaines.forEach(function (w) {
+    w.sets.forEach(function (s) {
+      if (!(Math.round(100 * s.percent / 100 * 2) / 2 > 0)) problemes.push('semaine ' + w.week + ' : charge non calculable');
+    });
+  });
+}
+
 const UN_RM = [40, 70, 100, 137.5, 250];
 function verifierMontee(id, semaines, problemes) {
   const montee = RAMP_CYCLE_IDS.indexOf(id) !== -1;
@@ -98,11 +153,12 @@ function verifierMontee(id, semaines, problemes) {
   });
 }
 
-ANCIENS.concat(NEW_CYCLE_IDS).forEach(function (id) {
+ANCIENS.concat(NEW_CYCLE_IDS, FAMILY_CYCLE_IDS).forEach(function (id) {
   const semaines = FORCE_CYCLES[id];
   const problemes = [];
   verifierBase(id, semaines, problemes);
   if (NEW_CYCLE_IDS.indexOf(id) !== -1) verifierNouveau(id, semaines, problemes);
+  if (FAMILY_CYCLE_IDS.indexOf(id) !== -1) verifierFamille(id, semaines, problemes);
   verifierMontee(id, semaines, problemes);
   console.log((problemes.length ? 'ERREUR ' : 'ok     ') + 'cycle ' + id + ' (' + semaines.length + ' sem.) ' + CYCLE_NAMES[id] + (problemes.length ? ' : ' + problemes.join(', ') : ''));
   if (problemes.length) erreurs++;
@@ -110,6 +166,27 @@ ANCIENS.concat(NEW_CYCLE_IDS).forEach(function (id) {
 const MONTEE_ATTENDUE = ['C1', 'C2', 'C3', 'C4', 'C6', 'C7', 'C10', 'C11', 'C12', 'C16', 'C20'];
 if (RAMP_CYCLE_IDS.join() !== MONTEE_ATTENDUE.join()) { console.log('ERREUR cycles à montée : ' + RAMP_CYCLE_IDS.join(', ') + ' au lieu de ' + MONTEE_ATTENDUE.join(', ')); erreurs++; }
 if (NEW_CYCLE_IDS.length !== 20) { console.log('ERREUR ' + NEW_CYCLE_IDS.length + ' cycles dans le tirage au lieu de 20'); erreurs++; }
+if (FAMILY_CYCLE_IDS.length !== 16 || FAMILY_CYCLE_IDS.join() !== 'C21,C22,C23,C24,C25,C26,C27,C28,C29,C30,C31,C32,C33,C34,C35,C36') { console.log('ERREUR ' + FAMILY_CYCLE_IDS.length + ' cycles par famille au lieu de C21 à C36'); erreurs++; }
+Object.keys(FAMILLES_ATTENDUES).forEach(function (f) {
+  const trouves = FAMILY_CYCLE_IDS.filter(function (id) { return CYCLE_META[id] && CYCLE_META[id].familles && CYCLE_META[id].familles[0] === f; });
+  if (trouves.join() !== FAMILLES_ATTENDUES[f].join()) { console.log('ERREUR famille ' + f + ' : ' + trouves.join() + ' au lieu de ' + FAMILLES_ATTENDUES[f].join()); erreurs++; }
+});
+/* gel : C1 à C20 (gabarit, nom, type, explication) et anciens cycles inchangés depuis outils/gel-cycles.json */
+(function () {
+  const gel = JSON.parse(fs.readFileSync(path.join(__dirname, 'gel-cycles.json'), 'utf8')).empreintes;
+  const sha = function (v) { return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex'); };
+  let modifies = [];
+  Object.keys(gel).forEach(function (id) {
+    const nouveau = NEW_CYCLE_IDS.indexOf(id) !== -1;
+    const h = sha(nouveau
+      ? { semaines: FORCE_CYCLES[id], nom: CYCLE_NAMES[id], type: CYCLE_META[id].type, explication: CYCLE_META[id].explication, montee: !!CYCLE_META[id].montee }
+      : { semaines: FORCE_CYCLES[id] });
+    if (h !== gel[id]) modifies.push(id);
+  });
+  if (Object.keys(gel).length !== 37) { console.log('ERREUR gel : ' + Object.keys(gel).length + ' cycles au lieu de 37'); erreurs++; }
+  if (modifies.length) { console.log('ERREUR gel : cycles figés modifiés : ' + modifies.join(', ')); erreurs++; }
+  else console.log('ok     gel : les 37 cycles figés (1 à 12, A à E, C1 à C20) sont identiques à outils/gel-cycles.json');
+})();
 NEW_CYCLE_IDS.forEach(function (id) {
   if (ANCIENS.indexOf(id) !== -1) { console.log('ERREUR id ' + id + ' en collision avec un ancien cycle'); erreurs++; }
 });

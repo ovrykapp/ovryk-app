@@ -7552,6 +7552,173 @@
     C20: [nxWeek(1, 8, 2, 60), nxWeek(2, 8, 2, 63), nxWeek(3, 8, 2, 66), nxWeek(4, 5, 2, 58, DL), nxWeek(5, 8, 2, 69), nxWeek(6, 8, 2, 72), nxWeek(7, 6, 2, 75), mkTestEssais(8)]
   });
 
+  /* ============================================================
+     v201 : 16 cycles C21 à C36, tirés par FAMILLE de mouvements
+     (CYCLE_META[id].familles, voir tirerProchainCycle). Chaque cycle fait
+     7 semaines : 5 semaines de construction à structure et % max
+     croissants, S6 allégée, S7 test 1RM séparé identique aux autres.
+     Les % sont écrits série par série (aucune montée automatique) ; la
+     pause, le tempo, la tenue et l'EMOM sont décrits dans la phase, qui
+     s'affiche aussi en séance. Les semaines EMOM sont chronométrées
+     (timed, repos 60 s). Contrôlé par verifier-cycles.js.
+  ============================================================ */
+  /* groupes : [nombre de séries, reps, %] ; chaque groupe donne autant de séries identiques */
+  function gw(n, phase, groups, o) {
+    var sets = [];
+    groups.forEach(function (g) { sets = sets.concat(nx(g[0], g[1], g[2])); });
+    return mkWeek(n, ((o && o.deload) ? 'Allégée ' : '') + phase, sets, o);
+  }
+  var FAMILY_CYCLE_IDS = ['C21', 'C22', 'C23', 'C24', 'C25', 'C26', 'C27', 'C28', 'C29', 'C30',
+    'C31', 'C32', 'C33', 'C34', 'C35', 'C36'];
+  var CYCLE_FAMILY_KEYS = ['squat', 'tirage', 'epaule', 'arrache', 'jete', 'developpe'];
+  /* familles de cycles (séparées des familles du tirage de mouvement) */
+  var CYCLE_FAMILIES = [
+    { key: 'squat', label: 'Squat', ids: ['ex-back-squat', 'ex-front-squat', 'ex-zercher-squat', 'ex-overhead-squat'] },
+    { key: 'tirage', label: 'Tirage', ids: ['ex-deadlift', 'ex-sumo-deadlift', 'ex-clean-pull'] },
+    { key: 'epaule', label: 'Épaulé', ids: ['ex-squat-clean', 'ex-power-clean', 'ex-hang-power-clean', 'ex-clean-jerk', 'ex-power-clean-jerk'] },
+    { key: 'arrache', label: 'Arraché', ids: ['ex-power-snatch', 'ex-squat-snatch'] },
+    { key: 'jete', label: 'Jeté', ids: ['ex-push-jerk', 'ex-split-jerk'] },
+    { key: 'developpe', label: 'Développé', ids: ['ex-push-press', 'ex-strict-press'] }
+  ];
+  function getCycleFamilyKey(exerciseId) {
+    for (var i = 0; i < CYCLE_FAMILIES.length; i++) {
+      if (CYCLE_FAMILIES[i].ids.indexOf(exerciseId) !== -1) return CYCLE_FAMILIES[i].key;
+    }
+    return null;
+  }
+
+  Object.assign(FORCE_CYCLES, {
+    /* Squat */
+    C21: [gw(1, '5x5 à 65 %', [[5, 5, 65]], { rest: 120 }),
+      gw(2, '4x4 à 70 %, pause 2 s en bas', [[4, 4, 70]], { rest: 120 }),
+      gw(3, 'Pyramide 6, 5, 4, 3, 2 à 68, 71, 74, 77, 80 %', [[1, 6, 68], [1, 5, 71], [1, 4, 74], [1, 3, 77], [1, 2, 80]], { rest: 150 }),
+      gw(4, '2 vagues 3, 2, 1 à 75, 80, 84 % puis 77, 82, 86 %', [[1, 3, 75], [1, 2, 80], [1, 1, 84], [1, 3, 77], [1, 2, 82], [1, 1, 86]], { rest: 150 }),
+      gw(5, '1x2 à 90 % puis 3x3 à 80 %', [[1, 2, 90], [3, 3, 80]], { rest: 180 }),
+      gw(6, '3x3 à 65 %', [[3, 3, 65]], { rest: 120, deload: true }), mkTestSeparate(7)],
+    C22: [gw(1, '3x8 à 60 %, tempo 3 s en descente', [[3, 8, 60]], { rest: 90 }),
+      gw(2, '6x3 à 68 %', [[6, 3, 68]], { rest: 90 }),
+      gw(3, '4x5 à 70 %, pause 1 s en bas', [[4, 5, 70]], { rest: 120 }),
+      gw(4, '5 clusters de 3 reps à 80 % (15 s entre les reps)', [[5, 3, 80]], { rest: 150 }),
+      gw(5, '3 à 77 %, 2 à 82 %, 2 à 85 %, 1 à 88 %, 1 à 90 %', [[1, 3, 77], [1, 2, 82], [1, 2, 85], [1, 1, 88], [1, 1, 90]], { rest: 180 }),
+      gw(6, '3x5 à 60 %', [[3, 5, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    /* Tirage */
+    C23: [gw(1, '4x5 à 65 %', [[4, 5, 65]], { rest: 120 }),
+      gw(2, '6x2 à 72 %', [[6, 2, 72]], { rest: 120 }),
+      gw(3, '4x3 à 75 %, pause 2 s sous les genoux', [[4, 3, 75]], { rest: 150 }),
+      gw(4, 'Pyramide 5, 3, 2, 1 à 68, 76, 83, 88 %', [[1, 5, 68], [1, 3, 76], [1, 2, 83], [1, 1, 88]], { rest: 180 }),
+      gw(5, '1 à 92 % puis 3x3 à 80 %', [[1, 1, 92], [3, 3, 80]], { rest: 180 }),
+      gw(6, '3x3 à 65 %', [[3, 3, 65]], { rest: 120, deload: true }), mkTestSeparate(7)],
+    C24: [gw(1, '3x8 à 60 %', [[3, 8, 60]], { rest: 90 }),
+      gw(2, '5x3 à 70 %', [[5, 3, 70]], { rest: 120 }),
+      gw(3, '3x3 à 75 % puis 1x8 à 62 %', [[3, 3, 75], [1, 8, 62]], { rest: 150 }),
+      gw(4, '1 vague 5, 3, 1 à 71, 80, 86 % puis 2x2 à 80 %', [[1, 5, 71], [1, 3, 80], [1, 1, 86], [2, 2, 80]], { rest: 180 }),
+      gw(5, 'Singles à 85, 90, 93 %', [[1, 1, 85], [1, 1, 90], [1, 1, 93]], { rest: 180 }),
+      gw(6, '3x3 à 62 %', [[3, 3, 62]], { rest: 120, deload: true }), mkTestSeparate(7)],
+    /* Épaulé */
+    C25: [gw(1, '6x3 à 60 %', [[6, 3, 60]], { rest: 90 }),
+      gw(2, '8x2 à 68 %', [[8, 2, 68]], { rest: 90 }),
+      gw(3, 'EMOM 8 min, 1 rep à 75 %', [[8, 1, 75]], { timed: true, rest: 60 }),
+      gw(4, '2 vagues 3, 2, 1 à 72, 78, 82 %', [[1, 3, 72], [1, 2, 78], [1, 1, 82], [1, 3, 72], [1, 2, 78], [1, 1, 82]], { rest: 120 }),
+      gw(5, 'Pyramide 2, 2, 1, 1, 1 à 75, 80, 85, 88, 90 %', [[1, 2, 75], [1, 2, 80], [1, 1, 85], [1, 1, 88], [1, 1, 90]], { rest: 150 }),
+      gw(6, '4x2 à 60 %', [[4, 2, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    C26: [gw(1, '5 complexes (1 tirage + 1 épaulé, 2 reps) à 62 %', [[5, 2, 62]], { rest: 90 }),
+      gw(2, '4x3 à 70 %', [[4, 3, 70]], { rest: 120 }),
+      gw(3, '10x1 à 72 %, 60 s de repos', [[10, 1, 72]], { rest: 60 }),
+      gw(4, '1x3 à 70 % puis 4x1 à 80 %', [[1, 3, 70], [4, 1, 80]], { rest: 120 }),
+      gw(5, 'Pyramide 3, 2, 1, 1, 1 à 70, 78, 85, 88, 90 %', [[1, 3, 70], [1, 2, 78], [1, 1, 85], [1, 1, 88], [1, 1, 90]], { rest: 150 }),
+      gw(6, '3x2 à 60 %', [[3, 2, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    /* Arraché */
+    C27: [gw(1, '5x3 à 58 %', [[5, 3, 58]], { rest: 90 }),
+      gw(2, '8x1 à 70 %', [[8, 1, 70]], { rest: 75 }),
+      gw(3, '3 vagues 2, 1 à 72, 78 %', [[1, 2, 72], [1, 1, 78], [1, 2, 72], [1, 1, 78], [1, 2, 72], [1, 1, 78]], { rest: 120 }),
+      gw(4, 'Singles à 70, 78, 83 % puis 3x1 à 80 %', [[1, 1, 70], [1, 1, 78], [1, 1, 83], [3, 1, 80]], { rest: 120 }),
+      gw(5, 'Singles à 75, 82, 87, 90 % puis 2x1 à 85 %', [[1, 1, 75], [1, 1, 82], [1, 1, 87], [1, 1, 90], [2, 1, 85]], { rest: 150 }),
+      gw(6, '4x2 à 60 %', [[4, 2, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    C28: [gw(1, '4x3 à 60 %, tenue 2 s à la réception', [[4, 3, 60]], { rest: 90 }),
+      gw(2, '5x2 à 70 %', [[5, 2, 70]], { rest: 75 }),
+      gw(3, '3x2 à 70 % puis 3x1 à 78 %', [[3, 2, 70], [3, 1, 78]], { rest: 120 }),
+      gw(4, 'EMOM 6 min, 1 rep à 80 %', [[6, 1, 80]], { timed: true, rest: 60 }),
+      gw(5, 'Pyramide 2, 1, 1, 1, 1 à 75, 82, 87, 90, 88 %', [[1, 2, 75], [1, 1, 82], [1, 1, 87], [1, 1, 90], [1, 1, 88]], { rest: 150 }),
+      gw(6, '3x2 à 58 %', [[3, 2, 58]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    /* Jeté */
+    C29: [gw(1, '5x3 à 62 %', [[5, 3, 62]], { rest: 90 }),
+      gw(2, '6x2 à 70 %', [[6, 2, 70]], { rest: 90 }),
+      gw(3, 'Pyramide 3, 2, 2, 1 à 65, 72, 76, 80 %', [[1, 3, 65], [1, 2, 72], [1, 2, 76], [1, 1, 80]], { rest: 120 }),
+      gw(4, '2 vagues 3, 2, 1 à 74, 80, 85 %', [[1, 3, 74], [1, 2, 80], [1, 1, 85], [1, 3, 74], [1, 2, 80], [1, 1, 85]], { rest: 150 }),
+      gw(5, '1 à 90 % puis 3x2 à 80 %', [[1, 1, 90], [3, 2, 80]], { rest: 180 }),
+      gw(6, '3x3 à 60 %', [[3, 3, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    /* Développé */
+    C30: [gw(1, '4x4 à 60 %', [[4, 4, 60]], { rest: 90 }),
+      gw(2, 'EMOM 8 min, 2 reps à 68 %', [[8, 2, 68]], { timed: true, rest: 60 }),
+      gw(3, '8x1 à 76 %', [[8, 1, 76]], { rest: 75 }),
+      gw(4, '1x3 à 75 % puis 4x2 à 80 %', [[1, 3, 75], [4, 2, 80]], { rest: 120 }),
+      gw(5, 'Singles à 80, 85, 88, 90, 85 %', [[1, 1, 80], [1, 1, 85], [1, 1, 88], [1, 1, 90], [1, 1, 85]], { rest: 150 }),
+      gw(6, '4x2 à 58 %', [[4, 2, 58]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    C31: [gw(1, '4x6 à 65 %', [[4, 6, 65]], { rest: 120 }),
+      gw(2, '5x4 à 72 %', [[5, 4, 72]], { rest: 120 }),
+      gw(3, '6x2 à 80 %', [[6, 2, 80]], { rest: 150 }),
+      gw(4, '3x3 à 83 % puis 2x5 à 70 %', [[3, 3, 83], [2, 5, 70]], { rest: 180 }),
+      gw(5, '1 à 88 %, 1 à 92 % puis 2x2 à 85 %', [[1, 1, 88], [1, 1, 92], [2, 2, 85]], { rest: 180 }),
+      gw(6, '3x4 à 60 %', [[3, 4, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    C32: [gw(1, '5x3 à 68 %, tirage explosif', [[5, 3, 68]], { rest: 90 }),
+      gw(2, '4x4 à 72 %', [[4, 4, 72]], { rest: 120 }),
+      gw(3, '3x2 à 80 % puis 2x5 à 65 %', [[3, 2, 80], [2, 5, 65]], { rest: 150 }),
+      gw(4, '2 vagues 2, 1 à 80, 85 % puis 82, 87 %', [[1, 2, 80], [1, 1, 85], [1, 2, 82], [1, 1, 87]], { rest: 180 }),
+      gw(5, '3x1 à 91 % puis 2x3 à 75 %', [[3, 1, 91], [2, 3, 75]], { rest: 180 }),
+      gw(6, '3x3 à 60 %', [[3, 3, 60]], { rest: 120, deload: true }), mkTestSeparate(7)],
+    C33: [gw(1, '5x2 à 65 %, pause 2 s au dessus du genou', [[5, 2, 65]], { rest: 90 }),
+      gw(2, '6x2 à 70 %', [[6, 2, 70]], { rest: 90 }),
+      gw(3, '3x2 à 75 % puis 3x1 à 80 %', [[3, 2, 75], [3, 1, 80]], { rest: 120 }),
+      gw(4, '4x1 à 85 % puis 2x2 à 75 %', [[4, 1, 85], [2, 2, 75]], { rest: 150 }),
+      gw(5, '1 à 80, 85, 88, 91 % puis 2x1 à 85 %', [[1, 1, 80], [1, 1, 85], [1, 1, 88], [1, 1, 91], [2, 1, 85]], { rest: 150 }),
+      gw(6, '4x2 à 60 %', [[4, 2, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    C34: [gw(1, '4x2 à 62 %, pause 2 s au genou', [[4, 2, 62]], { rest: 90 }),
+      gw(2, '5x2 à 68 %', [[5, 2, 68]], { rest: 90 }),
+      gw(3, 'EMOM 8 min, 1 rep à 75 %', [[8, 1, 75]], { timed: true, rest: 60 }),
+      gw(4, '3x2 à 72 % puis 3x1 à 83 %', [[3, 2, 72], [3, 1, 83]], { rest: 120 }),
+      gw(5, '1 à 80, 85, 88, 91 % puis 1 à 85 %', [[1, 1, 80], [1, 1, 85], [1, 1, 88], [1, 1, 91], [1, 1, 85]], { rest: 150 }),
+      gw(6, '3x2 à 60 %', [[3, 2, 60]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    C35: [gw(1, '6x2 à 62 %, tenue 2 s à la réception', [[6, 2, 62]], { rest: 90 }),
+      gw(2, '8x1 à 70 %', [[8, 1, 70]], { rest: 75 }),
+      gw(3, '4x2 à 75 %', [[4, 2, 75]], { rest: 120 }),
+      gw(4, '2 vagues 2, 1 à 72, 80 % puis 75, 83 %', [[1, 2, 72], [1, 1, 80], [1, 2, 75], [1, 1, 83]], { rest: 120 }),
+      gw(5, '1 à 80, 85, 88, 90 % puis 2x1 à 85 %', [[1, 1, 80], [1, 1, 85], [1, 1, 88], [1, 1, 90], [2, 1, 85]], { rest: 150 }),
+      gw(6, '4x2 à 58 %', [[4, 2, 58]], { rest: 90, deload: true }), mkTestSeparate(7)],
+    C36: [gw(1, '4x6 à 65 %', [[4, 6, 65]], { rest: 90 }),
+      gw(2, '5x4 à 70 %', [[5, 4, 70]], { rest: 120 }),
+      gw(3, '5x3 à 77 %', [[5, 3, 77]], { rest: 120 }),
+      gw(4, '1x3 à 82 % puis 3x5 à 68 %', [[1, 3, 82], [3, 5, 68]], { rest: 150 }),
+      gw(5, '2 à 85 %, 1 à 90 % puis 2x3 à 78 %', [[1, 2, 85], [1, 1, 90], [2, 3, 78]], { rest: 180 }),
+      gw(6, '3x5 à 60 %', [[3, 5, 60]], { rest: 90, deload: true }), mkTestSeparate(7)]
+  });
+  Object.assign(CYCLE_NAMES, {
+    C21: 'Squat A, pyramide et vagues', C22: 'Squat B, tempo et clusters', C23: 'Tirage A, volume puis pyramide',
+    C24: 'Tirage B, séries longues puis singles', C25: 'Épaulé A, doubles et EMOM', C26: 'Épaulé B, complexes et singles',
+    C27: 'Arraché A, singles et vagues', C28: 'Arraché B, tenue et EMOM', C29: 'Jeté A, pyramide et vagues',
+    C30: 'Développé A, EMOM et singles', C31: 'Squat C, volume vers force', C32: 'Tirage C, explosif',
+    C33: 'Épaulé C, pause puis singles', C34: 'Arraché C, pause, EMOM et singles', C35: 'Jeté B, tenue et vagues',
+    C36: 'Développé B, volume vers force'
+  });
+  function famMeta(type, familles, explication) { return { type: type, familles: familles, explication: explication }; }
+  Object.assign(CYCLE_META, {
+    C21: famMeta('Mixte', ['squat'], 'Cinq semaines qui changent de format : séries de 5, séries de 4 avec pause en bas, pyramide, vagues 3, 2, 1 puis un double lourd suivi de triples. Le pourcentage max monte chaque semaine.'),
+    C22: famMeta('Technique', ['squat'], 'Tempo lent en descente, séries de 3, pause d\'1 s en bas, clusters de 3 reps puis une série en escalier. Le contrôle du mouvement passe avant la charge.'),
+    C23: famMeta('Mixte', ['tirage'], 'Du volume de séries de 5 vers des doubles, des triples avec pause sous les genoux, une pyramide puis un single lourd suivi de triples.'),
+    C24: famMeta('Volume', ['tirage'], 'Séries longues de 8 reps puis triples, une grande série de 8, une vague 5, 3, 1 et enfin des singles lourds.'),
+    C25: famMeta('Technique', ['epaule'], 'Triples et doubles légers pour la technique, une semaine EMOM d\'une rep par minute, des vagues puis une pyramide jusqu\'à 90 %.'),
+    C26: famMeta('Mixte', ['epaule'], 'Complexes tirage et épaulé, triples, dix singles à 60 s de repos, un triple suivi de singles lourds puis une pyramide.'),
+    C27: famMeta('Technique', ['arrache'], 'Triples, huit singles, vagues de 2 puis 1 rep, puis des singles en escalier. Beaucoup de reps propres à charge croissante.'),
+    C28: famMeta('Technique', ['arrache'], 'Tenue de 2 s à la réception, doubles, une semaine EMOM d\'une rep par minute puis une pyramide de singles jusqu\'à 90 %.'),
+    C29: famMeta('Mixte', ['jete'], 'Triples et doubles, pyramide 3, 2, 2, 1, vagues 3, 2, 1 puis un single lourd suivi de doubles.'),
+    C30: famMeta('Mixte', ['developpe'], 'Séries de 4, une semaine EMOM de doubles, huit singles, un triple suivi de doubles puis des singles jusqu\'à 90 %.'),
+    C31: famMeta('Volume', ['squat'], 'Du volume de séries de 6 vers des doubles lourds, puis un triple suivi de séries de 5 et un 92 % en semaine 5. Repos longs.'),
+    C32: famMeta('Technique', ['tirage'], 'Tirage explosif en triples, séries de 4, doubles lourds suivis de séries de 5, vagues de 2 puis 1 rep et singles à 91 %.'),
+    C33: famMeta('Technique', ['epaule'], 'Doubles avec pause de 2 s au dessus du genou, doubles à charge moyenne, doubles puis singles lourds, puis une série de singles jusqu\'à 91 %.'),
+    C34: famMeta('Technique', ['arrache'], 'Pause de 2 s au genou, doubles, une semaine EMOM d\'une rep par minute, doubles suivis de singles puis singles jusqu\'à 91 %.'),
+    C35: famMeta('Technique', ['jete'], 'Tenue de 2 s à la réception, huit singles rapides, doubles, vagues de 2 puis 1 rep et singles jusqu\'à 90 %.'),
+    C36: famMeta('Volume', ['developpe'], 'Séries de 6, de 4 puis de 3, un triple lourd suivi de séries de 5, puis 85 et 90 % suivis de triples. Repos longs.')
+  });
+
   /* v162 : sur ces cycles la charge monte à chaque série (voir
      applyCycleRamp). La phase dit "jusqu'à P %" : P reste le % de la
      dernière série de travail. Le test n'est pas concerné. v163 : C19
@@ -7619,6 +7786,37 @@
       copy.percent = Math.round(p * 100) / 100;
       return copy;
     });
+  }
+
+  /* v200 : écart de fin de séance. Moyenne, arrondie à 2,5 kg, des écarts en
+     kg de TOUTES les séries modifiées (plannedPercent1rm posé par
+     shiftCycleSessionSets), faites et réussies (ni ratées, ni non faites,
+     ni échauffement). Mesuré contre le schéma de BASE de la semaine
+     (gabarit et montée, sans l'ajustement déjà accepté) : un ajustement
+     remplace le précédent, donc +2,5 kg en S3 puis +2,5 kg de plus en S4
+     donnent +5 kg à partir de S5, pas +2,5 kg. Si le schéma de base n'est
+     pas lisible (cycle changé, nombre de séries différent), repli sur la
+     charge prévue de la série. Charges brutes (grille 2,5 kg), jamais
+     l'arrondi des disques du jour. */
+  function computeSessionAdjustDiffKg(sex, cycle) {
+    var rm = sex.oneRepMaxSnapshot;
+    if (!(rm > 0)) return 0;
+    var base = null;
+    if (cycle && cycle.cycle_actif === sex.cycleIdUsed && FORCE_CYCLES[sex.cycleIdUsed] && FORCE_CYCLES[sex.cycleIdUsed][sex.cycleWeekUsed - 1]) {
+      var plain = Object.assign({}, cycle, { one_rm_actuel: rm, ajustement_pct: null, ajustement_depuis_semaine: null });
+      var baseSets = getCycleWeekAt(plain, sex.cycleWeekUsed).sets;
+      /* séance légère (R12) : le schéma de base est celui de la séance légère */
+      if (sex.isLightSession) baseSets = applyJ2Offset(baseSets);
+      if (baseSets.length === sex.sets.length) base = baseSets;
+    }
+    var sum = 0, n = 0;
+    sex.sets.forEach(function (set, i) {
+      if (!set.done || set.warmup || set.result === 'fail' || set.plannedPercent1rm == null) return;
+      var baseKg = computeWeightFromPercent(rm, base ? base[i].percent : set.plannedPercent1rm);
+      sum += computeWeightFromPercent(rm, set.percent1rm) - baseKg;
+      n++;
+    });
+    return n ? Math.round(sum / n / 2.5) * 2.5 : 0;
   }
 
   /* v165 : charge changée en séance sur une série d'un mouvement de cycle.
@@ -7745,12 +7943,26 @@
      de type Intensité, seuls Volume, Technique et Mixte sont tirés.
      cyclePrecedent (optionnel) : cycle dont le type compte pour cette
      règle, quand il diffère de cycleActuel (relance d'une carte). */
-  function tirerProchainCycle(cycleActuel, extraActifs, cyclePrecedent) {
+  /* v201 : exerciseId (optionnel) : un mouvement d'une famille de cycles
+     (CYCLE_FAMILIES : squat, tirage, épaulé, arraché, jeté, développé) ne
+     tire que parmi les cycles de sa famille (C21 à C36) ; les autres
+     mouvements et un appel sans mouvement tirent toujours dans C1 à C20.
+     Le cycle qui vient de finir (cycleActuel, et cyclePrecedent s'il
+     diffère) n'est jamais retiré tant qu'un autre cycle de la famille
+     existe. */
+  function tirerProchainCycle(cycleActuel, extraActifs, cyclePrecedent, exerciseId) {
     var precedent = cyclePrecedent !== undefined ? cyclePrecedent : cycleActuel;
     var apresIntensite = !!CYCLE_META[precedent] && CYCLE_META[precedent].type === 'Intensité';
-    var candidates = NEW_CYCLE_IDS.filter(function (id) {
-      return id !== cycleActuel && !(apresIntensite && CYCLE_META[id].type === 'Intensité');
+    var familyKey = exerciseId ? getCycleFamilyKey(exerciseId) : null;
+    var pool = familyKey
+      ? FAMILY_CYCLE_IDS.filter(function (id) { return CYCLE_META[id].familles.indexOf(familyKey) !== -1; })
+      : NEW_CYCLE_IDS;
+    var candidates = pool.filter(function (id) {
+      return id !== cycleActuel && id !== cyclePrecedent && !(apresIntensite && CYCLE_META[id].type === 'Intensité');
     });
+    if (!candidates.length) candidates = pool.filter(function (id) { return id !== cycleActuel && id !== cyclePrecedent; });
+    if (!candidates.length) candidates = pool.filter(function (id) { return id !== cycleActuel; });
+    if (!candidates.length) candidates = pool;
     var actifs = getActiveCycleIds().concat(extraActifs || []);
     var preferes = candidates.filter(function (id) { return actifs.indexOf(id) === -1; });
     var pool = preferes.length ? preferes : candidates;
@@ -8050,7 +8262,7 @@
       var now = new Date().toISOString();
       map[exerciseId] = {
         exercise_id: exerciseId,
-        cycle_actif: imposedCycle || tirerProchainCycle(null),
+        cycle_actif: imposedCycle || tirerProchainCycle(null, undefined, undefined, exerciseId),
         one_rm_actuel: startingOneRM,
         semaine_actuelle: 1,
         historique_1rm: [{ date: now, valeur: startingOneRM }],
@@ -8151,7 +8363,7 @@
 
       cycle.one_rm_actuel = newOneRM;
       cycle.historique_1rm.push({ date: now, valeur: newOneRM });
-      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif);
+      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif, undefined, undefined, exerciseId);
       cycle.en_attente_de_validation = true;
       /* lot 07 : les pourcentages modifiés appartiennent au cycle qui se
          termine, jamais reportés sur le suivant. */
@@ -8167,7 +8379,7 @@
       var map = this.getForceCycles();
       var cycle = map[exerciseId];
       if (!cycle || !cycle.en_attente_de_validation) return;
-      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif);
+      cycle.prochain_cycle = tirerProchainCycle(cycle.cycle_actif, undefined, undefined, exerciseId);
       this.saveForceCycles(map);
       return cycle;
     },
@@ -11008,7 +11220,7 @@
     function propose(ex) {
       draw.current = ex;
       draw.drawn.push(ex.id);
-      draw.cycleId = tirerProchainCycle(closed.cycle);
+      draw.cycleId = tirerProchainCycle(closed.cycle, undefined, undefined, ex.id);
     }
     function pickNext() {
       var picked = pickNextMovementFromPool(remainingPool(), getOccupiedZones(exerciseId));
@@ -11087,7 +11299,7 @@
         cycleBtn.className = 'routine-action-btn';
         cycleBtn.textContent = 'Relancer le cycle';
         cycleBtn.addEventListener('click', function () {
-          draw.cycleId = tirerProchainCycle(draw.cycleId, [], closed.cycle);
+          draw.cycleId = tirerProchainCycle(draw.cycleId, [], closed.cycle, draw.current.id);
           renderDraw();
         });
         drawActions.appendChild(cycleBtn);
@@ -11241,7 +11453,7 @@
     var chooseList = document.createElement('div');
     chooseList.className = 'exercise-list';
     chooseList.hidden = true;
-    NEW_CYCLE_IDS.forEach(function (cycleId) {
+    NEW_CYCLE_IDS.concat(FAMILY_CYCLE_IDS).forEach(function (cycleId) {
       var row = document.createElement('button');
       row.type = 'button';
       row.className = 'picker-row';
@@ -11473,7 +11685,7 @@
     cyclesDrawnBatch = selectedIds.map(function (exerciseId) {
       var exercise = exercises.filter(function (e) { return e.id === exerciseId; })[0];
       var existingCycle = OvrykDB.getForceCycle(exerciseId);
-      var cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar);
+      var cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar, undefined, exerciseId);
       assignedSoFar.push(cycleId);
       return { exerciseId: exerciseId, exercise: exercise, oneRM: activateCyclesSelection[exerciseId].oneRM, cycleId: cycleId };
     });
@@ -11565,7 +11777,7 @@
       .filter(function (e) { return e.exerciseId !== exerciseId; })
       .map(function (e) { return e.cycleId; });
     var existingForType = OvrykDB.getForceCycle(exerciseId);
-    entry.cycleId = tirerProchainCycle(entry.cycleId, assignedSoFar, existingForType ? existingForType.cycle_actif : null);
+    entry.cycleId = tirerProchainCycle(entry.cycleId, assignedSoFar, existingForType ? existingForType.cycle_actif : null, exerciseId);
     renderCyclesDrawnCards();
   }
 
@@ -11573,7 +11785,7 @@
     var assignedSoFar = [];
     cyclesDrawnBatch.forEach(function (entry) {
       var existingCycle = OvrykDB.getForceCycle(entry.exerciseId);
-      entry.cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar);
+      entry.cycleId = tirerProchainCycle(existingCycle ? existingCycle.cycle_actif : null, assignedSoFar, undefined, entry.exerciseId);
       assignedSoFar.push(entry.cycleId);
     });
     renderCyclesDrawnCards();
@@ -12380,7 +12592,7 @@
       exerciseId: exerciseId,
       exercise: exercise,
       oneRM: oneRM,
-      cycleId: tirerProchainCycle(null, [])
+      cycleId: tirerProchainCycle(null, [], undefined, exerciseId)
     }];
     cyclesSelectedId = exerciseId;
     closeNewCyclePage();
@@ -16894,8 +17106,8 @@
        départ, envoi en ligne) ni laisser la séance affichée après coup. */
     try { downloadOvrykExport(); } catch (e) { /* l'export est un bonus, jamais bloquant pour la séance */ }
 
-    /* v165 : dernière série faite à une charge différente de la charge
-       prévue (plannedPercent1rm, posé par shiftCycleSessionSets). Jamais
+    /* v165, v200 : écart de la séance sur les séries modifiées et réussies,
+       mesuré contre le schéma de base (computeSessionAdjustDiffKg). Jamais
        après un test soumis ni sur une semaine de test. */
     var adjustPrompts = [];
     var seenAdjust = {};
@@ -16903,11 +17115,7 @@
       if (!sex.cycleIdUsed || seenAdjust[sex.exerciseId] || cycleTestSubmittedIds[sex.exerciseId]) return;
       var weeks = FORCE_CYCLES[sex.cycleIdUsed];
       if (!weeks || !weeks[sex.cycleWeekUsed - 1] || weeks[sex.cycleWeekUsed - 1].isTestWeek) return;
-      var doneSets = sex.sets.filter(function (s) { return s.done && !s.warmup; });
-      var last = doneSets[doneSets.length - 1];
-      if (!last || last.plannedPercent1rm == null) return;
-      /* charge PRÉVUE (grille de 2,5 kg), jamais l'arrondi du jour : une série non touchée n'a pas de plannedPercent1rm */
-      var diffKg = computeWeightFromPercent(sex.oneRepMaxSnapshot, last.percent1rm) - computeWeightFromPercent(sex.oneRepMaxSnapshot, last.plannedPercent1rm);
+      var diffKg = computeSessionAdjustDiffKg(sex, OvrykDB.getForceCycle(sex.exerciseId));
       if (!diffKg) return;
       seenAdjust[sex.exerciseId] = true;
       adjustPrompts.push({ exerciseId: sex.exerciseId, name: sex.exerciseName, cycleId: sex.cycleIdUsed, fromWeek: sex.cycleWeekUsed + 1, diffKg: diffKg });
@@ -16942,7 +17150,7 @@
     }
     var label = (next.diffKg > 0 ? '+' : '−') + formatKgFr(Math.abs(next.diffKg)) + ' kg';
     showConfirmModal(
-      next.name + ' : ' + label + ' sur la dernière série. Appliquer cet écart aux prochaines semaines de ce cycle ?',
+      next.name + ' : ' + label + ' sur les séries modifiées. Appliquer cet écart aux prochaines semaines de ce cycle ?',
       function () {
         OvrykDB.setForceCycleAdjustment(next.exerciseId, Math.round(next.diffKg / cycle.one_rm_actuel * 10000) / 100, next.fromWeek);
         askCycleAdjustments(prompts);
@@ -18732,6 +18940,7 @@
       if (routine) launchRoutineSession(routine, function () { setActiveView('seance'); }, gym);
     },
     switchActiveSessionGym: function (gym) { switchActiveSessionGym(gym); },
+    sessionAdjustDiffKg: function (sex, cycle) { return computeSessionAdjustDiffKg(sex, cycle); },
     openExerciseEquivPage: function (exerciseId) { openExerciseEquivPage(exerciseId); }
   });
 
@@ -22147,7 +22356,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v199';
+  var APP_VERSION = 'v205';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

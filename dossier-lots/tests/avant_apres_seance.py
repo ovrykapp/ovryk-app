@@ -4,6 +4,7 @@ lancées par mouvement, valide toutes les séries, termine, puis relève : séri
 semaine et cycle utilisés, 1RM figé, clés ovryk.* des cycles après la séance. Deux variantes : séance normale
 et semaine de test (Back Squat en semaine de test : séries de montée et formulaire de test présents).
 Usage : python3 avant_apres_seance.py <index.html avant> <index.html après> [export.json]
+Le cycle tiré pour le mouvement suivant n'est pas comparé (voir sans_cycle_tire) : il est contrôlé dans la réserve attendue.
 Code de sortie 0 si les deux relevés sont identiques."""
 import sys, json, copy
 from datetime import datetime, timezone
@@ -157,9 +158,28 @@ def run_test1rm(html, mode):
         ctx.close(); b.close()
     return out
 
+def sans_cycle_tire(r):
+    """Le MOUVEMENT tiré (graine fixe) se compare ; le CYCLE tiré pour lui ne le peut pas : depuis v202 un mouvement d'une famille
+    (Squat, Tirage, Épaulé, Arraché, Jeté, Développé) tire dans les cycles de sa famille (C21 à C36), avant dans C1 à C20, donc même graine
+    et réserve différente. On retire donc du relevé le cycle tiré (prochain_cycle et la ligne cycle de la carte) et on le contrôle à part."""
+    c = json.loads(json.dumps(r))
+    tire = c['cycle'].pop('prochain_cycle', None)
+    if c.get('carte_tirage'): c['carte_tirage'] = '\n'.join(c['carte_tirage'].split('\n')[:2])
+    return c, tire
+FAMILLE_SQUAT = ['C21', 'C22', 'C31']; ANCIEN = ['C%d' % i for i in range(1, 21)]
+def reserve(html):
+    import re
+    m = re.search(r"APP_VERSION = 'v(\d+)'", Path(html).read_text(encoding='utf-8'))
+    return FAMILLE_SQUAT if m and int(m.group(1)) >= 202 else ANCIEN
+
 bad = 0
 for mode in ('valider', 'garder'):
     ra = run_test1rm(A, mode); rb = run_test1rm(B, mode)
+    ra_full, rb_full = ra, rb
+    ra, tire_a = sans_cycle_tire(ra); rb, tire_b = sans_cycle_tire(rb)
+    ok_pool = tire_a in reserve(A) and tire_b in reserve(B)
+    print(('ok     ' if ok_pool else 'ECHEC  ') + 'Test 1RM, %s : cycle tiré pour le mouvement suivant (Zercher Squat, famille Squat) : %s, %s (réserve attendue : C21, C22, C31 depuis v202, sinon C1 à C20)' % (mode, tire_a, tire_b))
+    if not ok_pool: bad += 1
     same = json.dumps(ra, sort_keys=True) == json.dumps(rb, sort_keys=True)
     print(('ok     ' if same else 'ECHEC  ') + 'Test 1RM, %s : relevés identiques avant et après (1RM %s, cycle en attente %s, page de fin %s)' % (mode, ra['cycle']['one_rm_actuel'], ra['cycle']['en_attente_de_validation'], ra['page_fin_cycle']))
     if not same:

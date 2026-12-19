@@ -79,7 +79,8 @@ with sync_playwright() as p:
     draws = page.evaluate("""() => { const raw = localStorage.getItem('ovryk.forceCycles'); const out = [];
       for (let i = 0; i < 150; i++) { localStorage.setItem('ovryk.forceCycles', raw); out.push(OvrykDB.closeCycleAndDrawNext('ex-deadlift', 135).prochain_cycle); }
       localStorage.setItem('ovryk.forceCycles', raw); return out; }""")
-    check(all(x in NEW for x in draws) and len(set(draws)) >= 15, 'T1 fin de l\'ancien cycle C : prochain tiré parmi C1 à C20 (%d distincts sur 150)' % len(set(draws)))
+    # v201 : Deadlift est dans la famille Tirage, le tirage ne sort que C23, C24 ou C32 (les autres mouvements restent sur C1 à C20, voir T2)
+    check(set(draws) == {'C23', 'C24', 'C32'}, 'T1 fin de l\'ancien cycle C sur Deadlift (famille Tirage) : prochain tiré parmi C23, C24, C32 (%s sur 150)' % sorted(set(draws)))
     check(not errors, 'T1 aucune erreur JS ' + str(errors[:2]))
     ctx.close()
 
@@ -196,7 +197,7 @@ with sync_playwright() as p:
     check(all(abs(70 * x['percent1rm'] / 100 - k) < 0.01 for x, k in zip(sx['sets'][1:], k1[1:])), 'T7 % réel stocké (kg / 1RM)')
     for _ in range(4): validate_current(page)
     msg = finish_with_adjust(page, True)
-    check(msg == 'Back Squat fab : +2,5 kg sur la dernière série. Appliquer cet écart aux prochaines semaines de ce cycle ?', 'T7 confirmation de fin : "%s"' % msg)
+    check(msg == 'Back Squat fab : +2,5 kg sur les séries modifiées. Appliquer cet écart aux prochaines semaines de ce cycle ?', 'T7 confirmation de fin : "%s"' % msg)
     fc = cycles(page)[BS]
     check(abs(fc.get('ajustement_pct', 0) - 3.57) < 0.001 and fc.get('ajustement_depuis_semaine') == 2 and fc['semaine_actuelle'] == 2, 'T7 Oui : ajustement %s points à partir de S%s' % (fc.get('ajustement_pct'), fc.get('ajustement_depuis_semaine')))
     past = last_done(page)['exercises'][0]['sets']
