@@ -7016,6 +7016,14 @@
 
   function hasPendingWrites() { return Object.keys(pendingWrites).length > 0; }
 
+  /* écritures dont l'appelant gère lui-même l'échec avec un message précis
+     (« rien n'a changé ») et remet l'état d'avant : un refus n'est pas gardé
+     en mémoire, le comportement d'avant ce lot est conservé tel quel. */
+  function atomicWrite(fn) {
+    pendingTxn++;
+    try { return fn(); } finally { pendingTxn--; }
+  }
+
   function readJSON(key, fallback) {
     try {
       var raw = Object.prototype.hasOwnProperty.call(pendingWrites, key) ? pendingWrites[key] : localStorage.getItem(key);
@@ -10421,6 +10429,9 @@
      n'est prévue. Une recopie réussie avant l'échec reste écrite : c'est la
      bonne valeur, et le cycle de cet exercice n'est pas supprimé non plus. */
   function writeValidatedOneRMs(exerciseIds) {
+    return atomicWrite(function () { return writeValidatedOneRMsInner(exerciseIds); });
+  }
+  function writeValidatedOneRMsInner(exerciseIds) {
     for (var i = 0; i < exerciseIds.length; i++) {
       var plan = getValidatedOneRMKeepPlan(exerciseIds[i]);
       /* le test de fin de cycle a eu lieu : la valeur n'est plus estimée */
@@ -11682,6 +11693,9 @@
      confirmation) ; si une écriture n'est pas relue à l'identique, les
      cycles sont remis depuis la copie brute. */
   function applyNextMovement(finishedId, nextId, cycleId, startRM) {
+    return atomicWrite(function () { return applyNextMovementInner(finishedId, nextId, cycleId, startRM); });
+  }
+  function applyNextMovementInner(finishedId, nextId, cycleId, startRM) {
     var finished = OvrykDB.getExerciseById(finishedId);
     var next = OvrykDB.getExerciseById(nextId);
     var finishedCycle = OvrykDB.getForceCycle(finishedId);
@@ -13216,7 +13230,7 @@
           return;
         }
         var exerciseIds = routine.exercises.map(function (rex) { return rex.exerciseId; });
-        if (!OvrykDB.deleteRoutine(routine.id)) {
+        if (!atomicWrite(function () { return OvrykDB.deleteRoutine(routine.id); })) {
           /* rien n'est retiré : isExerciseUsedInRoutine lit encore la routine */
           renderProgrammeWeek();
           showConfirmModal('La routine « ' + routine.name + ' » n\'a pas pu être supprimée (stockage plein ou indisponible). ' +
@@ -13238,7 +13252,7 @@
       btn.textContent = label;
       btn.addEventListener('click', function () {
         var scrollTop = mainScrollEl.scrollTop;
-        var ok = OvrykDB.moveRoutine(routine.id, direction);
+        var ok = atomicWrite(function () { return OvrykDB.moveRoutine(routine.id, direction); });
         renderProgrammeWeek();
         mainScrollEl.scrollTop = scrollTop;
         if (!ok) {
@@ -14429,7 +14443,7 @@
           return;
         }
         routine.exercises.splice(index, 1);
-        if (!OvrykDB.updateRoutine(routine) && removesCycle) {
+        if (!(removesCycle ? atomicWrite(function () { return OvrykDB.updateRoutine(routine); }) : OvrykDB.updateRoutine(routine)) && removesCycle) {
           /* renderRoutineEditor relit la routine stockée, l'exercice y est
              encore ; son cycle n'est pas touché */
           renderRoutineEditor();
@@ -20162,7 +20176,7 @@
     /* contrôle refait au moment d'écrire (l'état a pu changer) */
     var error = getRoutineSlotOnAirError(ctx.rex, target);
     if (error) { showRoutineOnAirMessage(error + ' Rien n’a été enregistré.'); return; }
-    if (!OvrykDB.updateRoutineSlotOnAir(routineId, rexId, pendingId)) {
+    if (!atomicWrite(function () { return OvrykDB.updateRoutineSlotOnAir(routineId, rexId, pendingId); })) {
       showRoutineOnAirMessage('Enregistrement impossible (stockage plein ?). Rien n’a été modifié.');
       return;
     }
@@ -20261,7 +20275,7 @@
     /* contrôle refait au moment d'écrire (l'état a pu changer) */
     var error = getGymEquivalentError(source, target);
     if (error) { showExerciseEquivMessage(error + ' Rien n’a été enregistré.'); return; }
-    if (!OvrykDB.updateExerciseGymEquivalent(exerciseId, pendingId)) {
+    if (!atomicWrite(function () { return OvrykDB.updateExerciseGymEquivalent(exerciseId, pendingId); })) {
       showExerciseEquivMessage('Enregistrement impossible (stockage plein ?). Rien n’a été modifié.');
       return;
     }
