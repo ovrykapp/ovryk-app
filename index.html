@@ -18036,6 +18036,309 @@
   var restTimerExerciseName = '';
   var restTimerFinishTimeoutId = null;
 
+  /* ---- push, lot 2 : alerte écran verrouillé ----
+     ovryk.push = {token, endpoint, le} : abonnement et jeton d'appareil du
+     serveur de notification. Clé À PART : absente de DB_KEYS, donc jamais
+     exportée, importée, restaurée ni envoyée dans la sauvegarde en ligne ;
+     supprimée par Réinitialiser. Le serveur ne reçoit que l'abonnement du
+     navigateur et l'heure du test : aucune donnée de séance. Écriture
+     seulement quand l'utilisateur active, désactive ou teste (jamais à
+     l'ouverture de l'écran). Réseau ou serveur indisponible : un simple état
+     "Serveur injoignable" dans la section, le minuteur et la notification
+     locale ne changent pas. */
+  var PUSH_KEY = 'ovryk.push';
+  var PUSH_SERVER_URL = 'https://ovryk-push.ovryk-app.workers.dev';
+  var PUSH_PUBLIC_KEY = 'BBqxhTx7lQi5PVrh2OxpfiWIxv7lUQgXhU_fcIEABZAy3Yge2wp6D4F0B1-nw9mmNfOqzfI4zibz59Bp8ISU3EY';
+  var PUSH_TIMEOUT_MS = 8000;
+  var PUSH_TEST_DELAY_MS = 30000;
+  var pushBusy = false;
+  var pushUnreachable = false;
+  var pushInfo = '';
+
+  function readPushState() {
+    try {
+      var raw = localStorage.getItem(PUSH_KEY);
+      if (!raw) return null;
+      var st = JSON.parse(raw);
+      return st && typeof st.token === 'string' && st.token ? st : null;
+    } catch (err) { return null; }
+  }
+  function savePushState(st) {
+    try { localStorage.setItem(PUSH_KEY, JSON.stringify(st)); } catch (err) { /* stockage plein : l'alerte reste désactivée */ }
+  }
+  function clearPushState() {
+    try { localStorage.removeItem(PUSH_KEY); } catch (err) { /* ignore */ }
+  }
+  function pushSupported() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+  function pushKeyBytes() {
+    var b64 = PUSH_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/');
+    var bin = window.atob(b64 + '===='.slice(b64.length % 4 || 4));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /* appel au serveur : {net:true} si injoignable (réseau, délai, réponse illisible),
+     sinon {status, json} */
+  function pushCall(method, path, token, body, keepalive) {
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, PUSH_TIMEOUT_MS);
+    var headers = {};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    return fetch(PUSH_SERVER_URL + path, {
+      method: method, headers: headers, signal: ctl ? ctl.signal : undefined, keepalive: !!keepalive,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).then(function (res) {
+      clearTimeout(timer);
+      return res.json().catch(function () { return null; }).then(function (json) {
+        return { status: res.status, json: json };
+      });
+    }).catch(function () {
+      clearTimeout(timer);
+      return { net: true };
+    });
+  }
+
+  /* abonne le navigateur puis enregistre l'abonnement sur le serveur.
+     Renvoie 'ok', 'refus' (permission), 'injoignable' ou 'erreur'. */
+  function pushSubscribeNow() {
+    if (!pushSupported()) return Promise.resolve('erreur');
+    var permP = Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+    return permP.then(function (perm) {
+      if (perm !== 'granted') return 'refus';
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (sub) {
+          return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes() });
+        });
+      }).then(function (sub) {
+        var json = sub.toJSON();
+        var prev = readPushState();
+        return pushCall('POST', '/subscribe', prev ? prev.token : null, {
+          subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }
+        }).then(function (r) {
+          if (r.net) return 'injoignable';
+          if (r.status === 401 && prev) { clearPushState(); return pushSubscribeNow(); }   /* jeton périmé : nouvel appareil */
+          if (r.status !== 200 || !r.json || !r.json.token) return r.status >= 500 || r.status === 429 || r.status === 503 ? 'injoignable' : 'erreur';
+          savePushState({ token: r.json.token, endpoint: json.endpoint, le: Date.now() });
+          return 'ok';
+        });
+      });
+    }).catch(function () { return 'erreur'; });
+  }
+
+  /* programme l'alarme du serveur à l'heure absolue finLe (ms). Rien d'autre
+     n'est envoyé. Renvoie 'ok', 'injoignable' ou 'erreur'. */
+  function pushScheduleAt(finLe, retried, keepalive) {
+    var st = readPushState();
+    if (!st) return Promise.resolve('erreur');
+    return pushCall('POST', '/schedule', st.token, { finLe: finLe }, keepalive).then(function (r) {
+      if (r.net) return 'injoignable';
+      if (r.status === 200) return 'ok';
+      /* horloge du téléphone décalée : on se cale sur celle du serveur, une seule fois */
+      if (r.status === 400 && r.json && r.json.serveurMaintenant && !retried && Math.abs(r.json.serveurMaintenant - Date.now()) > 2000) {
+        return pushScheduleAt(r.json.serveurMaintenant + (finLe - Date.now()), true, keepalive);
+      }
+      /* abonnement oublié par le serveur (expiré, appareil supprimé) : on se réabonne, puis un seul nouvel essai */
+      if ((r.status === 401 || r.status === 409) && !retried) {
+        if (r.status === 401) clearPushState();
+        return pushSubscribeNow().then(function (res) { return res === 'ok' ? pushScheduleAt(finLe, true, keepalive) : res; });
+      }
+      return r.status >= 500 || r.status === 429 ? 'injoignable' : 'erreur';
+    });
+  }
+  function pushScheduleTest() { return pushScheduleAt(Date.now() + PUSH_TEST_DELAY_MS, false, false); }
+
+  function pushDisableNow() {
+    var st = readPushState();
+    clearPushState();
+    var p = st ? pushCall('DELETE', '/device', st.token) : Promise.resolve();
+    return p.then(function () {
+      if (!pushSupported()) return;
+      return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+        .then(function (sub) { return sub ? sub.unsubscribe() : null; });
+    }).catch(function () { /* au pire l'abonnement du navigateur reste, inoffensif */ });
+  }
+
+  function renderPushCard() {
+    var statusEl = document.getElementById('push-status');
+    if (!statusEl) return;
+    var toggleBtn = document.getElementById('push-toggle-btn');
+    var toggleLabel = document.getElementById('push-toggle-label');
+    var testBtn = document.getElementById('push-test-btn');
+    var noteEl = document.getElementById('push-note');
+    var st = readPushState();
+    var supported = pushSupported();
+    var denied = supported && Notification.permission === 'denied';
+    var text = 'Désactivée', note = '';
+    if (!supported) {
+      text = 'Indisponible';
+      note = 'L’alerte écran verrouillé n’est disponible que depuis l’app installée sur l’écran d’accueil.';
+    } else if (denied) {
+      text = 'Bloquée';
+      note = 'Notifications bloquées pour Ovryk : active-les dans Réglages > Ovryk > Notifications.';
+    } else if (pushUnreachable) {
+      text = 'Serveur injoignable';
+      note = 'L’alerte écran verrouillé est momentanément indisponible. Le minuteur et la notification locale fonctionnent comme avant.';
+    } else if (st) {
+      text = 'Activée';
+    }
+    if (pushInfo && !pushUnreachable) note = pushInfo;
+    statusEl.textContent = text;
+    toggleLabel.textContent = st ? 'Désactiver' : 'Activer';
+    toggleBtn.hidden = !supported || denied;
+    testBtn.hidden = !st || !supported || denied;
+    toggleBtn.classList.toggle('is-busy', pushBusy);
+    testBtn.classList.toggle('is-busy', pushBusy);
+    noteEl.textContent = note;
+    noteEl.hidden = !note;
+    /* l'abonnement du navigateur peut avoir disparu (iOS, désinstallation) : affichage seulement, rien n'est écrit */
+    if (st && supported && !denied) {
+      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+        if (!sub && readPushState() && !pushBusy) {
+          statusEl.textContent = 'Désactivée';
+          toggleLabel.textContent = 'Activer';
+          testBtn.hidden = true;
+        }
+      }).catch(function () { /* ignore */ });
+    }
+  }
+
+  function pushRun(task, doneInfo) {
+    if (pushBusy) return;
+    pushBusy = true;
+    pushInfo = '';
+    renderPushCard();
+    task().then(function (res) {
+      pushUnreachable = res === 'injoignable';
+      if (res === 'ok') pushInfo = doneInfo || '';
+      else if (res === 'refus') pushInfo = 'Autorisation refusée : active les notifications pour Ovryk dans les réglages iOS.';
+      else if (res === 'erreur') pushInfo = 'Action impossible pour l’instant.';
+    }).catch(function () { pushUnreachable = true; }).then(function () {
+      pushBusy = false;
+      renderPushCard();
+    });
+  }
+
+  (function wirePushCard() {
+    var toggleBtn = document.getElementById('push-toggle-btn');
+    var testBtn = document.getElementById('push-test-btn');
+    if (!toggleBtn || !testBtn) return;
+    toggleBtn.addEventListener('click', function () {
+      if (readPushState()) pushRun(function () { return pushDisableNow().then(function () { return 'ok'; }); }, '');
+      else pushRun(pushSubscribeNow, 'Alerte activée. Utilise « Tester dans 30 secondes » puis verrouille l’écran.');
+    });
+    testBtn.addEventListener('click', function () {
+      pushRun(function () { return pushScheduleTest(); }, 'Test programmé : verrouille l’écran, la notification arrive dans 30 secondes.');
+    });
+  })();
+
+  /* ---- push, lot 3 : le minuteur de repos programme l'alarme du serveur ----
+     Seule l'heure de fin (finLe) part au serveur, jamais un nom d'exercice ni
+     une donnée de séance. Actif seulement si l'alerte est "Activée", la
+     permission accordée et le réglage "Repos terminé" allumé. Aucune erreur
+     affichée : si le serveur ne répond pas, la notification locale reste le
+     repli. Les envois sont mis en file et regroupés (seul le dernier état
+     voulu compte), donc un +15 s rapide ne fait jamais arriver une
+     annulation après une programmation.
+     Pas de doublon quand l'app est ouverte : (1) à 4 s de la fin, si la page
+     est visible, une annulation de dernière minute ; si la page passe en
+     arrière-plan ensuite, l'alarme est reprogrammée tout de suite
+     (keepalive) ; (2) au retour au premier plan et après une fin visible, les
+     notifications du tag ovryk-rest-timer sont fermées. Le gestionnaire push
+     de sw.js affiche toujours : un doublon occasionnel vaut mieux qu'une
+     alerte perdue écran verrouillé. */
+  var REST_PUSH_TAG = 'ovryk-rest-timer';
+  var REST_PUSH_LATE_MS = 4000;
+  var restPushDesired = null;       /* finLe voulu côté serveur, ou null = aucune alarme */
+  var restPushSynced;               /* dernier état confirmé par le serveur (undefined = inconnu) */
+  var restPushPumping = false;
+  var restPushMaybe = false;        /* une alarme a pu être programmée par cette page */
+  var restPushLateSent = false;     /* annulation de dernière minute envoyée pour ce repos */
+  var restPushKeepalive = false;
+
+  function restPushActive() {
+    try {
+      return !!readPushState() && pushSupported() && Notification.permission === 'granted' && getNotificationPrefs().repos !== false;   /* !== false : au démarrage les valeurs par défaut ne sont pas encore définies */
+    } catch (err) { return false; }
+  }
+  function restPushCancelCall(keepalive) {
+    var st = readPushState();
+    if (!st) return Promise.resolve('ok');
+    return pushCall('POST', '/cancel', st.token, {}, keepalive).then(function (r) {
+      if (r.net) return 'injoignable';
+      return (r.status === 200 || r.status === 401 || r.status === 409) ? 'ok' : 'erreur';
+    });
+  }
+  function restPushPump() {
+    if (restPushPumping) return;
+    restPushPumping = true;
+    (function step() {
+      var want = restPushDesired, keep = restPushKeepalive;
+      if (want === restPushSynced) { restPushPumping = false; return; }
+      var task = want == null ? restPushCancelCall(keep) : pushScheduleAt(want, false, keep);
+      task.then(function (res) {
+        if (res === 'ok') {
+          restPushSynced = want;
+          if (want == null) restPushMaybe = false;
+          restPushKeepalive = false;
+          step();
+        } else {
+          restPushPumping = false;      /* nouvel essai au prochain changement ou retour au premier plan */
+        }
+      }, function () { restPushPumping = false; });
+    })();
+  }
+  function restPushSchedule(finLe) {
+    if (!restPushActive()) return;
+    if (finLe - Date.now() < 1500) { restPushCancel(); return; }
+    restPushMaybe = true;
+    restPushLateSent = false;
+    restPushDesired = finLe;
+    restPushPump();
+  }
+  function restPushCancel() {
+    restPushLateSent = false;
+    if (!restPushMaybe) return;
+    restPushDesired = null;
+    restPushPump();
+  }
+  /* repos d'une séance disparue ou d'une autre séance, retrouvé au démarrage :
+     une alarme d'avant le rechargement peut exister */
+  function restPushCancelStale(finLe) {
+    if (finLe - Date.now() <= 500 || !restPushActive()) return;
+    restPushMaybe = true;
+    restPushCancel();
+  }
+  function restPushLateCheck(remainingSeconds) {
+    if (!restPushMaybe || restPushLateSent) return;
+    if (remainingSeconds * 1000 > REST_PUSH_LATE_MS) return;
+    if (document.visibilityState === 'hidden') return;
+    restPushLateSent = true;
+    restPushDesired = null;
+    restPushPump();
+  }
+  function sweepRestNotifications() {
+    if (!readPushState() || !pushSupported()) return;
+    navigator.serviceWorker.ready.then(function (reg) {
+      return reg.getNotifications({ tag: REST_PUSH_TAG });
+    }).then(function (list) {
+      (list || []).forEach(function (n) { try { n.close(); } catch (err) { /* ignore */ } });
+    }).catch(function () { /* facultatif */ });
+  }
+  function restPushOnHidden() {
+    if (document.visibilityState !== 'hidden' || !restPushLateSent) return;
+    if (typeof restTimerEndAt !== 'number' || restTimerEndAt - Date.now() <= 300 || !restPushActive()) return;
+    restPushLateSent = false;
+    restPushMaybe = true;
+    restPushKeepalive = true;
+    restPushDesired = restTimerEndAt;
+    restPushPump();
+  }
+  document.addEventListener('visibilitychange', restPushOnHidden);
+
   /* ovryk.restTimer : état TEMPORAIRE du repos en cours {nom, total, finLe,
      seanceId}. finLe est un horodatage absolu : le temps restant est
      toujours finLe moins maintenant. Jamais exporté, importé ni restauré,
@@ -18115,6 +18418,7 @@
       return;
     }
     restTimerTimeEl.textContent = formatRestTime(remaining);
+    restPushLateCheck(remaining);
     var ratio = restTimerTotalSeconds > 0 ? Math.max(0, Math.min(1, remaining / restTimerTotalSeconds)) : 0;
     restTimerFillEl.style.width = (ratio * 100) + '%';
     updateRestRingTimer();
@@ -18215,9 +18519,16 @@
     sendRestTimerNotification(restTimerExerciseName);
     if (restTimerFinishTimeoutId) clearTimeout(restTimerFinishTimeoutId);
     restTimerFinishTimeoutId = setTimeout(hideRestTimer, 1500);
+    /* app ouverte : si un push arrive malgré l'annulation de dernière minute, on ferme sa notification */
+    if (document.visibilityState !== 'hidden' && readPushState()) {
+      [1200, 3500, 8000].forEach(function (ms) { setTimeout(sweepRestNotifications, ms); });
+    }
   }
 
   function hideRestTimer() {
+    /* Passer, séance terminée ou annulée, nouveau repos : l'alarme du serveur
+       est annulée. Après une fin naturelle (finLe passé) il n'y a plus rien à annuler. */
+    if (restTimerEndAt != null && restTimerEndAt - Date.now() > 500) restPushCancel();
     if (restTimerIntervalId) { clearInterval(restTimerIntervalId); restTimerIntervalId = null; }
     /* l'ancien délai de fin ne doit pas masquer un repos démarré entre temps */
     if (restTimerFinishTimeoutId) { clearTimeout(restTimerFinishTimeoutId); restTimerFinishTimeoutId = null; }
@@ -18245,6 +18556,7 @@
     restTimerTotalSeconds = seconds;
     restTimerEndAt = Date.now() + seconds * 1000;
     saveRestTimerState();
+    restPushSchedule(restTimerEndAt);
     restTimerBarEl.hidden = false;
     document.body.classList.add('rest-timer-active');
     /* hauteur réelle de la barre, lue par le CSS pour garder la série en
@@ -18277,7 +18589,7 @@
     if (restTimerEndAt != null) return;
     var st = readRestTimerState();
     if (!st) return;
-    if (!activeSession || (st.seanceId && st.seanceId !== activeSession.id)) { clearRestTimerState(); return; }
+    if (!activeSession || (st.seanceId && st.seanceId !== activeSession.id)) { clearRestTimerState(); restPushCancelStale(st.finLe); return; }
     if (st.finLe - Date.now() <= 0) { clearRestTimerState(); return; }
     restTimerExerciseName = st.nom;
     restTimerNameEl.textContent = 'Repos · ' + st.nom;
@@ -18286,6 +18598,7 @@
     restTimerBarEl.hidden = false;
     document.body.classList.add('rest-timer-active');
     if (restTimerBarEl.offsetHeight) document.documentElement.style.setProperty('--rest-bar-h', restTimerBarEl.offsetHeight + 'px');
+    restPushSchedule(restTimerEndAt);      /* reprise : reprogrammation idempotente (l'alarme du serveur est remplacée) */
     tickRestTimer();
     if (restTimerEndAt != null && !restTimerIntervalId) restTimerIntervalId = setInterval(tickRestTimer, 250);
     /* le son demande un geste de l'utilisateur après un rechargement */
@@ -18293,8 +18606,11 @@
   }
   function refreshRestTimerOnForeground() {
     if (document.visibilityState && document.visibilityState !== 'visible') return;
-    if (restTimerEndAt != null) tickRestTimer();
-    else resumeRestTimerFromStorage();
+    sweepRestNotifications();
+    if (restTimerEndAt != null) {
+      if (!restPushLateSent && restTimerEndAt - Date.now() > 1500) restPushSchedule(restTimerEndAt);   /* rattrape un envoi manqué hors ligne ; jamais après la fin */
+      tickRestTimer();
+    } else resumeRestTimerFromStorage();
   }
   document.addEventListener('visibilitychange', refreshRestTimerOnForeground);
   window.addEventListener('pageshow', refreshRestTimerOnForeground);
@@ -18304,6 +18620,7 @@
     if (restTimerEndAt == null) return;
     restTimerEndAt += deltaMs;
     saveRestTimerState();
+    restPushSchedule(restTimerEndAt);
     tickRestTimer();
   }
   function stopRestTimerFromButton() { stopRestTimer(); }
@@ -18972,204 +19289,6 @@
       note.hidden = true;
     }
   }
-
-  /* ---- push, lot 2 : alerte écran verrouillé ----
-     ovryk.push = {token, endpoint, le} : abonnement et jeton d'appareil du
-     serveur de notification. Clé À PART : absente de DB_KEYS, donc jamais
-     exportée, importée, restaurée ni envoyée dans la sauvegarde en ligne ;
-     supprimée par Réinitialiser. Le serveur ne reçoit que l'abonnement du
-     navigateur et l'heure du test : aucune donnée de séance. Écriture
-     seulement quand l'utilisateur active, désactive ou teste (jamais à
-     l'ouverture de l'écran). Réseau ou serveur indisponible : un simple état
-     "Serveur injoignable" dans la section, le minuteur et la notification
-     locale ne changent pas. */
-  var PUSH_KEY = 'ovryk.push';
-  var PUSH_SERVER_URL = 'https://ovryk-push.ovryk-app.workers.dev';
-  var PUSH_PUBLIC_KEY = 'BBqxhTx7lQi5PVrh2OxpfiWIxv7lUQgXhU_fcIEABZAy3Yge2wp6D4F0B1-nw9mmNfOqzfI4zibz59Bp8ISU3EY';
-  var PUSH_TIMEOUT_MS = 8000;
-  var PUSH_TEST_DELAY_MS = 30000;
-  var pushBusy = false;
-  var pushUnreachable = false;
-  var pushInfo = '';
-
-  function readPushState() {
-    try {
-      var raw = localStorage.getItem(PUSH_KEY);
-      if (!raw) return null;
-      var st = JSON.parse(raw);
-      return st && typeof st.token === 'string' && st.token ? st : null;
-    } catch (err) { return null; }
-  }
-  function savePushState(st) {
-    try { localStorage.setItem(PUSH_KEY, JSON.stringify(st)); } catch (err) { /* stockage plein : l'alerte reste désactivée */ }
-  }
-  function clearPushState() {
-    try { localStorage.removeItem(PUSH_KEY); } catch (err) { /* ignore */ }
-  }
-  function pushSupported() {
-    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  }
-  function pushKeyBytes() {
-    var b64 = PUSH_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/');
-    var bin = window.atob(b64 + '===='.slice(b64.length % 4 || 4));
-    var out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-
-  /* appel au serveur : {net:true} si injoignable (réseau, délai, réponse illisible),
-     sinon {status, json} */
-  function pushCall(method, path, token, body) {
-    var ctl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, PUSH_TIMEOUT_MS);
-    var headers = {};
-    if (token) headers.Authorization = 'Bearer ' + token;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    return fetch(PUSH_SERVER_URL + path, {
-      method: method, headers: headers, signal: ctl ? ctl.signal : undefined,
-      body: body === undefined ? undefined : JSON.stringify(body)
-    }).then(function (res) {
-      clearTimeout(timer);
-      return res.json().catch(function () { return null; }).then(function (json) {
-        return { status: res.status, json: json };
-      });
-    }).catch(function () {
-      clearTimeout(timer);
-      return { net: true };
-    });
-  }
-
-  /* abonne le navigateur puis enregistre l'abonnement sur le serveur.
-     Renvoie 'ok', 'refus' (permission), 'injoignable' ou 'erreur'. */
-  function pushSubscribeNow() {
-    if (!pushSupported()) return Promise.resolve('erreur');
-    var permP = Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(Notification.permission);
-    return permP.then(function (perm) {
-      if (perm !== 'granted') return 'refus';
-      return navigator.serviceWorker.ready.then(function (reg) {
-        return reg.pushManager.getSubscription().then(function (sub) {
-          return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes() });
-        });
-      }).then(function (sub) {
-        var json = sub.toJSON();
-        var prev = readPushState();
-        return pushCall('POST', '/subscribe', prev ? prev.token : null, {
-          subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }
-        }).then(function (r) {
-          if (r.net) return 'injoignable';
-          if (r.status === 401 && prev) { clearPushState(); return pushSubscribeNow(); }   /* jeton périmé : nouvel appareil */
-          if (r.status !== 200 || !r.json || !r.json.token) return r.status >= 500 || r.status === 429 || r.status === 503 ? 'injoignable' : 'erreur';
-          savePushState({ token: r.json.token, endpoint: json.endpoint, le: Date.now() });
-          return 'ok';
-        });
-      });
-    }).catch(function () { return 'erreur'; });
-  }
-
-  function pushScheduleTest(retried) {
-    var st = readPushState();
-    if (!st) return Promise.resolve('erreur');
-    return pushCall('POST', '/schedule', st.token, { finLe: Date.now() + PUSH_TEST_DELAY_MS }).then(function (r) {
-      if (r.net) return 'injoignable';
-      if (r.status === 200) return 'ok';
-      /* horloge du téléphone décalée : on se cale sur celle du serveur, une seule fois */
-      if (r.status === 400 && r.json && r.json.serveurMaintenant && !retried) {
-        return pushCall('POST', '/schedule', st.token, { finLe: r.json.serveurMaintenant + PUSH_TEST_DELAY_MS }).then(function (r2) {
-          return r2.net ? 'injoignable' : (r2.status === 200 ? 'ok' : 'erreur');
-        });
-      }
-      /* abonnement oublié par le serveur (expiré, appareil supprimé) : on se réabonne, puis un seul nouvel essai */
-      if ((r.status === 401 || r.status === 409) && !retried) {
-        if (r.status === 401) clearPushState();
-        return pushSubscribeNow().then(function (res) { return res === 'ok' ? pushScheduleTest(true) : res; });
-      }
-      return r.status >= 500 || r.status === 429 ? 'injoignable' : 'erreur';
-    });
-  }
-
-  function pushDisableNow() {
-    var st = readPushState();
-    clearPushState();
-    var p = st ? pushCall('DELETE', '/device', st.token) : Promise.resolve();
-    return p.then(function () {
-      if (!pushSupported()) return;
-      return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
-        .then(function (sub) { return sub ? sub.unsubscribe() : null; });
-    }).catch(function () { /* au pire l'abonnement du navigateur reste, inoffensif */ });
-  }
-
-  function renderPushCard() {
-    var statusEl = document.getElementById('push-status');
-    if (!statusEl) return;
-    var toggleBtn = document.getElementById('push-toggle-btn');
-    var toggleLabel = document.getElementById('push-toggle-label');
-    var testBtn = document.getElementById('push-test-btn');
-    var noteEl = document.getElementById('push-note');
-    var st = readPushState();
-    var supported = pushSupported();
-    var denied = supported && Notification.permission === 'denied';
-    var text = 'Désactivée', note = '';
-    if (!supported) {
-      text = 'Indisponible';
-      note = 'L’alerte écran verrouillé n’est disponible que depuis l’app installée sur l’écran d’accueil.';
-    } else if (denied) {
-      text = 'Bloquée';
-      note = 'Notifications bloquées pour Ovryk : active-les dans Réglages > Ovryk > Notifications.';
-    } else if (pushUnreachable) {
-      text = 'Serveur injoignable';
-      note = 'L’alerte écran verrouillé est momentanément indisponible. Le minuteur et la notification locale fonctionnent comme avant.';
-    } else if (st) {
-      text = 'Activée';
-    }
-    if (pushInfo && !pushUnreachable) note = pushInfo;
-    statusEl.textContent = text;
-    toggleLabel.textContent = st ? 'Désactiver' : 'Activer';
-    toggleBtn.hidden = !supported || denied;
-    testBtn.hidden = !st || !supported || denied;
-    toggleBtn.classList.toggle('is-busy', pushBusy);
-    testBtn.classList.toggle('is-busy', pushBusy);
-    noteEl.textContent = note;
-    noteEl.hidden = !note;
-    /* l'abonnement du navigateur peut avoir disparu (iOS, désinstallation) : affichage seulement, rien n'est écrit */
-    if (st && supported && !denied) {
-      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
-        if (!sub && readPushState() && !pushBusy) {
-          statusEl.textContent = 'Désactivée';
-          toggleLabel.textContent = 'Activer';
-          testBtn.hidden = true;
-        }
-      }).catch(function () { /* ignore */ });
-    }
-  }
-
-  function pushRun(task, doneInfo) {
-    if (pushBusy) return;
-    pushBusy = true;
-    pushInfo = '';
-    renderPushCard();
-    task().then(function (res) {
-      pushUnreachable = res === 'injoignable';
-      if (res === 'ok') pushInfo = doneInfo || '';
-      else if (res === 'refus') pushInfo = 'Autorisation refusée : active les notifications pour Ovryk dans les réglages iOS.';
-      else if (res === 'erreur') pushInfo = 'Action impossible pour l’instant.';
-    }).catch(function () { pushUnreachable = true; }).then(function () {
-      pushBusy = false;
-      renderPushCard();
-    });
-  }
-
-  (function wirePushCard() {
-    var toggleBtn = document.getElementById('push-toggle-btn');
-    var testBtn = document.getElementById('push-test-btn');
-    if (!toggleBtn || !testBtn) return;
-    toggleBtn.addEventListener('click', function () {
-      if (readPushState()) pushRun(function () { return pushDisableNow().then(function () { return 'ok'; }); }, '');
-      else pushRun(pushSubscribeNow, 'Alerte activée. Utilise « Tester dans 30 secondes » puis verrouille l’écran.');
-    });
-    testBtn.addEventListener('click', function () {
-      pushRun(function () { return pushScheduleTest(false); }, 'Test programmé : verrouille l’écran, la notification arrive dans 30 secondes.');
-    });
-  })();
 
   /* lot 13, livraison 3 : réglage de décharge de la muscu. Masqué sans
      cycle d'haltérophilie actif (la valeur stockée n'est jamais touchée).
@@ -23548,7 +23667,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v214';
+  var APP_VERSION = 'v215';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
