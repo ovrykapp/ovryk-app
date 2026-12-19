@@ -17,12 +17,18 @@ export class Limiter {
     this.state = state;
     this.now = opts.now || Date.now;
   }
+  async alarm() {
+    await this.state.storage.deleteAll();
+  }
   async fetch(request) {
     let body;
     try { body = await request.json(); } catch (e) { return new Response('{"erreur":"requete_invalide"}', { status: 400 }); }
     const max = Number(body && body.max), windowMs = Number(body && body.windowMs);
     if (!(max >= 1) || !(windowMs >= 1000)) return new Response('{"erreur":"requete_invalide"}', { status: 400 });
-    const r = await consume(this.state.storage, 'w', max, windowMs, this.now());
+    const now = this.now();
+    const r = await consume(this.state.storage, 'w', max, windowMs, now);
+    /* un compteur par adresse ne doit pas s'accumuler : il s'efface une minute après la fin de sa fenêtre */
+    if (this.state.storage.setAlarm) await this.state.storage.setAlarm(now + windowMs + 60000);
     return new Response(JSON.stringify(r), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
 }

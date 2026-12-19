@@ -1,5 +1,5 @@
 /* Constantes du serveur de notification de fin de repos. Aucune valeur secrète. */
-export const VERSION = '1';
+export const VERSION = '2';
 export const DEFAULT_ALLOWED_ORIGIN = 'https://ovrykapp.github.io';
 
 /* durée maximale d'une alarme : 60 minutes */
@@ -13,11 +13,18 @@ export const NOTIFICATION = Object.freeze({
   tag: 'ovryk-rest-timer'
 });
 
-/* un repos terminé depuis plus de 2 minutes n'a plus d'intérêt : TTL court, aucune notification périmée */
-export const PUSH_TTL_SECONDS = 120;
+/* un repos terminé depuis plus d'une minute n'a plus d'intérêt : TTL court, aucune notification périmée.
+   RFC 8030 5.2 : le TTL n'est qu'une durée de conservation par le service de push, il n'accélère rien ;
+   Apple exige un nombre positif (BadTtl sinon), donc pas de TTL 0. Voir docs/PUSH-LATENCY.md. */
+export const PUSH_TTL_SECONDS = 60;
 export const PUSH_TOPIC = 'ovryk-rest-timer';          /* 32 caractères au plus, base64 URL (Apple) */
 export const PUSH_TIMEOUT_MS = 10000;
 export const STALE_ALARM_MS = 120000;
+
+/* appareils inactifs : supprimés (abonnement, jeton, compteurs) après 90 jours sans aucun appel.
+   L'activité n'est réécrite qu'une fois par jour au plus (économie de lignes écrites, offre gratuite). */
+export const INACTIVE_PURGE_MS = 90 * 24 * 3600 * 1000;
+export const ACTIVITY_REFRESH_MS = 24 * 3600 * 1000;
 
 /* nouvel essai si le service de push répond 429 ou 5xx, ou ne répond pas */
 export const RETRY = Object.freeze({ max: 2, delayMs: 3000, maxLateMs: 60000 });

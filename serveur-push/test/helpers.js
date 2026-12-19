@@ -67,6 +67,8 @@ export async function makeEnv(extra = {}) {
   Object.assign(env, extra.env || {});
   return {
     env, clock, push, vapid,
+    objAt: (key) => ({ obj: objs.get(key), storage: states.get(key).storage }),
+    objKeys: () => [...objs.keys()],
     device: (deviceId) => ({ obj: objs.get('dev:' + deviceId), storage: states.get('dev:' + deviceId).storage }),
     deviceCount: () => [...objs.keys()].filter((k) => k.startsWith('dev:')).length
   };

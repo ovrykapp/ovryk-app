@@ -5,6 +5,14 @@ import { clearVapidCache } from '../src/webpush.js';
 import { signToken } from '../src/token.js';
 
 const MIN = 60 * 1000;
+const DAY = 24 * 3600 * 1000;
+/* l'alarme unique sert au repos ET à la purge d'inactivité : on lit ici seulement l'alarme de repos */
+async function pending(h, deviceId) {
+  const st = h.device(deviceId).storage;
+  const a = await st.getAlarm();
+  const actif = await st.get('actif');
+  return a !== null && actif != null && a === actif + 90 * DAY ? null : a;
+}
 
 async function ready(opts) {
   clearVapidCache();
@@ -33,7 +41,7 @@ test('abonnement valide : jeton renvoyé, alarme programmée à finLe, push chif
   const finLe = h.clock.now() + 90 * 1000;
   const r = await schedule(h, token, finLe);
   assert.equal(r.status, 200);
-  assert.equal(await h.device(deviceId).storage.getAlarm(), finLe);
+  assert.equal(await pending(h, deviceId), finLe);
   assert.equal(h.push.requests.length, 0, 'rien n\'est envoyé avant l\'heure');
   h.clock.advance(90 * 1000);
   await fire(h, deviceId);
@@ -68,7 +76,7 @@ test('abonnement expiré (410 ou 404) : l\'appareil est oublié, plus d\'alarme,
     h.clock.advance(5000);
     await fire(h, deviceId);
     assert.equal(h.push.requests.length, 1);
-    assert.equal(await h.device(deviceId).storage.getAlarm(), null);
+    assert.equal(await pending(h, deviceId), null);
     const st = await call(h.env, 'GET', '/status', { token });
     assert.equal(st.json.abonne, false, 'abonnement supprimé après ' + statut);
     const again = await schedule(h, token, h.clock.now() + 5000);
@@ -82,7 +90,7 @@ test('alarme annulée : rien n\'est envoyé, même si l\'alarme se déclenche qu
   const c = await call(h.env, 'POST', '/cancel', { token, body: {} });
   assert.equal(c.status, 200);
   assert.equal(c.json.annule, true);
-  assert.equal(await h.device(deviceId).storage.getAlarm(), null);
+  assert.equal(await pending(h, deviceId), null);
   h.clock.advance(30000);
   await fire(h, deviceId);                       /* livraison "au moins une fois" tardive */
   assert.equal(h.push.requests.length, 0);
@@ -93,11 +101,11 @@ test('reprogrammer remplace l\'alarme précédente (une seule alarme par apparei
   await schedule(h, token, h.clock.now() + 30000);
   const nouvelle = h.clock.now() + 120000;
   await schedule(h, token, nouvelle);
-  assert.equal(await h.device(deviceId).storage.getAlarm(), nouvelle);
+  assert.equal(await pending(h, deviceId), nouvelle);
   h.clock.advance(30000);
   await fire(h, deviceId);                       /* réveil avant l'heure : réarmé, rien d'envoyé */
   assert.equal(h.push.requests.length, 0);
-  assert.equal(await h.device(deviceId).storage.getAlarm(), nouvelle);
+  assert.equal(await pending(h, deviceId), nouvelle);
 });
 
 test('alarme trop lointaine (plus de 60 minutes) ou passée : refusée, rien programmé', async () => {
@@ -106,7 +114,7 @@ test('alarme trop lointaine (plus de 60 minutes) ou passée : refusée, rien pro
   const loin = await schedule(h, token, now + 60 * MIN + 1);
   assert.equal(loin.status, 400);
   assert.equal(loin.json.erreur, 'finLe_trop_lointain');
-  assert.equal(await h.device(deviceId).storage.getAlarm(), null);
+  assert.equal(await pending(h, deviceId), null);
   const limite = await schedule(h, token, now + 60 * MIN);
   assert.equal(limite.status, 200, 'exactement 60 minutes est accepté');
   await call(h.env, 'POST', '/cancel', { token, body: {} });
@@ -114,7 +122,7 @@ test('alarme trop lointaine (plus de 60 minutes) ou passée : refusée, rien pro
     const r = await schedule(h, token, mauvais);
     assert.equal(r.status, 400, 'refusé : ' + JSON.stringify(mauvais));
   }
-  assert.equal(await h.device(deviceId).storage.getAlarm(), null);
+  assert.equal(await pending(h, deviceId), null);
 });
 
 test('jeton invalide : absent, mal formé, signé avec un autre secret, d\'un autre appareil', async () => {
@@ -131,7 +139,7 @@ test('jeton invalide : absent, mal formé, signé avec un autre secret, d\'un au
   assert.equal(h.deviceCount(), 1, 'un jeton faux ne crée aucun objet durable');
   /* le jeton d'un appareil n'agit que sur son propre appareil */
   await schedule(h, autre.token, autre.h.clock.now() + 5000);
-  assert.equal(await h.device(token.split('.')[0]).storage.getAlarm(), null);
+  assert.equal(await pending(h, token.split('.')[0]), null);
 });
 
 test('origine interdite : refus sur toutes les routes, y compris la prévérification', async () => {
@@ -143,7 +151,7 @@ test('origine interdite : refus sur toutes les routes, y compris la prévérific
       assert.equal(r.headers.get('Access-Control-Allow-Origin'), null);
     }
   }
-  assert.equal(await h.device(token.split('.')[0]).storage.getAlarm(), null);
+  assert.equal(await pending(h, token.split('.')[0]), null);
   const ok = await call(h.env, 'OPTIONS', '/schedule', {});
   assert.equal(ok.status, 204);
   assert.equal(ok.headers.get('Access-Control-Allow-Origin'), ORIGIN);
@@ -236,7 +244,7 @@ test('suppression de l\'appareil : abonnement et alarme effacés', async () => {
   const { h, token, deviceId } = await ready();
   await schedule(h, token, h.clock.now() + 20000);
   assert.equal((await call(h.env, 'DELETE', '/device', { token })).status, 200);
-  assert.equal(await h.device(deviceId).storage.getAlarm(), null);
+  assert.equal(await pending(h, deviceId), null);
   h.clock.advance(20000);
   await fire(h, deviceId);
   assert.equal(h.push.requests.length, 0);
@@ -248,11 +256,11 @@ test('panne passagère du service de push : au plus 2 nouveaux essais, puis aban
   await schedule(h, token, h.clock.now() + 1000);
   h.clock.advance(1000);
   await fire(h, deviceId);
-  assert.notEqual(await h.device(deviceId).storage.getAlarm(), null, 'nouvel essai programmé');
+  assert.notEqual(await pending(h, deviceId), null, 'nouvel essai programmé');
   h.clock.advance(3000); await fire(h, deviceId);
   h.clock.advance(3000); await fire(h, deviceId);
   assert.equal(h.push.requests.length, 3);
-  assert.equal(await h.device(deviceId).storage.getAlarm(), null, 'abandon, pas de notification périmée');
+  assert.equal(await pending(h, deviceId), null, 'abandon, pas de notification périmée');
 });
 
 test('panne puis succès : la notification part au deuxième essai', async () => {
@@ -262,7 +270,7 @@ test('panne puis succès : la notification part au deuxième essai', async () =>
   h.clock.advance(1000); await fire(h, deviceId);
   h.clock.advance(3000); await fire(h, deviceId);
   assert.equal(h.push.requests.length, 2);
-  assert.equal(await h.device(deviceId).storage.getAlarm(), null);
+  assert.equal(await pending(h, deviceId), null);
 });
 
 test('alarme livrée très en retard (plus de 2 minutes) : aucune notification périmée', async () => {
