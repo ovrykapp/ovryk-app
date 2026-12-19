@@ -1,6 +1,6 @@
 """Refonte étape 5c : anneau de repos en tête de séance, barre du bas visible seulement quand l'anneau
 est hors écran (IntersectionObserver à deux seuils), −15 s / +15 s / Passer dans l'anneau et dans la barre,
-un seul minuteur, repos conservé au changement d'onglet, perdu au rechargement comme avant.
+un seul minuteur, repos conservé au changement d'onglet, repris au rechargement (v213, ovryk.restTimer).
 Données : copie locale de l'export du 03/12 (jamais l'app installée), fichier local, pas de serveur.
 Usage : python3 test_anneau_repos.py <index.html> [export.json]"""
 import sys, json, re
@@ -128,11 +128,10 @@ with sync_playwright() as p:
     check(r['down'] == [False], 'descente continue : une seule bascule (barre apparaît) %s' % r['down'])
     check(len(r['jiggle']) <= 2, 'oscillation de 6 px à la limite : %d bascule(s) sur 40 mouvements (hystérésis)' % len(r['jiggle']))
     check(r['up'] == [True] or r['up'] == [], 'remontée continue : au plus une bascule (barre disparaît) %s' % r['up'])
-    # 11 : rechargement : le repos n'est pas conservé, comme avant
+    # 11 : rechargement : depuis la v213 le repos en cours est repris (voir test_minuteur_repos.py)
     pg.reload(); pg.wait_for_timeout(900)
-    on_seance = pg.is_visible('#rest-ring-wrap') or True
-    check(intervals(pg) == 0 and not pg.evaluate("document.body.classList.contains('rest-timer-active')") and not bar_shown(pg),
-          'après rechargement : aucun repos en cours (comportement d\'avant conservé)')
+    check(intervals(pg) == 1 and pg.evaluate("document.body.classList.contains('rest-timer-active')") and pg.evaluate("localStorage.getItem('ovryk.restTimer') !== null"),
+          'après rechargement : le repos en cours est repris (un seul minuteur, clé présente)')
     check(not pg.errors, 'aucune erreur JavaScript %s' % pg.errors[:2])
     ctx.close(); b.close()
 
