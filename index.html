@@ -1790,6 +1790,14 @@
   .settings-group > .settings-row[hidden] { display: none; }
   .restore-interrupted-banner { background: var(--orange-fill); border-radius: var(--radius-card); padding: var(--space-4); margin-bottom: var(--space-5); }
   .restore-interrupted-banner[hidden] { display: none; }
+  /* lot stockage plein : bandeau fixe en haut, dans le flux (ne recouvre rien) */
+  .storage-banner { position: sticky; top: 0; z-index: 40; max-width: 640px; margin: 8px auto; padding: var(--space-3) var(--space-4); background: var(--orange-fill); border-radius: var(--radius-card); }
+  .storage-banner[hidden] { display: none; }
+  .storage-banner-title { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-soft); }
+  .storage-banner-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink); }
+  .storage-banner-actions { display: flex; gap: 10px; margin-top: var(--space-3); }
+  .storage-banner-actions > button { flex: 1; min-height: 44px; }
+  .storage-banner-actions > button[hidden] { display: none; }
   .restore-interrupted-title { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-soft); }
   .restore-interrupted-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink); }
   .restore-interrupted-actions { display: flex; gap: 10px; margin-top: var(--space-3); }
@@ -5888,6 +5896,17 @@
 
   <div class="knurl-strip" aria-hidden="true"></div>
 
+  <!-- lot stockage plein : un seul bandeau, texte recalculé, ne bloque rien.
+       Visible seulement quand une écriture a été refusée. -->
+  <div class="storage-banner" id="storage-banner" role="status" hidden>
+    <p class="storage-banner-title">Stockage plein</p>
+    <p class="storage-banner-text" id="storage-banner-text"></p>
+    <div class="storage-banner-actions">
+      <button type="button" class="week-load-alert-btn-outline" id="storage-banner-export">Exporter maintenant</button>
+      <button type="button" class="week-load-alert-btn-plain" id="storage-banner-retry" hidden>Réessayer</button>
+    </div>
+  </div>
+
   <div class="seance-topbar" id="seance-sticky-topbar" hidden>
     <button type="button" id="seance-cancel-btn" class="seance-topbar-action">Annuler</button>
     <div class="seance-meta">
@@ -6337,7 +6356,22 @@
             <span class="settings-row-label">Protéger les données de cet appareil</span>
             <span class="settings-row-value" id="storage-persist-value"></span>
           </button>
+          <!-- lot stockage plein : estimation en lecture seule ; la vérification
+               et la suppression n'agissent qu'à l'appui. -->
+          <div class="settings-row" id="storage-usage-row">
+            <span class="settings-row-label">Stockage utilisé (estimation)</span>
+            <span class="settings-row-value" id="storage-usage-value"></span>
+          </div>
+          <button type="button" id="storage-probe-btn" class="settings-row is-button">
+            <span class="settings-row-label">Vérifier l'espace libre</span>
+            <svg class="settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>
+          </button>
+          <button type="button" id="backup-clean-btn" class="settings-row is-button">
+            <span class="settings-row-label">Supprimer les sauvegardes du jour de plus de 14 jours</span>
+            <span class="settings-row-value" id="backup-clean-value"></span>
+          </button>
         </div>
+        <p class="settings-note" id="storage-usage-note"></p>
         <input type="file" id="dashboard-import-input" accept="application/json,.json" hidden>
         <div class="data-io-status mono" id="dashboard-io-status"></div>
         <p class="settings-note">Exporte toutes tes données (exercices, routines, séances, réglages, cycles de force) dans un fichier JSON, ou restaure une sauvegarde précédente.</p>
@@ -6967,9 +7001,24 @@
     maxHeavyCyclesPerWeek: 2
   };
 
+  /* LOT STOCKAGE PLEIN : toute écriture des données passe par writeJSON.
+     Si le navigateur refuse (stockage plein), la dernière valeur voulue reste
+     en mémoire (pendingWrites) : readJSON la renvoie, donc l'écran, l'historique
+     et l'export voient la même chose que si l'écriture avait réussi. Elle est
+     réessayée (après chaque écriture réussie, toutes les 30 s, au retour de
+     l'app, bouton Réessayer) et un bandeau prévient, une seule fois par
+     problème. Rien n'est jamais supprimé automatiquement. */
+  var pendingWrites = {};
+  var pendingTxn = 0;                  /* > 0 : écriture groupée (import, restauration, purge) : un échec n'est pas gardé en attente, l'appelant remet l'état d'avant */
+  var storageBackupSkipped = false;    /* la copie de sécurité du jour n'a pas pu être écrite */
+  var storageRetryTimer = null;
+  var deferredCycleAdvances = [];      /* fins de séance dont l'écriture n'a pas encore réussi : le cycle n'avance qu'après */
+
+  function hasPendingWrites() { return Object.keys(pendingWrites).length > 0; }
+
   function readJSON(key, fallback) {
     try {
-      var raw = localStorage.getItem(key);
+      var raw = Object.prototype.hasOwnProperty.call(pendingWrites, key) ? pendingWrites[key] : localStorage.getItem(key);
       if (!raw) return fallback;
       return JSON.parse(raw);
     } catch (err) {
@@ -6979,14 +7028,101 @@
   }
 
   function writeJSON(key, value) {
+    var raw;
+    try {
+      raw = JSON.stringify(value);
+      localStorage.setItem(key, raw);
+    } catch (err) {
+      console.error('OvrykDB: failed to write', key, err);
+      if (!pendingTxn && raw !== undefined) {
+        pendingWrites[key] = raw;
+        storageStateChanged();
+      }
+      return false;
+    }
+    if (Object.prototype.hasOwnProperty.call(pendingWrites, key)) delete pendingWrites[key];
+    if (hasPendingWrites()) flushPendingWrites(); else storageStateChanged();
+    if (key === DB_KEYS.SESSIONS) runDeferredCycleAdvances();
+    return true;
+  }
+
+  /* réessaie les écritures en attente, les plus petites d'abord. */
+  function flushPendingWrites() {
+    var keys = Object.keys(pendingWrites);
+    if (!keys.length) return true;
+    keys.sort(function (a, b) { return pendingWrites[a].length - pendingWrites[b].length; });
+    var sessionsStored = false;
+    keys.forEach(function (k) {
+      try {
+        localStorage.setItem(k, pendingWrites[k]);
+        delete pendingWrites[k];
+        if (k === DB_KEYS.SESSIONS) sessionsStored = true;
+      } catch (err) { /* toujours plein : reste en attente */ }
+    });
+    storageStateChanged();
+    if (sessionsStored) runDeferredCycleAdvances();
+    return !hasPendingWrites();
+  }
+
+  /* écriture d'une copie de sécurité du jour : un échec ne doit jamais
+     empêcher l'app de démarrer. Renvoie true si la copie est écrite. */
+  function writeDailyBackup(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch (err) {
-      console.error('OvrykDB: failed to write', key, err);
+      console.error('OvrykDB: copie du jour impossible', key, err);
+      storageBackupSkipped = true;
+      storageStateChanged();
       return false;
     }
   }
+
+  var STORAGE_KEY_LABELS = {
+    'ovryk.sessions': 'tes séances (séries ou fin de séance)',
+    'ovryk.exercises': 'tes exercices et 1RM',
+    'ovryk.routines': 'tes routines',
+    'ovryk.settings': 'tes réglages',
+    'ovryk.forceCycles': 'tes cycles',
+    'ovryk.meta': 'la version de tes données'
+  };
+
+  function storageProblemText() {
+    var keys = Object.keys(pendingWrites);
+    if (keys.length) {
+      var labels = keys.map(function (k) { return STORAGE_KEY_LABELS[k] || 'des données'; });
+      return 'Stockage plein : ' + labels.join(', ') + ' ne ' + (labels.length > 1 ? 'sont' : 'est') + ' PAS enregistré' + (labels.length > 1 ? 's' : '') +
+        ' sur ce téléphone. Tout reste affiché tant que l\'app est ouverte, mais serait perdu si elle se ferme. Exporte maintenant. ' +
+        'Les copies du jour (Réglages, Données) prennent probablement de la place : rien n\'est supprimé sans ton accord.';
+    }
+    if (storageBackupSkipped) {
+      return 'Stockage presque plein : la copie de sécurité du jour n\'a pas pu être faite. Tes données, elles, sont bien enregistrées. ' +
+        'Exporte-les par précaution ; les anciennes copies du jour peuvent être supprimées dans Réglages, Données.';
+    }
+    return '';
+  }
+
+  /* met à jour le bandeau (un seul élément, texte recalculé : jamais empilé) et
+     le minuteur de réessai. */
+  function storageStateChanged() {
+    var banner = document.getElementById('storage-banner');
+    var text = storageProblemText();
+    if (banner) {
+      banner.hidden = !text;
+      document.getElementById('storage-banner-text').textContent = text;
+      document.getElementById('storage-banner-retry').hidden = !hasPendingWrites();
+    }
+    if (hasPendingWrites() && !storageRetryTimer) {
+      storageRetryTimer = setInterval(flushPendingWrites, 30000);
+    } else if (!hasPendingWrites() && storageRetryTimer) {
+      clearInterval(storageRetryTimer);
+      storageRetryTimer = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && hasPendingWrites()) flushPendingWrites();
+  });
 
   /*
     Exercise   { id, name, category, equipment, unit, isCustom, oneRepMax?, createdAt }
@@ -8666,12 +8802,12 @@
     updateSession: function (session) {
       var list = this.getSessions();
       var index = list.findIndex(function (s) { return s.id === session.id; });
-      if (index === -1) return;
+      if (index === -1) return true;
       list[index] = session;
-      this.saveSessions(list);
+      return this.saveSessions(list) !== false;
     },
     deleteSession: function (id) {
-      this.saveSessions(this.getSessions().filter(function (s) { return s.id !== id; }));
+      return this.saveSessions(this.getSessions().filter(function (s) { return s.id !== id; })) !== false;
     },
 
     getSettings: function () { return readJSON(DB_KEYS.SETTINGS, DEFAULT_SETTINGS); },
@@ -8967,9 +9103,9 @@
     var todayKey = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
     var forceCyclesBackupKey = 'ovryk.backup.forceCycles.' + todayKey;
     if (localStorage.getItem(forceCyclesBackupKey) === null) {
-      localStorage.setItem(forceCyclesBackupKey, JSON.stringify({
+      writeDailyBackup(forceCyclesBackupKey, {
         forceCycles: OvrykDB.getForceCycles()
-      }));
+      });
     }
   }
 
@@ -8981,11 +9117,11 @@
     var todayKey = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
     var backupKey = 'ovryk.backup.' + todayKey;
     if (localStorage.getItem(backupKey) === null) {
-      localStorage.setItem(backupKey, JSON.stringify({
+      writeDailyBackup(backupKey, {
         routines: OvrykDB.getRoutines(),
         exercises: OvrykDB.getExercises(),
         settings: OvrykDB.getSettings()
-      }));
+      });
     }
 
     ensureForceCyclesBackupToday();
@@ -17610,6 +17746,34 @@
     });
   }
 
+  /* avance les cycles des mouvements d'une séance terminée ET déjà écrite.
+     Extraite de finishActiveSession sans changer la règle (R12, point D). */
+  function advanceCyclesForFinishedSession(session) {
+    var advancedIds = {};
+    session.exercises.forEach(function (sex) {
+      if (advancedIds[sex.exerciseId] || cycleTestSubmittedIds[sex.exerciseId]) return;
+      advancedIds[sex.exerciseId] = true;
+      if (!getSessionForceCycle(sex.exerciseId)) return;
+      /* R12, point D : la semaine du cycle n'avance qu'une seule fois par
+         semaine civile — une séance légère (deuxième ou plus pour ce
+         mouvement cette semaine) ne fait jamais avancer semaine_actuelle.
+         La séance est déjà sauvegardée completed, donc on s'exclut
+         explicitement pour ne pas se compter soi-même. */
+      var priorThisWeek = getPriorCompletedSessionsThisWeekForExercise(sex.exerciseId, session.date, session.id);
+      if (priorThisWeek.length === 0) OvrykDB.advanceForceCycleWeek(sex.exerciseId);
+    });
+  }
+
+  /* appelée quand l'écriture de ovryk.sessions réussit enfin : chaque séance
+     en attente fait avancer ses cycles une seule fois (retirée de la liste
+     avant d'agir, donc jamais deux fois même si une écriture en rappelle une autre). */
+  function runDeferredCycleAdvances() {
+    while (deferredCycleAdvances.length) {
+      var session = deferredCycleAdvances.shift();
+      advanceCyclesForFinishedSession(session);
+    }
+  }
+
   /* seul endroit de tout le fichier qui marque une séance completed et
      avance les cycles (vérifié par recherche) : un seul appelant manuel,
      le bouton Terminer, aucune fin automatique ailleurs à protéger d'un
@@ -17619,21 +17783,12 @@
     activeSession.completedAt = now;
     activeSession.durationSeconds = Math.round((Date.parse(now) - Date.parse(activeSession.startedAt)) / 1000);
     activeSession.status = 'completed';
-    OvrykDB.updateSession(activeSession);
-
-    var advancedIds = {};
-    activeSession.exercises.forEach(function (sex) {
-      if (advancedIds[sex.exerciseId] || cycleTestSubmittedIds[sex.exerciseId]) return;
-      advancedIds[sex.exerciseId] = true;
-      if (!getSessionForceCycle(sex.exerciseId)) return;
-      /* R12, point D : la semaine du cycle n'avance qu'une seule fois par
-         semaine civile — une séance légère (deuxième ou plus pour ce
-         mouvement cette semaine) ne fait jamais avancer semaine_actuelle.
-         activeSession est déjà sauvegardée completed juste au-dessus, donc
-         on s'exclut explicitement pour ne pas se compter soi-même. */
-      var priorThisWeek = getPriorCompletedSessionsThisWeekForExercise(sex.exerciseId, activeSession.date, activeSession.id);
-      if (priorThisWeek.length === 0) OvrykDB.advanceForceCycleWeek(sex.exerciseId);
-    });
+    /* lot stockage plein : le cycle n'avance QUE si la séance terminée est
+       réellement écrite. Écriture refusée (stockage plein) : la séance reste en
+       attente en mémoire et l'avance du cycle est différée, faite une seule
+       fois, dès que l'écriture réussit (runDeferredCycleAdvances). Jamais avant. */
+    if (OvrykDB.updateSession(activeSession) !== false) advanceCyclesForFinishedSession(activeSession);
+    else deferredCycleAdvances.push(activeSession);
 
     /* silent auto-backup: same download + lastExportAt bookkeeping as the
        manual "Exporter" button in Profil, just triggered right as a session
@@ -21305,32 +21460,104 @@
     }
   }
 
-  /* localStorage quota is untyped by spec, but every mainstream mobile browser
-     guarantees at least 5MB per origin — used here purely as a read-only,
-     conservative baseline to warn against, never to block or trim anything. */
-  var STORAGE_WARN_LIMIT_BYTES = 5 * 1024 * 1024;
+  /* LOT STOCKAGE PLEIN : estimation de la place utilisée, en lecture seule.
+     Somme des longueurs (clé + valeur, en caractères) de TOUTES les clés du
+     localStorage de l'app, copies du jour comprises. C'est une estimation :
+     selon l'appareil un caractère compte pour 1 à 2 octets, et la limite
+     réelle d'un iPhone n'est pas garantie (souvent autour de 5 Mo). Seuil
+     d'avertissement : 3,5 millions de caractères. Rien n'est jamais bloqué
+     ni supprimé automatiquement. */
+  var STORAGE_WARN_CHARS = 3500000;
+  var DAILY_BACKUP_KEEP_DAYS = 14;
+  var DAILY_BACKUP_KEY_RE = /^ovryk\.backup\.(?:forceCycles\.)?(\d{4})-(\d{2})-(\d{2})$/;
 
-  function getOvrykStorageBytes() {
-    var total = 0;
-    Object.keys(DB_KEYS).forEach(function (settingsKey) {
-      var raw = localStorage.getItem(DB_KEYS[settingsKey]);
-      if (raw) total += raw.length;
-    });
-    return total;
+  function getStorageUsage() {
+    var total = 0, backupChars = 0, backupCount = 0;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (key === null) continue;
+        var n = key.length + (localStorage.getItem(key) || '').length;
+        total += n;
+        if (DAILY_BACKUP_KEY_RE.test(key)) { backupChars += n; backupCount++; }
+      }
+    } catch (err) { /* lecture impossible : estimation à 0 */ }
+    return { total: total, backupChars: backupChars, backupCount: backupCount };
   }
+
+  /* copies du jour ovryk.backup.<jour> et ovryk.backup.forceCycles.<jour> de
+     plus de 14 jours. Seules ces clés (jour valide) sont jamais concernées :
+     jamais exercices, routines, séances, réglages, cycles ni meta. */
+  function listOldDailyBackups() {
+    var out = [];
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      var m = key ? DAILY_BACKUP_KEY_RE.exec(key) : null;
+      if (!m) continue;
+      var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      var day = new Date(y, mo - 1, d);
+      if (day.getFullYear() !== y || day.getMonth() !== mo - 1 || day.getDate() !== d) continue;
+      var ageDays = Math.round((today.getTime() - day.getTime()) / 86400000);
+      if (ageDays > DAILY_BACKUP_KEEP_DAYS) out.push({ key: key, chars: key.length + (localStorage.getItem(key) || '').length });
+    }
+    return out;
+  }
+
+  function formatKo(chars) { return Math.max(1, Math.round(chars / 1024)) + ' Ko'; }
 
   function renderStorageWarning() {
     var el = document.getElementById('storage-warning');
-    var bytes = getOvrykStorageBytes();
-    var ratio = bytes / STORAGE_WARN_LIMIT_BYTES;
-
-    if (ratio >= 0.8) {
-      el.textContent = 'Stockage local à ' + Math.round(ratio * 100) + '% (' + Math.round(bytes / 1024) +
-        ' Ko sur ~5 Mo). Exporte tes données pour les mettre à l\'abri.';
+    var usage = getStorageUsage();
+    if (usage.total >= STORAGE_WARN_CHARS) {
+      el.textContent = 'Stockage estimé à ' + formatKo(usage.total) + ' : tu approches de ce que ton téléphone peut garder (limite non garantie). ' +
+        'Exporte tes données ; les anciennes copies du jour peuvent être supprimées plus bas.';
       el.hidden = false;
     } else {
       el.hidden = true;
     }
+    document.getElementById('storage-usage-value').textContent = 'environ ' + formatKo(usage.total);
+    var old = listOldDailyBackups();
+    var oldChars = old.reduce(function (acc, o) { return acc + o.chars; }, 0);
+    var btn = document.getElementById('backup-clean-btn');
+    btn.disabled = old.length === 0;
+    document.getElementById('backup-clean-value').textContent = old.length ? old.length + ' copie' + (old.length > 1 ? 's' : '') + ', ' + formatKo(oldChars) : 'Aucune';
+    document.getElementById('storage-usage-note').textContent = 'Estimation en caractères (' + usage.total + '), dont ' + usage.backupCount +
+      ' copie' + (usage.backupCount > 1 ? 's' : '') + ' du jour (' + formatKo(usage.backupChars) + '). La limite réelle dépend de l\'appareil, souvent autour de 5 Mo, et n\'est pas garantie.';
+  }
+
+  /* écrit puis supprime aussitôt une clé temporaire : dit si on peut encore
+     écrire, sans rien promettre sur la limite. N'agit qu'à l'appui. */
+  function probeFreeStorage() {
+    var probeKey = 'ovryk.probe';
+    var chunk = new Array(250001).join('x');
+    var ok = true;
+    try { localStorage.setItem(probeKey, chunk); } catch (err) { ok = false; }
+    try { localStorage.removeItem(probeKey); } catch (err2) { /* ignore */ }
+    showDataIOStatus(ok
+      ? 'Il reste de la place : une écriture d\'environ 250 Ko a réussi (puis a été supprimée). Ce n\'est pas une limite exacte.'
+      : 'Moins de 250 Ko d\'espace libre : exporte tes données maintenant, puis libère de la place (copies du jour de plus de 14 jours).', !ok);
+  }
+
+  function cleanOldDailyBackups() {
+    var old = listOldDailyBackups();
+    if (!old.length) { showDataIOStatus('Aucune copie du jour de plus de 14 jours.', false); return; }
+    var oldChars = old.reduce(function (acc, o) { return acc + o.chars; }, 0);
+    showConfirmModal(
+      'Supprimer ' + old.length + ' copie' + (old.length > 1 ? 's' : '') + ' du jour de plus de 14 jours ? Environ ' + formatKo(oldChars) +
+        ' seront libérés. Tes exercices, routines, séances, réglages et cycles, et les copies des 14 derniers jours, ne sont pas touchés. Suppression définitive.',
+      function () {
+        var again = listOldDailyBackups();
+        again.forEach(function (o) { try { localStorage.removeItem(o.key); } catch (err) { /* ignore */ } });
+        if (hasPendingWrites()) flushPendingWrites();
+        showDataIOStatus(again.length + ' copie' + (again.length > 1 ? 's' : '') + ' supprimée' + (again.length > 1 ? 's' : '') + '.', false);
+        renderStorageWarning();
+      },
+      null,
+      'Supprimer',
+      'Annuler'
+    );
   }
 
   /* shared by the manual export button and the auto-export-on-session-finish
@@ -21613,7 +21840,7 @@
     var result = purgeMuscuFromData(payload.data);
     var c = result.counts;
     if (muscuPurgeTotal(c) === 0) {
-      localStorage.setItem(MUSCU_PURGE_FLAG_KEY, JSON.stringify({ at: new Date().toISOString(), counts: c }));
+      try { localStorage.setItem(MUSCU_PURGE_FLAG_KEY, JSON.stringify({ at: new Date().toISOString(), counts: c })); } catch (e) { /* stockage plein : sans conséquence, contrôle refait au prochain démarrage */ }
       return;
     }
     var items = [
@@ -21633,6 +21860,10 @@
   }
 
   function executeMuscuPurge() {
+    if (hasPendingWrites()) {
+      showMuscuPurgeMessage('Des données ne sont pas encore enregistrées (stockage plein). Exporte-les d\'abord. Rien n\'a été supprimé.');
+      return;
+    }
     var payload = collectAllOvrykData();
     if (getBackupBlocker(payload)) {
       showMuscuPurgeMessage('Les données de cet appareil sont illisibles. Rien n\'a été supprimé.');
@@ -21650,16 +21881,20 @@
       var fresh = collectAllOvrykData();
       var result = purgeMuscuFromData(fresh.data);
       var d = result.data;
-      var ok = OvrykDB.saveExercises(d.exercises) !== false;
-      ok = ok && OvrykDB.saveRoutines(d.routines) !== false;
-      ok = ok && OvrykDB.saveSessions(d.sessions) !== false;
-      ok = ok && OvrykDB.saveSettings(isPlainObject(d.settings) ? d.settings : DEFAULT_SETTINGS) !== false;
-      ok = ok && OvrykDB.saveForceCycles(d.forceCycles) !== false;
+      pendingTxn++;
+      var ok;
+      try {
+        ok = OvrykDB.saveExercises(d.exercises) !== false;
+        ok = ok && OvrykDB.saveRoutines(d.routines) !== false;
+        ok = ok && OvrykDB.saveSessions(d.sessions) !== false;
+        ok = ok && OvrykDB.saveSettings(isPlainObject(d.settings) ? d.settings : DEFAULT_SETTINGS) !== false;
+        ok = ok && OvrykDB.saveForceCycles(d.forceCycles) !== false;
+      } finally { pendingTxn--; }
       if (!ok) {
         showMuscuPurgeMessage('Une écriture a échoué. Réglages, Annuler la dernière restauration remet l\'état d\'avant ; l\'export téléchargé contient tout.');
         return;
       }
-      localStorage.setItem(MUSCU_PURGE_FLAG_KEY, JSON.stringify({ at: new Date().toISOString(), counts: result.counts }));
+      try { localStorage.setItem(MUSCU_PURGE_FLAG_KEY, JSON.stringify({ at: new Date().toISOString(), counts: result.counts })); } catch (e) { /* stockage plein : le drapeau sera reposé au prochain démarrage */ }
       window.location.reload();
     });
   }
@@ -21945,13 +22180,16 @@
      absent du fichier (export d'avant ce lot) laisse la version actuelle :
      migrateSchema complète au rechargement ce qui manque. */
   function applyBackupData(data) {
-    var ok = OvrykDB.saveExercises(data.exercises) !== false;
-    ok = ok && OvrykDB.saveRoutines(data.routines) !== false;
-    ok = ok && OvrykDB.saveSessions(data.sessions) !== false;
-    ok = ok && OvrykDB.saveSettings(isPlainObject(data.settings) ? data.settings : DEFAULT_SETTINGS) !== false;
-    ok = ok && OvrykDB.saveForceCycles(isPlainObject(data.forceCycles) ? data.forceCycles : {}) !== false;
-    if (ok && isPlainObject(data.meta)) ok = OvrykDB.saveMeta(data.meta) !== false;
-    return ok;
+    pendingTxn++;   /* écriture groupée : un échec n'est pas gardé en attente, l'appelant remet l'état d'avant */
+    try {
+      var ok = OvrykDB.saveExercises(data.exercises) !== false;
+      ok = ok && OvrykDB.saveRoutines(data.routines) !== false;
+      ok = ok && OvrykDB.saveSessions(data.sessions) !== false;
+      ok = ok && OvrykDB.saveSettings(isPlainObject(data.settings) ? data.settings : DEFAULT_SETTINGS) !== false;
+      ok = ok && OvrykDB.saveForceCycles(isPlainObject(data.forceCycles) ? data.forceCycles : {}) !== false;
+      if (ok && isPlainObject(data.meta)) ok = OvrykDB.saveMeta(data.meta) !== false;
+      return ok;
+    } finally { pendingTxn--; }
   }
 
   function readRestoreMark() {
@@ -22096,6 +22334,10 @@
       (lost > 0 ? 'Dernière confirmation : ' + lost + (lost > 1 ? ' séances terminées de ce téléphone ne sont pas' : ' séance terminée de ce téléphone n’est pas') + ' dans ' + restoreTargetLabel(st) + '. ' : 'Dernière confirmation. ') +
         'Remplacer toutes les données de ce téléphone ? Une copie de l’état actuel sera gardée pour pouvoir revenir en arrière.',
       function () {
+        if (hasPendingWrites()) {
+          failRestore('Restauration impossible : des données ne sont pas encore enregistrées (stockage plein). Exporte-les d\u2019abord, rien n\u2019a été modifié.');
+          return;
+        }
         setRestorePageLocked(true);
         var before = readRawOvrykState();
         var saveReason = st.mode === 'file' ? 'avant restauration' : st.mode === 'undo' ? 'avant annulation' : 'avant rétablissement';
@@ -22976,6 +23218,10 @@
   document.getElementById('dashboard-export-btn').addEventListener('click', downloadOvrykExport);
   document.getElementById('dashboard-share-btn').addEventListener('click', shareOvrykBackup);
   document.getElementById('storage-persist-btn').addEventListener('click', requestStoragePersistence);
+  document.getElementById('storage-probe-btn').addEventListener('click', probeFreeStorage);
+  document.getElementById('backup-clean-btn').addEventListener('click', cleanOldDailyBackups);
+  document.getElementById('storage-banner-export').addEventListener('click', downloadOvrykExport);
+  document.getElementById('storage-banner-retry').addEventListener('click', function () { flushPendingWrites(); });
   document.getElementById('restore-undo-btn').addEventListener('click', openRestoreUndo);
   document.getElementById('restore-back-btn').addEventListener('click', closeRestorePage);
   document.getElementById('restore-cancel-btn').addEventListener('click', closeRestorePage);
