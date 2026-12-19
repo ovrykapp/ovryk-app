@@ -1,0 +1,96 @@
+#!/bin/bash
+# Lance TOUS les tests actuels d'Ovryk, au premier plan, et s'arrête au premier échec.
+# Usage : ./lancer-tests.sh            (depuis n'importe où)
+#   REF_HTML=chemin/index.html ./lancer-tests.sh   (version de référence ; par défaut index.html de la branche main)
+# Prérequis : python3 avec playwright (chromium), node, git, et les exports personnels dans backups/ :
+#   ovryk-export-2026-12-03.json (référence fixe) et "ovryk-export-2026-10-10 2.json". Rien n'est écrit dans l'app installée :
+#   les tests tournent sur des copies locales ; le serveur de test (port 8765) est démarré ici s'il ne tourne pas et arrêté à la fin.
+cd "$(dirname "$0")" || exit 1
+T=dossier-lots/tests
+E1=backups/ovryk-export-2026-12-03.json
+E0="backups/ovryk-export-2026-10-10 2.json"
+PY=""; for c in /usr/bin/python3 python3; do "$c" -c "import playwright" 2>/dev/null && { PY=$c; break; }; done
+[ -n "$PY" ] || { echo "python3 avec playwright introuvable"; exit 1; }
+[ -f "$E1" ] && [ -f "$E0" ] || { echo "Exports manquants dans backups/ : $E1 et $E0"; exit 1; }
+
+WORK=$(mktemp -d); LOG="$WORK/logs"; OUT="$WORK/captures"; mkdir -p "$LOG" "$OUT"
+SRV_PID=""
+cleanup() { [ -n "$SRV_PID" ] && kill "$SRV_PID" 2>/dev/null; rm -rf "$WORK"; }
+trap cleanup EXIT
+if [ -n "$REF_HTML" ]; then REF="$REF_HTML"; else REF="$WORK/reference-main.html"; git show main:index.html > "$REF" 2>/dev/null || { echo "git show main:index.html impossible"; exit 1; }; fi
+if ! curl -s -o /dev/null http://127.0.0.1:8765/index.html; then
+  "$PY" -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 & SRV_PID=$!
+  for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null http://127.0.0.1:8765/index.html && break; sleep 0.5; done
+fi
+
+N=0; RESUME=()
+# juge : succès si code 0 ET une ligne de bilan « tout réussi » (a/a, 0 échec(s), 0 contrôle(s) en échec, 0 différence(s))
+bilan() {
+  awk '
+    /^[[:space:]]*[0-9]+[[:space:]]*\/[[:space:]]*[0-9]+[[:space:]]*$/ { split($0, a, "/"); gsub(/[[:space:]]/, "", a[1]); gsub(/[[:space:]]/, "", a[2]); if (a[1] == a[2] && a[2] > 0) { r = a[1] " / " a[2]; ok = 1 } else { ok = 0 } }
+    /0 échec\(s\) sur [0-9]+ contrôles/ { match($0, /sur [0-9]+/); r = "0 échec sur " substr($0, RSTART + 4, RLENGTH - 4); ok = 1 }
+    /^0 contrôle\(s\) sur [0-9]+ en échec/ { match($0, /sur [0-9]+/); r = "0 échec sur " substr($0, RSTART + 4, RLENGTH - 4); ok = 1 }
+    /^0 différence\(s\)/ { r = "0 différence"; ok = 1 }
+    END { if (ok) print r; else exit 1 }' "$1"
+}
+suite() {   # suite <nom> <commande...>
+  local nom="$1"; shift; N=$((N + 1)); local f="$LOG/$N.log" t0=$SECONDS
+  printf '%-34s ' "$nom"
+  "$@" > "$f" 2>&1; local rc=$?
+  local res; res=$(bilan "$f"); local okb=$?
+  if [ $rc -eq 0 ] && [ $okb -eq 0 ]; then RESUME+=("ok   $nom : $res ($((SECONDS - t0)) s)"); echo "ok  $res ($((SECONDS - t0)) s)"; return 0; fi
+  echo "ÉCHEC (code $rc)"; echo "----- fin de la sortie de $nom -----"; tail -25 "$f"; echo "-----"
+  RESUME+=("ÉCHEC $nom"); resume; exit 1
+}
+resume() { echo; echo "===== Résumé ====="; printf '%s\n' "${RESUME[@]}"; }
+custom() {  # custom <nom> <motif attendu> <motif interdit> <commande...>
+  local nom="$1" want="$2" bad="$3"; shift 3; N=$((N + 1)); local f="$LOG/$N.log" t0=$SECONDS
+  printf '%-34s ' "$nom"
+  "$@" > "$f" 2>&1; local rc=$?
+  if [ $rc -eq 0 ] && grep -q -e "$want" "$f" && ! grep -q -e "$bad" "$f"; then RESUME+=("ok   $nom ($((SECONDS - t0)) s)"); echo "ok ($((SECONDS - t0)) s)"; return 0; fi
+  echo "ÉCHEC (code $rc)"; echo "----- sortie de $nom -----"; tail -25 "$f"; echo "-----"
+  RESUME+=("ÉCHEC $nom"); resume; exit 1
+}
+
+echo "Référence : $REF"; echo "Export : $E1"; echo
+
+# contrôles statiques et rapides
+custom "check.sh (syntaxe, cycles, smoke)" "SMOKE_OK" "FAIL" bash $T/check.sh
+custom "undef.py (références)" "UNDEF_OK" "UNDEF_FAIL" $PY $T/undef.py
+
+# restauration locale (147 contrôles)
+for t in refus ecriture annulation reinit export gardes cloud; do suite "restauration : $t" $PY $T/test_restore_$t.py "$OUT"; done
+
+# cycles
+for t in cycles_seance cleanup auto_upload disques_jour ecart_cumule; do suite "$t" $PY $T/test_$t.py "$OUT"; done
+suite "cycles famille" $PY $T/test_cycles_famille.py "$OUT" "$E1"
+suite "cycles 20" $PY $T/test_cycles_20.py "$OUT" "$E0"
+suite "cycles C37 à C50" $PY $T/test_cycles_c37_c50.py index.html
+suite "cycles C37 à C50 contre main" $PY $T/test_cycles_c37_c50.py index.html "$REF"
+
+# 1RM
+suite "estimation du 1RM" $PY $T/test_estimation_1rm.py index.html
+suite "calibrage du 1RM" $PY $T/test_calibrage_1rm.py index.html
+suite "contrôle des 1RM" $PY $T/test_controle_1rm.py index.html
+
+# tirage
+for t in historique chemins fin; do suite "tirage : $t" $PY $T/test_tirage_$t.py index.html; done
+
+# minuteur, anneau, défilement, séance
+suite "minuteur de repos" $PY $T/test_minuteur_repos.py index.html
+suite "anneau de repos" $PY $T/test_anneau_repos.py index.html
+suite "défilement de série" $PY $T/test_defilement_serie.py index.html
+suite "étape 7" $PY $T/test_etape7.py index.html
+suite "ajuster sans cycle" $PY $T/test_ajuster_sans_cycle.py index.html
+
+# push
+suite "push lot 2 (app minimale)" $PY $T/test_push_lot2.py index.html
+suite "push lot 3 (minuteur)" $PY $T/test_push_minuteur.py index.html
+suite "push lot 4 (finitions)" $PY $T/test_push_finitions.py index.html
+
+# comparaisons avec la référence
+suite "progrès (avant / après)" $PY $T/test_progres.py index.html "$REF" "$E1"
+suite "séance (avant / après)" $PY $T/avant_apres_seance.py "$REF" index.html "$E1"
+custom "export du 03/12 identique à main" "erreurs JS main/refonte: \[\] \[\]" "False" $PY $T/compare_export.py "$REF" index.html
+
+resume; echo; echo "Tous les tests passent ($N suites)."
