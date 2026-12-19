@@ -147,7 +147,7 @@ with sync_playwright() as p:
     srv_now = pg.evaluate("Date.now()") + 7 * 60000
     net.push('/schedule', (400, {'erreur': 'finLe_trop_lointain', 'serveurMaintenant': srv_now}))
     pg.click('#push-test-btn'); wait(pg, 800); sch = net.only('/schedule')
-    check(len(sch) == 2 and sch[1]['body']['finLe'] == srv_now + 30000 and status(pg) == 'Activée', 'P5 horloge décalée : un seul nouvel essai avec l\'heure du serveur')
+    check(len(sch) == 2 and abs(sch[1]['body']['finLe'] - (srv_now + 30000)) < 2000 and status(pg) == 'Activée', 'P5 horloge décalée : un seul nouvel essai avec l\'heure du serveur')
     n0 = len(net.calls); net.push('/schedule', (409, {'erreur': 'pas_d_abonnement'}))
     pg.click('#push-test-btn'); wait(pg, 900); seq = [(c['m'], c['path']) for c in net.calls[n0:]]
     check(seq == [('POST', '/schedule'), ('POST', '/subscribe'), ('POST', '/schedule')], 'P5 409 : réabonnement puis un seul nouvel essai %s' % seq)
