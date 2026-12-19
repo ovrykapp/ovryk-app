@@ -18009,6 +18009,27 @@
   var restTimerTotalSeconds = 0;
   var restTimerAudioCtx = null;
   var restTimerExerciseName = '';
+  var restTimerFinishTimeoutId = null;
+
+  /* ovryk.restTimer : état TEMPORAIRE du repos en cours {nom, total, finLe,
+     seanceId}. finLe est un horodatage absolu : le temps restant est
+     toujours finLe moins maintenant. Jamais exporté, importé ni restauré,
+     absent de DB_KEYS ; supprimé à l'arrêt, à la fin du repos, à la fin ou
+     l'abandon de la séance et par Réinitialiser. Écriture seulement quand
+     un repos démarre ou est ajusté (+/- 15 s). */
+  var REST_TIMER_KEY = 'ovryk.restTimer';
+  var REST_TIMER_MAX_SECONDS = 3600;
+  function saveRestTimerState() {
+    try {
+      localStorage.setItem(REST_TIMER_KEY, JSON.stringify({
+        nom: restTimerExerciseName, total: restTimerTotalSeconds, finLe: restTimerEndAt,
+        seanceId: activeSession ? activeSession.id : null
+      }));
+    } catch (err) { /* stockage plein ou indisponible : le minuteur en mémoire continue */ }
+  }
+  function clearRestTimerState() {
+    try { localStorage.removeItem(REST_TIMER_KEY); } catch (err) { /* ignore */ }
+  }
 
   var restTimerBarEl = document.getElementById('rest-timer-bar');
   var restTimerNameEl = document.getElementById('rest-timer-name');
@@ -18162,13 +18183,20 @@
 
   function finishRestTimer() {
     if (restTimerIntervalId) { clearInterval(restTimerIntervalId); restTimerIntervalId = null; }
+    /* fin naturelle : la clé part tout de suite, un rechargement pendant les
+       1,5 s d'affichage final ne relance rien */
+    clearRestTimerState();
     playRestTimerAlert();
     sendRestTimerNotification(restTimerExerciseName);
-    setTimeout(hideRestTimer, 1500);
+    if (restTimerFinishTimeoutId) clearTimeout(restTimerFinishTimeoutId);
+    restTimerFinishTimeoutId = setTimeout(hideRestTimer, 1500);
   }
 
   function hideRestTimer() {
     if (restTimerIntervalId) { clearInterval(restTimerIntervalId); restTimerIntervalId = null; }
+    /* l'ancien délai de fin ne doit pas masquer un repos démarré entre temps */
+    if (restTimerFinishTimeoutId) { clearTimeout(restTimerFinishTimeoutId); restTimerFinishTimeoutId = null; }
+    clearRestTimerState();
     restTimerEndAt = null;
     restTimerBarEl.hidden = true;
     document.body.classList.remove('rest-timer-active');
@@ -18191,6 +18219,7 @@
     restTimerNameEl.textContent = 'Repos · ' + exerciseName;
     restTimerTotalSeconds = seconds;
     restTimerEndAt = Date.now() + seconds * 1000;
+    saveRestTimerState();
     restTimerBarEl.hidden = false;
     document.body.classList.add('rest-timer-active');
     /* hauteur réelle de la barre, lue par le CSS pour garder la série en
@@ -18200,14 +18229,56 @@
     restTimerIntervalId = setInterval(tickRestTimer, 250);
   }
 
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && restTimerEndAt != null) tickRestTimer();
-  });
+  /* reprise après rechargement : relit ovryk.restTimer. finLe dans le futur :
+     le repos reprend avec le temps restant exact (barre et anneau). finLe
+     passé : repos terminé, SANS son, vibration, notification ni message, clé
+     supprimée. Clé illisible ou incohérente, ou séance disparue : clé
+     supprimée sans rien afficher. Aucune autre clé n'est touchée. */
+  function readRestTimerState() {
+    var raw = null;
+    try { raw = localStorage.getItem(REST_TIMER_KEY); } catch (err) { return null; }
+    if (raw === null) return null;
+    var st = null;
+    try { st = JSON.parse(raw); } catch (err) { st = null; }
+    var ok = st && typeof st === 'object' && !Array.isArray(st) && typeof st.nom === 'string' &&
+      typeof st.finLe === 'number' && isFinite(st.finLe) && st.finLe > 0 &&
+      typeof st.total === 'number' && isFinite(st.total) && st.total > 0 && st.total <= REST_TIMER_MAX_SECONDS &&
+      (st.seanceId === undefined || st.seanceId === null || typeof st.seanceId === 'string') &&
+      st.finLe - Date.now() <= REST_TIMER_MAX_SECONDS * 1000;
+    if (!ok) { clearRestTimerState(); return null; }
+    return st;
+  }
+  function resumeRestTimerFromStorage() {
+    if (restTimerEndAt != null) return;
+    var st = readRestTimerState();
+    if (!st) return;
+    if (!activeSession || (st.seanceId && st.seanceId !== activeSession.id)) { clearRestTimerState(); return; }
+    if (st.finLe - Date.now() <= 0) { clearRestTimerState(); return; }
+    restTimerExerciseName = st.nom;
+    restTimerNameEl.textContent = 'Repos · ' + st.nom;
+    restTimerTotalSeconds = st.total;
+    restTimerEndAt = st.finLe;
+    restTimerBarEl.hidden = false;
+    document.body.classList.add('rest-timer-active');
+    if (restTimerBarEl.offsetHeight) document.documentElement.style.setProperty('--rest-bar-h', restTimerBarEl.offsetHeight + 'px');
+    tickRestTimer();
+    if (restTimerEndAt != null && !restTimerIntervalId) restTimerIntervalId = setInterval(tickRestTimer, 250);
+    /* le son demande un geste de l'utilisateur après un rechargement */
+    document.addEventListener('pointerdown', ensureRestTimerAudio, { once: true });
+  }
+  function refreshRestTimerOnForeground() {
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    if (restTimerEndAt != null) tickRestTimer();
+    else resumeRestTimerFromStorage();
+  }
+  document.addEventListener('visibilitychange', refreshRestTimerOnForeground);
+  window.addEventListener('pageshow', refreshRestTimerOnForeground);
 
   /* mêmes gestionnaires pour la barre et pour l'anneau (refonte 5c) */
   function adjustRestTimer(deltaMs) {
     if (restTimerEndAt == null) return;
     restTimerEndAt += deltaMs;
+    saveRestTimerState();
     tickRestTimer();
   }
   function stopRestTimerFromButton() { stopRestTimer(); }
@@ -18744,6 +18815,8 @@
   } else {
     showSeanceStart();
   }
+  /* repos en cours avant un rechargement (ovryk.restTimer) */
+  resumeRestTimerFromStorage();
 
   /* ============================================================
      PROGRESSION — weekly volume by muscle group + per-exercise detail
@@ -23181,6 +23254,8 @@
 
   function wipeAppDataAndReload() {
     Object.keys(DB_KEYS).forEach(function (k) { localStorage.removeItem(DB_KEYS[k]); });
+    /* minuteur de repos en cours (état temporaire) */
+    localStorage.removeItem('ovryk.restTimer');
     /* plus de restauration interrompue à proposer après une
        réinitialisation voulue. */
     localStorage.removeItem(RESTORE_MARK_KEY);
@@ -23240,7 +23315,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v212';
+  var APP_VERSION = 'v213';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
