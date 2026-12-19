@@ -115,6 +115,8 @@ with sync_playwright() as p:
     pg.locator('.new-cycle-row', has_text='Push Press').first.click(); pg.wait_for_timeout(300)
     check(pg.locator('#cycles-drawn-body .coherence-reminder').count() == 1, 'R4 aperçu : rappel de nouveau présent au tirage suivant')
     pg.get_by_role('button', name='Corriger le 1RM').click(); pg.wait_for_timeout(300)
+    check(pg.locator('#estimate-1rm-page').is_visible() and pg.locator('#estimate-manual-btn').count() == 1, 'R4 "Corriger le 1RM" ouvre le choix (estimer, série, laisser tel quel, saisir à la main)')
+    pg.locator('#estimate-manual-btn').click(); pg.wait_for_timeout(300)
     check(pg.locator('#cycles-drawn-page').is_hidden() and pg.locator('#exercise-detail-name').inner_text() == 'Push Press', 'R4 "Corriger le 1RM" ouvre la fiche du mouvement')
     check(pg.locator('#progression-exercise-detail-view .coherence-note').count() == 1, 'R4 fiche : avertissement affiché')
     pg.locator('#progression-exercise-detail-view .exercise-row-orm >> visible=true').first.click(); pg.wait_for_timeout(100)

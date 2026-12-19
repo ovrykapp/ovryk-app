@@ -5791,6 +5791,18 @@
   .progress-rm-name { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress-rm-card.is-active .progress-rm-name { color: var(--accent-soft); }
   .progress-rm-tag { font-size: 11px; font-weight: 600; color: var(--accent-text); }
+  .estimate-pill { align-self: flex-start; font-size: 11px; font-weight: 600; color: var(--text-2); border: 1px solid var(--glass-border-2); border-radius: 10px; padding: 0 6px; }
+  .estimate-block { margin: 0 0 var(--space-4); padding: 14px; border-radius: var(--r-hero); background: var(--glass); border: 1px solid var(--glass-border); }
+  .estimate-block h3 { margin: 0 0 6px; font-size: 15px; }
+  .estimate-help { margin: 0 0 8px; font-size: 12px; color: var(--text-2); }
+  .estimate-refs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .estimate-ref { text-align: left; padding: 10px 12px; border-radius: 14px; background: var(--glass-2); border: 1px solid var(--glass-border-2); color: var(--text); font-family: var(--font-ui); font-size: 13px; cursor: pointer; }
+  .estimate-ref.is-active { background: var(--accent-fill); border-color: var(--accent-line); }
+  .estimate-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .estimate-row .load-input { flex: 1; min-width: 0; height: 44px; }
+  .estimate-result { margin: 0 0 8px; font-size: 13px; color: var(--accent-text); }
+  .estimate-block .btn-primary { margin-top: 4px; }
+  .coherence-note-actions { display: flex; gap: 8px; margin-top: 6px; }
   .coherence-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--accent-text); }
   .coherence-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .coherence-note { margin: 8px 0; }
@@ -6733,6 +6745,15 @@
     </div>
   </div>
 
+  <div id="estimate-1rm-page" class="fullscreen-page" hidden>
+    <div class="fullscreen-page-topbar">
+      <button type="button" id="estimate-1rm-close-btn" class="fullscreen-page-action cancel">Fermer</button>
+      <span class="fullscreen-page-title">Corriger le 1RM</span>
+      <span class="fullscreen-page-action" aria-hidden="true"></span>
+    </div>
+    <div class="fullscreen-page-body" id="estimate-1rm-body"></div>
+  </div>
+
   <nav class="bottom-nav" id="bottom-nav">
     <button class="nav-btn active" data-target="dashboard" aria-current="page">
       <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
@@ -7080,7 +7101,11 @@
       if (from) {
         if (to) {
           /* 1RM : le plus élevé des deux est gardé */
-          if (from.oneRepMax != null && (to.oneRepMax == null || from.oneRepMax > to.oneRepMax)) to.oneRepMax = from.oneRepMax;
+          if (from.oneRepMax != null && (to.oneRepMax == null || from.oneRepMax > to.oneRepMax)) {
+            to.oneRepMax = from.oneRepMax;
+            /* le marquage "estimé" suit la valeur gardée */
+            if (from.oneRepMaxEstimated === true) to.oneRepMaxEstimated = true; else delete to.oneRepMaxEstimated;
+          }
           stored.splice(stored.indexOf(from), 1);
         } else {
           from.id = m.toId;
@@ -7640,6 +7665,15 @@
   }
   /* 1RM pris en compte : celui du cycle en cours, sinon celui de la fiche
      (comme les cartes de Progrès) ; null si absent ou nul */
+  /* 1RM "estimé" (champ optionnel oneRepMaxEstimated) : vrai tant que la valeur
+     vient d'une estimation et que le test de fin de cycle n'a pas eu lieu (une
+     entrée dans historique_cycles). Une valeur estimée ne déclenche aucun
+     avertissement de cohérence et ne sert jamais de référence. */
+  function isOneRMEstimated(exercise) {
+    if (!exercise || exercise.oneRepMaxEstimated !== true || !(toFiniteNumberOrNaN(exercise.oneRepMax) > 0)) return false;
+    var cycle = OvrykDB.getForceCycle(exercise.id);
+    return !(cycle && Array.isArray(cycle.historique_cycles) && cycle.historique_cycles.length > 0);
+  }
   function getEffectiveOneRM(exercise) {
     var cycle = OvrykDB.getForceCycle(exercise.id);
     var rm = cycle && cycle.one_rm_actuel > 0 ? cycle.one_rm_actuel : exercise.oneRepMax;
@@ -7648,10 +7682,11 @@
   }
   /* incohérences d'un mouvement : [{ text, otherId }] ; ownValue remplace son
      1RM (aperçu d'un tirage dont le 1RM n'est pas encore enregistré) */
-  function getOneRMCoherenceIssues(exerciseId, ownValue) {
+  function getOneRMCoherenceIssues(exerciseId, ownValue, ownEstimated) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
     var key = getCoherenceKey(exercise);
     if (!key) return [];
+    if (ownEstimated === undefined ? isOneRMEstimated(exercise) : ownEstimated) return [];
     var own = ownValue != null && ownValue > 0 ? ownValue : getEffectiveOneRM(exercise);
     if (own == null) return [];
     var byKey = {};
@@ -7667,6 +7702,7 @@
       var a = rule.a === key ? own : getEffectiveOneRM(exA);
       var b = rule.b === key ? own : getEffectiveOneRM(exB);
       if (a == null || b == null) return;
+      if ((rule.a !== key && isOneRMEstimated(exA)) || (rule.b !== key && isOneRMEstimated(exB))) return;
       var bad = rule.kind === 'max' ? a > b * (1 + ONE_RM_COHERENCE_MARGIN) : a < b * (1 - ONE_RM_COHERENCE_MARGIN);
       if (!bad) return;
       var other = rule.a === key ? exB : exA;
@@ -7677,6 +7713,71 @@
       });
     });
     return issues;
+  }
+  /* ---- estimation d'un 1RM (jamais appliquée sans validation) ----
+     valeur estimée = ratio x 1RM du mouvement de référence, arrondie À LA
+     BAISSE au 2,5 kg. Les ratios sont au milieu des plages des règles de
+     cohérence : une estimation ne déclenche jamais l'avertissement. */
+  var ESTIMATE_RATIOS = [
+    { target: 'ex-front-squat', ref: 'ex-back-squat', ratio: 0.85 },
+    { target: 'ex-back-squat', ref: 'ex-front-squat', ratio: 1.15 },
+    { target: 'ex-zercher-squat', ref: 'ex-back-squat', ratio: 0.80 },
+    { target: 'ex-strict-press', ref: 'ex-push-press', ratio: 0.80 },
+    { target: 'ex-push-press', ref: 'ex-strict-press', ratio: 1.25 },
+    { target: 'ex-push-press', ref: 'ex-push-jerk', ratio: 0.90 },
+    { target: 'ex-push-jerk', ref: 'ex-push-press', ratio: 1.10 },
+    { target: 'ex-push-jerk', ref: 'ex-strict-press', ratio: 1.35 },
+    { target: 'ex-split-jerk', ref: 'ex-push-press', ratio: 1.10 },
+    { target: 'ex-squat-clean', ref: 'ex-power-clean', ratio: 1.15 },
+    { target: 'ex-power-clean', ref: 'ex-squat-clean', ratio: 0.85 },
+    { target: 'ex-hang-power-clean', ref: 'ex-power-clean', ratio: 0.90 },
+    { target: 'ex-power-clean', ref: 'ex-hang-power-clean', ratio: 1.10 },
+    { target: 'ex-clean-pull', ref: 'ex-power-clean', ratio: 1.10 },
+    { target: 'ex-power-clean', ref: 'ex-clean-pull', ratio: 0.90 },
+    { target: 'ex-power-snatch', ref: 'ex-squat-snatch', ratio: 0.85 },
+    { target: 'ex-squat-snatch', ref: 'ex-power-snatch', ratio: 1.15 },
+    { target: 'ex-squat-snatch', ref: 'ex-squat-clean', ratio: 0.75 },
+    { target: 'ex-squat-clean', ref: 'ex-squat-snatch', ratio: 1.30 },
+    { target: 'ex-power-clean-jerk', ref: 'ex-power-clean', ratio: 0.90 },
+    { target: 'ex-power-clean', ref: 'ex-power-clean-jerk', ratio: 1.10 }
+  ];
+  function floorTo25(n) { return Math.floor(n / 2.5 + 1e-9) * 2.5; }
+  /* Epley limité à 1 à 5 reps pour arraché, jeté et épaulé, 1 à 8 sinon */
+  function getEpleyMaxReps(exercise) {
+    var fam = exercise ? getCycleFamilyKey(exercise.id) : null;
+    return (fam === 'epaule' || fam === 'arrache' || fam === 'jete') ? 5 : 8;
+  }
+  /* 1RM estimé d'une série (charge x reps), arrondi à la baisse au 2,5 kg ;
+     null si hors limites. À 1 rep, la charge est prise telle quelle. */
+  function estimateOneRMFromSet(exercise, weight, reps) {
+    if (!(weight > 0) || reps !== Math.floor(reps) || reps < 1 || reps > getEpleyMaxReps(exercise)) return null;
+    var raw = reps === 1 ? weight : weight * (1 + reps / 30);
+    var v = floorTo25(raw);
+    return v > 0 ? v : null;
+  }
+  /* références utilisables, la plus proche d'abord (ratio le plus proche de
+     1, puis ordre du tableau). Exclus : 1RM absent, déjà estimé, ou lui même
+     signalé comme incohérent. */
+  function getEstimateReferences(exercise) {
+    var key = getCoherenceKey(exercise);
+    if (!key) return [];
+    var byKey = {};
+    OvrykDB.getExercises().forEach(function (ex) {
+      var k = getCoherenceKey(ex);
+      if (k && !byKey[k]) byKey[k] = ex;
+    });
+    var out = [];
+    ESTIMATE_RATIOS.forEach(function (r, i) {
+      if (r.target !== key) return;
+      var ref = byKey[r.ref];
+      if (!ref || ref.id === exercise.id) return;
+      var rm = getEffectiveOneRM(ref);
+      if (rm == null || isOneRMEstimated(ref) || getOneRMCoherenceIssues(ref.id).length) return;
+      var value = floorTo25(rm * r.ratio);
+      if (value > 0) out.push({ exercise: ref, ratio: r.ratio, refRM: rm, value: value, order: i });
+    });
+    out.sort(function (a, b) { return Math.abs(Math.log(a.ratio)) - Math.abs(Math.log(b.ratio)) || a.order - b.order; });
+    return out;
   }
   function buildCoherenceNoteEl(issues, className) {
     var el = document.createElement('div');
@@ -8157,11 +8258,25 @@
     },
     /* renvoie true si l'écriture a réussi (false si exercice introuvable ou
        stockage en échec) ; les appelants historiques ignorent ce résultat */
-    updateExerciseOneRepMax: function (id, value) {
+    /* estimated : true = valeur estimée (champ optionnel oneRepMaxEstimated) ;
+       'keep' = garde le marquage si la valeur n'change pas (démarrage d'un
+       cycle sur un 1RM estimé) ; sinon toute autre écriture est une vraie
+       valeur et efface le marquage. */
+    updateExerciseOneRepMax: function (id, value, estimated) {
       var list = this.getExercises();
       var found = list.filter(function (e) { return e.id === id; })[0];
       if (!found) return false;
+      var keep = estimated === 'keep' && found.oneRepMaxEstimated === true && found.oneRepMax === value;
       found.oneRepMax = value;
+      if (estimated === true && value != null) found.oneRepMaxEstimated = true;
+      else if (!keep) delete found.oneRepMaxEstimated;
+      return this.saveExercises(list) !== false;
+    },
+    clearOneRepMaxEstimated: function (id) {
+      var list = this.getExercises();
+      var found = list.filter(function (e) { return e.id === id; })[0];
+      if (!found || found.oneRepMaxEstimated === undefined) return true;
+      delete found.oneRepMaxEstimated;
       return this.saveExercises(list) !== false;
     },
     updateExerciseCycleStartDate: function (id, dateStr) {
@@ -8713,6 +8828,11 @@
          code (voir getExerciseType) — complète seulement un champ absent,
          ne resynchronise jamais une valeur déjà présente même périmée. */
       if (ex.exerciseType == null) { ex.exerciseType = getExerciseType(ex); exChanged = true; }
+      /* PR B : oneRepMaxEstimated est optionnel ; une valeur autre que true,
+         ou sans 1RM, est retirée (idempotent, ne touche jamais le 1RM). */
+      if (ex.oneRepMaxEstimated !== undefined && (ex.oneRepMaxEstimated !== true || !(toFiniteNumberOrNaN(ex.oneRepMax) > 0))) {
+        delete ex.oneRepMaxEstimated; exChanged = true;
+      }
     });
     if (exChanged) OvrykDB.saveExercises(exercises);
 
@@ -9970,6 +10090,8 @@
   function writeValidatedOneRMs(exerciseIds) {
     for (var i = 0; i < exerciseIds.length; i++) {
       var plan = getValidatedOneRMKeepPlan(exerciseIds[i]);
+      /* le test de fin de cycle a eu lieu : la valeur n'est plus estimée */
+      if (plan && !plan.write) OvrykDB.clearOneRepMaxEstimated(exerciseIds[i]);
       if (!plan || !plan.write) continue;
       var ok = false;
       try { ok = OvrykDB.updateExerciseOneRepMax(exerciseIds[i], plan.value) === true; } catch (err) { ok = false; }
@@ -11874,6 +11996,132 @@
 
   var coherenceDismissed = {};
 
+  /* boîte "Corriger le 1RM" : estimer depuis un mouvement proche, depuis une
+     série récente, saisir à la main ou laisser tel quel. Rien n'est écrit ici :
+     "Utiliser cette estimation" appelle opts.onApply(valeur), qui décide (fiche :
+     écriture immédiate ; aperçu du tirage : seulement à Valider). */
+  function closeEstimateDialog() { document.getElementById('estimate-1rm-page').hidden = true; }
+  function openEstimateDialog(exerciseId, opts) {
+    var exercise = OvrykDB.getExerciseById(exerciseId);
+    if (!exercise || exercise.category !== 'Lifting') return;
+    var body = document.getElementById('estimate-1rm-body');
+    body.innerHTML = '';
+    var current = opts && opts.currentValue != null ? opts.currentValue : getEffectiveOneRM(exercise);
+    var head = document.createElement('p');
+    head.className = 'estimate-help';
+    head.textContent = exercise.name + ' · ' + (current != null ? '1RM actuel ' + formatKgFr(current) + ' kg' : 'pas de 1RM');
+    body.appendChild(head);
+
+    function apply(value) {
+      closeEstimateDialog();
+      if (opts && opts.onApply) opts.onApply(value);
+    }
+
+    /* a) depuis un mouvement proche */
+    var blockA = document.createElement('div');
+    blockA.className = 'estimate-block';
+    blockA.innerHTML = '<h3>Depuis un mouvement proche</h3>';
+    var refs = getEstimateReferences(exercise);
+    if (!refs.length) {
+      var none = document.createElement('p');
+      none.className = 'estimate-help';
+      none.id = 'estimate-no-ref';
+      none.textContent = 'Aucun mouvement proche utilisable : 1RM absent, déjà estimé ou lui même signalé.';
+      blockA.appendChild(none);
+    } else {
+      var chosen = 0;
+      var list = document.createElement('div');
+      list.className = 'estimate-refs';
+      var valueInput = document.createElement('input');
+      valueInput.type = 'number'; valueInput.inputMode = 'decimal'; valueInput.step = '0.5'; valueInput.min = '0';
+      valueInput.className = 'load-input'; valueInput.id = 'estimate-ref-value';
+      valueInput.setAttribute('aria-label', '1RM estimé en kg');
+      var ratioLine = document.createElement('p');
+      ratioLine.className = 'estimate-help'; ratioLine.id = 'estimate-ref-ratio';
+      var useA = document.createElement('button');
+      useA.type = 'button'; useA.className = 'btn-primary'; useA.id = 'estimate-ref-use';
+      useA.textContent = 'Utiliser cette estimation';
+      var paint = function () {
+        Array.prototype.forEach.call(list.children, function (b, i) { b.classList.toggle('is-active', i === chosen); b.setAttribute('aria-pressed', i === chosen ? 'true' : 'false'); });
+        var r = refs[chosen];
+        valueInput.value = r.value;
+        ratioLine.textContent = 'Ratio utilisé : ' + String(r.ratio).replace('.', ',') + ' × ' + formatKgFr(r.refRM) + ' kg (' + r.exercise.name + '), arrondi à la baisse au 2,5 kg. Valeur modifiable.';
+        useA.disabled = !(parseFloat(valueInput.value) > 0);
+      };
+      refs.forEach(function (r, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'estimate-ref';
+        b.textContent = r.exercise.name + ' ' + formatKgFr(r.refRM) + ' kg × ' + String(r.ratio).replace('.', ',') + ' = ' + formatKgFr(r.value) + ' kg' + (i === 0 ? ' (le plus proche)' : '');
+        b.addEventListener('click', function () { chosen = i; paint(); });
+        list.appendChild(b);
+      });
+      valueInput.addEventListener('input', function () { useA.disabled = !(parseFloat(valueInput.value) > 0); });
+      useA.addEventListener('click', function () { var v = parseFloat(valueInput.value); if (v > 0) apply(v); });
+      blockA.appendChild(list);
+      var rowA = document.createElement('div'); rowA.className = 'estimate-row';
+      rowA.appendChild(valueInput);
+      var unitA = document.createElement('span'); unitA.textContent = 'kg'; rowA.appendChild(unitA);
+      blockA.appendChild(rowA);
+      blockA.appendChild(ratioLine);
+      blockA.appendChild(useA);
+      paint();
+    }
+    body.appendChild(blockA);
+
+    /* b) depuis une série récente (Epley) */
+    var maxReps = getEpleyMaxReps(exercise);
+    var blockB = document.createElement('div');
+    blockB.className = 'estimate-block';
+    blockB.innerHTML = '<h3>Depuis une série récente</h3><p class="estimate-help">Formule d\'Epley, de 1 à ' + maxReps + ' répétitions pour ce mouvement. Arrondi à la baisse au 2,5 kg.</p>';
+    var rowB = document.createElement('div'); rowB.className = 'estimate-row';
+    var wIn = document.createElement('input');
+    wIn.type = 'number'; wIn.inputMode = 'decimal'; wIn.step = '0.5'; wIn.min = '0'; wIn.className = 'load-input'; wIn.id = 'estimate-set-weight';
+    wIn.placeholder = 'Charge (kg)'; wIn.setAttribute('aria-label', 'Charge de la série en kg');
+    var rIn = document.createElement('input');
+    rIn.type = 'number'; rIn.inputMode = 'numeric'; rIn.step = '1'; rIn.min = '1'; rIn.className = 'load-input'; rIn.id = 'estimate-set-reps';
+    rIn.placeholder = 'Reps'; rIn.setAttribute('aria-label', 'Répétitions de la série');
+    rowB.appendChild(wIn); rowB.appendChild(rIn);
+    blockB.appendChild(rowB);
+    var res = document.createElement('p'); res.className = 'estimate-result'; res.id = 'estimate-set-result';
+    blockB.appendChild(res);
+    var useB = document.createElement('button');
+    useB.type = 'button'; useB.className = 'btn-primary'; useB.id = 'estimate-set-use'; useB.textContent = 'Utiliser cette estimation'; useB.disabled = true;
+    var setValue = null;
+    function recompute() {
+      var w = parseFloat(wIn.value), r = parseInt(rIn.value, 10);
+      setValue = null;
+      if (!(w > 0) || !isFinite(r)) { res.textContent = ''; }
+      else if (r < 1 || r > maxReps || String(r) !== String(rIn.value).trim()) { res.textContent = 'Répétitions : de 1 à ' + maxReps + ' pour ce mouvement.'; }
+      else { setValue = estimateOneRMFromSet(exercise, w, r); res.textContent = setValue ? '1RM estimé : ' + formatKgFr(setValue) + ' kg' : ''; }
+      useB.disabled = setValue === null;
+    }
+    wIn.addEventListener('input', recompute); rIn.addEventListener('input', recompute);
+    useB.addEventListener('click', function () { if (setValue !== null) apply(setValue); });
+    blockB.appendChild(useB);
+    body.appendChild(blockB);
+
+    /* c) laisser tel quel, et saisie à la main */
+    var blockC = document.createElement('div');
+    blockC.className = 'estimate-block';
+    var keep = document.createElement('button');
+    keep.type = 'button'; keep.className = 'routine-action-btn'; keep.id = 'estimate-leave-btn'; keep.textContent = 'Laisser tel quel';
+    keep.addEventListener('click', closeEstimateDialog);
+    blockC.appendChild(keep);
+    if (opts && opts.onManual) {
+      var manual = document.createElement('button');
+      manual.type = 'button'; manual.className = 'routine-action-btn'; manual.id = 'estimate-manual-btn'; manual.textContent = 'Saisir à la main';
+      manual.addEventListener('click', function () { closeEstimateDialog(); opts.onManual(); });
+      blockC.appendChild(manual);
+    }
+    body.appendChild(blockC);
+    document.getElementById('estimate-1rm-page').hidden = false;
+  }
+  document.getElementById('estimate-1rm-close-btn').addEventListener('click', closeEstimateDialog);
+
+  function entryIsEstimated(entry) {
+    return entry.estimated !== undefined ? !!entry.estimated : isOneRMEstimated(entry.exercise);
+  }
+
   function buildCyclesDrawnCard(entry) {
     var card = document.createElement('div');
     card.className = 'cycles-drawn-card';
@@ -11907,11 +12155,18 @@
     var orm = document.createElement('div');
     orm.className = 'cycles-drawn-card-orm mono';
     orm.textContent = '1RM ' + entry.oneRM + ' kg';
+    if (entryIsEstimated(entry)) {
+      var estTag = document.createElement('span');
+      estTag.className = 'estimate-pill';
+      estTag.textContent = 'estimé';
+      orm.appendChild(document.createTextNode(' '));
+      orm.appendChild(estTag);
+    }
     card.appendChild(orm);
 
     /* rappel de cohérence : jamais bloquant, rien n'est écrit. "Continuer
        quand même" le masque pour ce tirage, "Valider" reste disponible. */
-    var coherenceIssues = coherenceDismissed[entry.exerciseId] ? [] : getOneRMCoherenceIssues(entry.exerciseId, entry.oneRM);
+    var coherenceIssues = coherenceDismissed[entry.exerciseId] ? [] : getOneRMCoherenceIssues(entry.exerciseId, entry.oneRM, entryIsEstimated(entry));
     if (coherenceIssues.length) {
       var reminder = buildCoherenceNoteEl(coherenceIssues, 'coherence-reminder');
       var pill = document.createElement('span');
@@ -11926,10 +12181,21 @@
       fixBtn.textContent = 'Corriger le 1RM';
       fixBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        closeCyclesDrawnPage();
-        exerciseDetailOrigin = 'main';
-        setActiveView('progression');
-        openExerciseDetail(entry.exerciseId);
+        openEstimateDialog(entry.exerciseId, {
+          currentValue: entry.oneRM,
+          onApply: function (value) {
+            /* rien n'est écrit avant Valider */
+            entry.oneRM = value;
+            entry.estimated = true;
+            renderCyclesDrawnCards();
+          },
+          onManual: function () {
+            closeCyclesDrawnPage();
+            exerciseDetailOrigin = 'main';
+            setActiveView('progression');
+            openExerciseDetail(entry.exerciseId);
+          }
+        });
       });
       var keepBtn = document.createElement('button');
       keepBtn.type = 'button';
@@ -12017,7 +12283,7 @@
     function applyBatch() {
       ensureForceCyclesBackupToday();
       cyclesDrawnBatch.forEach(function (entry) {
-        OvrykDB.updateExerciseOneRepMax(entry.exerciseId, entry.oneRM);
+        OvrykDB.updateExerciseOneRepMax(entry.exerciseId, entry.oneRM, entry.estimated === undefined ? 'keep' : entry.estimated);
         activateOrResumeCycle(entry.exerciseId, entry.oneRM, entry.cycleId);
       });
       /* R7 (lot 08) : coordonne les cycles qu'on vient de créer contre tous
@@ -12718,7 +12984,7 @@
       row.type = 'button';
       row.className = 'movement-row new-cycle-row';
       row.innerHTML = '<span class="movement-row-top"><span class="movement-row-name">' + escapeHTML(ex.name) + '</span>' +
-        '<span class="movement-row-meta">1RM ' + escapeHTML(formatKgFr(ex.oneRepMax)) + ' kg</span></span>';
+        '<span class="movement-row-meta">1RM ' + escapeHTML(formatKgFr(ex.oneRepMax)) + ' kg' + (isOneRMEstimated(ex) ? ' (estimé)' : '') + '</span></span>';
       row.addEventListener('click', function () { startNewCycleFor(ex.id); });
       listEl.appendChild(row);
     });
@@ -12775,6 +13041,14 @@
     go.addEventListener('click', function () { if (value() !== null) startNewCycleFor(ex.id, value()); });
     form.appendChild(input);
     form.appendChild(go);
+    var estimateBtn = document.createElement('button');
+    estimateBtn.type = 'button';
+    estimateBtn.className = 'routine-action-btn new-cycle-estimate-btn';
+    estimateBtn.textContent = 'Estimer';
+    estimateBtn.addEventListener('click', function () {
+      openEstimateDialog(ex.id, { onApply: function (v) { startNewCycleFor(ex.id, v, true); } });
+    });
+    form.appendChild(estimateBtn);
     wrap.appendChild(form);
 
     row.addEventListener('click', function () {
@@ -12798,7 +13072,7 @@
   /* tire le cycle puis passe par la même page d'aperçu, de validation et de
      coordination qu'avant (cyclesDrawnBatch, handleValidateCyclesDrawn).
      Rien n'est écrit avant "Valider". */
-  function startNewCycleFor(exerciseId, typedOneRM) {
+  function startNewCycleFor(exerciseId, typedOneRM, typedEstimated) {
     var exercise = OvrykDB.getExerciseById(exerciseId);
     var existing = OvrykDB.getForceCycle(exerciseId);
     if (!exercise || exercise.category !== 'Lifting' || (existing && !isCycleReplaced(existing)) || isBeforeForceCycleStart(exercise)) return;
@@ -12808,6 +13082,7 @@
       exerciseId: exerciseId,
       exercise: exercise,
       oneRM: oneRM,
+      estimated: typedOneRM != null ? !!typedEstimated : isOneRMEstimated(exercise),
       cycleId: tirerProchainCycle(null, [], undefined, exerciseId)
     }];
     cyclesSelectedId = exerciseId;
@@ -18413,6 +18688,7 @@
       btn.innerHTML = '<span class="progress-rm-name">' + escapeHTML(row.exercise.name) + '</span>' +
         (done ? '<span class="progress-rm-tag">' + escapeHTML(cycleLabel(row.cycle.cycle_actif)) + ' terminé</span>' : '') +
         (getOneRMCoherenceIssues(row.exercise.id).length ? '<span class="coherence-pill">À vérifier</span>' : '') +
+        (isOneRMEstimated(row.exercise) ? '<span class="estimate-pill">estimé</span>' : '') +
         '<span class="progress-rm-value">' + formatKgFr(round05(row.oneRM)) + ' kg</span>';
       btn.addEventListener('click', function () { progressSelectedId = row.exercise.id; renderProgressCards(); });
       cardsEl.appendChild(btn);
@@ -19440,18 +19716,48 @@
     /* avertissement de cohérence, recalculé à chaque saisie (lecture seule) */
     var coherenceSlot = document.createElement('div');
     wrap.appendChild(coherenceSlot);
+    function openEstimateFromFiche() {
+      openEstimateDialog(exercise.id, {
+        onApply: function (value) {
+          /* l'utilisateur a validé : écriture immédiate, marquée "estimé" */
+          OvrykDB.updateExerciseOneRepMax(exercise.id, value, true);
+          maybeAutoActivateForceCycle(exercise.id);
+          renderExerciseDetailFicheExtra(exercise.id);
+        }
+      });
+    }
     function refreshCoherenceNote() {
       coherenceSlot.innerHTML = '';
+      var fresh = OvrykDB.getExerciseById(exercise.id) || exercise;
       var issues = getOneRMCoherenceIssues(exercise.id);
-      if (!issues.length) return;
-      var note = buildCoherenceNoteEl(issues, 'coherence-note exercise-detail-coherence');
-      var pill = document.createElement('span');
-      pill.className = 'coherence-pill';
-      pill.textContent = '1RM à vérifier';
-      note.insertBefore(pill, note.firstChild);
-      coherenceSlot.appendChild(note);
+      var hasRM = toFiniteNumberOrNaN(fresh.oneRepMax) > 0;
+      if (!issues.length && hasRM) return;
+      var holder = document.createElement('div');
+      holder.className = 'exercise-detail-coherence';
+      if (issues.length) {
+        var note = buildCoherenceNoteEl(issues, 'coherence-note');
+        var pill = document.createElement('span');
+        pill.className = 'coherence-pill';
+        pill.textContent = '1RM à vérifier';
+        note.insertBefore(pill, note.firstChild);
+        holder.appendChild(note);
+      }
+      var fixBtn = document.createElement('button');
+      fixBtn.type = 'button';
+      fixBtn.className = 'routine-action-btn';
+      fixBtn.id = 'exercise-detail-estimate-btn';
+      fixBtn.textContent = issues.length ? 'Corriger le 1RM' : 'Estimer le 1RM';
+      fixBtn.addEventListener('click', openEstimateFromFiche);
+      holder.appendChild(fixBtn);
+      coherenceSlot.appendChild(holder);
     }
     refreshCoherenceNote();
+    if (isOneRMEstimated(exercise)) {
+      var estPill = document.createElement('span');
+      estPill.className = 'estimate-pill';
+      estPill.textContent = 'estimé';
+      row.appendChild(estPill);
+    }
 
     function buildOneRepMaxButton(currentValue) {
       var btn = document.createElement('button');
@@ -19485,6 +19791,8 @@
           if (val != null) {
             maybeAutoActivateForceCycle(exercise.id);
             refreshCoherenceNote();
+            var oldPill = row.querySelector('.estimate-pill');
+            if (oldPill) oldPill.remove();
             var freshExercise = OvrykDB.getExerciseById(exercise.id);
             var cycle = OvrykDB.getForceCycle(exercise.id);
             var messageText = buildCycleStartMessage(freshExercise, cycle);
@@ -20984,6 +21292,12 @@
        ligne. Le fichier d'origine n'est pas touché. */
     var stripped = purgeMuscuFromData(data);
     data = stripped.data;
+    /* PR B : marquage "1RM estimé" normalisé (true seulement, avec un 1RM) ;
+       un fichier sans ce champ passe tel quel. */
+    data.exercises.forEach(function (ex) {
+      if (isPlainObject(ex) && ex.oneRepMaxEstimated !== undefined &&
+          (ex.oneRepMaxEstimated !== true || !(toFiniteNumberOrNaN(ex.oneRepMax) > 0))) delete ex.oneRepMaxEstimated;
+    });
     if (getBackupShapeError(data) === 'vide') return { error: 'cette sauvegarde ne contient que de la muscu, rien à restaurer. Rien n’a été importé.' };
     return {
       data: data,
@@ -22604,7 +22918,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v209';
+  var APP_VERSION = 'v210';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
