@@ -13121,10 +13121,6 @@
     return date.getDate() + ' ' + MONTH_NAMES_FR[date.getMonth()];
   }
 
-  function isSameLocalDay(a, b) {
-    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  }
-
   /* 1 = lundi .. 7 = dimanche, comme routine.weekdays — Date.getDay() est en
      0 = dimanche .. 6 = samedi, décalé d'un cran */
   function currentWeekdayNum() {
@@ -13146,23 +13142,10 @@
     return { halterophile: halterophile, muscu: muscu };
   }
 
-  function buildCycleProgressBar(current, total) {
-    var bar = document.createElement('div');
-    bar.className = 'cycle-progress-bar';
-    for (var i = 0; i < total; i++) {
-      var seg = document.createElement('div');
-      seg.className = 'cycle-progress-seg' + (i < current ? ' is-filled' : '');
-      bar.appendChild(seg);
-    }
-    return bar;
-  }
-
   /* ---- refonte, étape 3 : écran Cycles (maquette Cycle) ---- */
 
   /* mouvement affiché (identifiant d'exercice), gardé en mémoire seulement */
   var cyclesSelectedId = null;
-
-  function setCyclesSelectedId(exerciseId) { cyclesSelectedId = exerciseId; }
 
   /* ligne d'une semaine : pastille (coche, numéro), titre, détail, charge */
   function buildCycleWeekRow(cycle, weekNumber, state) {
@@ -15621,32 +15604,6 @@
     });
   }
 
-  /* cycles actifs en semaine allégée (drapeau deload) pour la semaine
-     civile de refDate. Semaine retenue : celle réellement jouée cette
-     semaine si une séance terminée de ce mouvement existe déjà (même règle
-     que R12, resolveLightSessionWeekNumber), sinon semaine_actuelle.
-     semaine_actuelle avance dès la séance d'haltérophilie terminée : la
-     muscu du lendemain doit rester allégée. Lecture seule. */
-  function getDeloadCyclesForWeek(refDate, excludeSessionId) {
-    /* livraison 2 : cycles hors programme exclus (isCycleInProgramme) */
-    var cycles = getProgrammeForceCycles();
-    var list = [];
-    Object.keys(cycles).forEach(function (exerciseId) {
-      var cycle = cycles[exerciseId];
-      if (!cycle || cycle.en_attente_de_validation || !FORCE_CYCLES[cycle.cycle_actif]) return;
-      var exercise = OvrykDB.getExerciseById(exerciseId);
-      if (!exercise || isBeforeForceCycleStart(exercise)) return;
-      var firstSession = getFirstCompletedSessionThisWeekForExercise(exerciseId, refDate, excludeSessionId || null);
-      var weekNumber = firstSession
-        ? resolveLightSessionWeekNumber(findExerciseInSession(firstSession, exerciseId), cycle)
-        : cycle.semaine_actuelle;
-      if (!(weekNumber >= 1 && weekNumber <= cycleLength(cycle.cycle_actif))) return;
-      var week = getCycleWeekAt(cycle, weekNumber);
-      if (week && week.deload) list.push({ exerciseId: exerciseId, cycleId: cycle.cycle_actif, weekNumber: weekNumber });
-    });
-    return list;
-  }
-
   /* lot 18, livraison 3 : construction d'une carte à partir d'une ligne
      de routine, extraite telle quelle de buildSessionFromRoutine (même
      code), pour être réutilisée par le changement de salle en séance. */
@@ -16914,49 +16871,6 @@
     return -1;
   }
 
-  function getMuscuDefaultReps(set) {
-    if (set.repType === 'range') return set.targetReps != null ? set.targetReps : set.repsMin;
-    return set.reps;
-  }
-
-  function buildLiveObjectiveCard(set, isHigherWeight, deloadSuggested) {
-    var card = document.createElement('div');
-    card.className = 'live-objective-card';
-
-    /* livraison 5 : série à reps fixes = ses reps prévues (getMuscuDefaultReps),
-       plus de "- reps" ; la ligne "Plage" seulement pour une série en plage. */
-    var targetReps = getMuscuDefaultReps(set);
-    var weight = set.weightKg != null ? set.weightKg : null;
-
-    var main = document.createElement('div');
-    main.className = 'live-objective-main';
-    main.textContent = (targetReps != null ? targetReps : '-') + ' reps à ' + (weight != null ? weight : '-') + ' kg';
-    card.appendChild(main);
-
-    if (set.repType === 'range') {
-      var range = document.createElement('div');
-      range.className = 'live-objective-range mono';
-      range.textContent = 'Plage ' + (set.repsMin != null ? set.repsMin : '-') + ' à ' + (set.repsMax != null ? set.repsMax : '-') + ' reps';
-      card.appendChild(range);
-    }
-
-    if (isHigherWeight) {
-      var tag = document.createElement('span');
-      tag.className = 'live-objective-tag';
-      tag.textContent = 'Charge en hausse';
-      card.appendChild(tag);
-    }
-
-    if (deloadSuggested) {
-      var suggestion = document.createElement('div');
-      suggestion.className = 'live-objective-suggestion';
-      suggestion.textContent = 'Deux dernières séances sous la plage : une baisse de 5 à 10 % est possible, à toi de voir.';
-      card.appendChild(suggestion);
-    }
-
-    return card;
-  }
-
   /* lot 17, livraison 3 : cercle de validation à droite de chaque série.
      Série en cours : kg et reps saisis dans la ligne, préremplis (poids
      prescrit, reps cibles) ; taper le cercle écrit la valeur affichée, ou
@@ -16968,21 +16882,6 @@
      s'affiche en clair). Mêmes champs qu'avant : done, weightKg, reps
      (série fixe), repsActual (série en plage). */
   var liveRenderTimeoutId = null;
-
-  /* re-rendu différé après une saisie : un rendu immédiat sur "change"
-     remplacerait le cercle juste avant que le tap qui a fait perdre le
-     focus au champ n'arrive dessus, et le tap serait perdu. */
-  function scheduleLiveRender() {
-    if (liveRenderTimeoutId) clearTimeout(liveRenderTimeoutId);
-    liveRenderTimeoutId = setTimeout(function () {
-      liveRenderTimeoutId = null;
-      renderSeanceActiveView();
-    }, 350);
-  }
-
-  function cancelScheduledLiveRender() {
-    if (liveRenderTimeoutId) { clearTimeout(liveRenderTimeoutId); liveRenderTimeoutId = null; }
-  }
 
   function buildLiveSetCircle(state, label, isCycle) {
     var el = document.createElement(state === 'upcoming' ? 'span' : 'button');
@@ -17339,12 +17238,6 @@
   var BAR_WEIGHT_MAX_KG = 50;
   var DEFAULT_PLATE_SET = [25, 20, 15, 10, 5, 2.5, 1.25];
 
-  function savePlateSet(plateSet) {
-    var settings = OvrykDB.getSettings();
-    settings.plateSet = plateSet;
-    OvrykDB.saveSettings(settings);
-  }
-
   /* barWeightKg (optionnel) sert à l'aperçu de la page Barre et disques,
      qui calcule sur un brouillon sans rien écrire ; absent = barre réglée. */
   function computePlateLoad(targetWeight, plateSet, barWeightKg) {
@@ -17369,19 +17262,6 @@
     return { perSide: perSide, plates: plates, remainder: Math.max(0, remaining), tooLight: false };
   }
 
-  function guessInitialPlateWeight(sex) {
-    for (var i = 0; i < sex.sets.length; i++) {
-      var s = sex.sets[i];
-      if (sex.category === 'Lifting') {
-        var kg = sexSetKg(sex, s);
-        if (kg) return kg;
-      } else if (s.weightKg) {
-        return s.weightKg;
-      }
-    }
-    return getBarWeightKg();
-  }
-
   function buildPlateStackVisual(plates, mirrored) {
     var maxWeight = Math.max.apply(null, plates.map(function (p) { return p.weight; }).concat([1]));
     var stack = document.createElement('div');
@@ -17396,185 +17276,6 @@
       }
     });
     return stack;
-  }
-
-  function buildPlateBreakdownList(plates) {
-    var wrap = document.createElement('div');
-    if (plates.length === 0) return wrap;
-    var maxCount = Math.max.apply(null, plates.map(function (p) { return p.count; }).concat([1]));
-    plates.forEach(function (p) {
-      var row = document.createElement('div');
-      row.className = 'stack-bar-row';
-      var label = document.createElement('span');
-      label.className = 'stack-bar-label mono';
-      label.textContent = p.weight + 'kg';
-      var fill = document.createElement('div');
-      fill.className = 'stack-bar-fill';
-      fill.textContent = '× ' + p.count + ' / côté';
-      fill.style.width = Math.round(80 + (p.count / maxCount) * 140) + 'px';
-      row.appendChild(label);
-      row.appendChild(fill);
-      wrap.appendChild(row);
-    });
-    return wrap;
-  }
-
-  function buildPlateSetEditor(onChange) {
-    var wrap = document.createElement('div');
-    wrap.className = 'plate-set-editor add-exercise-panel';
-
-    var chipsRow = document.createElement('div');
-    chipsRow.className = 'filter-chip-row';
-
-    function renderChips() {
-      chipsRow.innerHTML = '';
-      getPlateSetForDisplay().forEach(function (w) {
-        var chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'plate-chip mono';
-        chip.textContent = w + 'kg ×';
-        chip.addEventListener('click', function () {
-          var current = getPlateSetForDisplay();
-          if (current.length <= 1) return;
-          savePlateSet(current.filter(function (x) { return x !== w; }));
-          renderChips();
-          onChange();
-        });
-        chipsRow.appendChild(chip);
-      });
-    }
-    renderChips();
-
-    var addRow = document.createElement('div');
-    addRow.className = 'plate-set-add-row';
-
-    var addInput = document.createElement('input');
-    addInput.type = 'number';
-    addInput.className = 'num-input';
-    addInput.step = '0.25';
-    addInput.min = '0';
-    addInput.placeholder = 'kg';
-
-    var addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.className = 'btn-add';
-    addBtn.textContent = '+ Ajouter';
-    addBtn.addEventListener('click', function () {
-      var v = parseFloat(addInput.value);
-      if (isNaN(v) || v <= 0) return;
-      var plateSet = getPlateSetForDisplay();
-      if (plateSet.indexOf(v) === -1) {
-        plateSet.push(v);
-        savePlateSet(plateSet);
-        renderChips();
-        onChange();
-      }
-      addInput.value = '';
-    });
-
-    addRow.appendChild(addInput);
-    addRow.appendChild(addBtn);
-    wrap.appendChild(chipsRow);
-    wrap.appendChild(addRow);
-    return wrap;
-  }
-
-  function buildPlateCalcPanel(sex) {
-    var panel = document.createElement('div');
-    panel.className = 'plate-calc-panel';
-
-    var fieldLabel = document.createElement('label');
-    fieldLabel.className = 'form-label';
-    fieldLabel.textContent = 'Poids total visé';
-    panel.appendChild(fieldLabel);
-
-    var fieldRow = document.createElement('div');
-    fieldRow.className = 'cycle-test-field-row';
-
-    var input = document.createElement('input');
-    input.type = 'number';
-    input.className = 'load-input';
-    input.step = '2.5';
-    input.min = '0';
-    input.value = guessInitialPlateWeight(sex);
-
-    var unit = document.createElement('span');
-    unit.className = 'field-suffix';
-    unit.textContent = 'kg';
-
-    fieldRow.appendChild(input);
-    fieldRow.appendChild(unit);
-    panel.appendChild(fieldRow);
-
-    var resultWrap = document.createElement('div');
-    resultWrap.className = 'plate-calc-result';
-    panel.appendChild(resultWrap);
-
-    function render() {
-      var target = parseFloat(input.value);
-      resultWrap.innerHTML = '';
-
-      if (isNaN(target) || target <= 0) {
-        var msg = document.createElement('p');
-        msg.className = 'chart-empty';
-        msg.textContent = 'Entre un poids valide.';
-        resultWrap.appendChild(msg);
-        return;
-      }
-
-      var result = computePlateLoad(target, getPlateSetForDisplay());
-      var barKg = getBarWeightKg();
-
-      if (result.tooLight) {
-        var msg2 = document.createElement('p');
-        msg2.className = 'chart-empty';
-        msg2.textContent = 'Poids ≤ barre seule (' + barKg + 'kg).';
-        resultWrap.appendChild(msg2);
-        return;
-      }
-
-      var perSideLoaded = result.perSide - result.remainder;
-      var actualTotal = barKg + 2 * perSideLoaded;
-
-      var totalLine = document.createElement('div');
-      totalLine.className = 'plate-calc-total mono';
-      totalLine.innerHTML = 'Barre ' + barKg + 'kg + <span class="rust">' + perSideLoaded + 'kg / côté</span> = <span class="rust">' + actualTotal + 'kg</span>';
-      resultWrap.appendChild(totalLine);
-
-      if (result.remainder > 0.01) {
-        var remNote = document.createElement('div');
-        remNote.className = 'plate-calc-remainder mono';
-        remNote.textContent = 'Reste ' + result.remainder.toFixed(2) + 'kg / côté non chargeable avec ce jeu de plaques.';
-        resultWrap.appendChild(remNote);
-      }
-
-      resultWrap.appendChild(buildPlateBreakdownList(result.plates));
-
-      var visualRow = document.createElement('div');
-      visualRow.className = 'plate-calc-visual';
-      visualRow.appendChild(buildPlateStackVisual(result.plates, true));
-      var barEl = document.createElement('div');
-      barEl.className = 'plate-calc-bar';
-      visualRow.appendChild(barEl);
-      visualRow.appendChild(buildPlateStackVisual(result.plates, false));
-      resultWrap.appendChild(visualRow);
-    }
-
-    input.addEventListener('input', render);
-
-    var editorToggle = document.createElement('button');
-    editorToggle.type = 'button';
-    editorToggle.className = 'btn-back plate-set-toggle';
-    editorToggle.textContent = 'Jeu de plaques';
-    var editorPanel = buildPlateSetEditor(render);
-    editorToggle.addEventListener('click', function () {
-      editorPanel.classList.toggle('open');
-    });
-    panel.appendChild(editorToggle);
-    panel.appendChild(editorPanel);
-
-    render();
-    return panel;
   }
 
   /* ============================================================
@@ -18697,47 +18398,6 @@
   document.getElementById('rest-ring-skip').addEventListener('click', stopRestTimerFromButton);
   document.getElementById('rest-ring-minus15').addEventListener('click', function () { adjustRestTimer(-15000); });
   document.getElementById('rest-ring-plus15').addEventListener('click', function () { adjustRestTimer(15000); });
-
-  /* ============================================================
-     LIENS VERS LE DÉTAIL D'UN CYCLE (lot 12) — depuis le panneau du jour
-     (Programme et Accueil) ; la carte de séance et la tuile "Prochain test
-     1RM" de l'Accueil appellent directement openCycleDetailPage. Lecture
-     seule : rien n'est écrit à l'ouverture.
-  ============================================================ */
-  function getRoutineCycleLinks(routine) {
-    var links = [];
-    var seen = {};
-    routine.exercises.forEach(function (rex) {
-      if (seen[rex.exerciseId]) return;
-      seen[rex.exerciseId] = true;
-      var exercise = OvrykDB.getExerciseById(rex.exerciseId);
-      var cycle = exercise && exercise.category === 'Lifting' ? OvrykDB.getForceCycle(rex.exerciseId) : null;
-      if (cycle) links.push({ exerciseId: rex.exerciseId, exercise: exercise, cycle: cycle });
-    });
-    return links;
-  }
-
-  function describeCycleLink(link) {
-    var cycle = link.cycle;
-    var label = cycleLabel(cycle.cycle_actif);
-    if (cycle.en_attente_de_validation) return label + ', terminé';
-    if (isBeforeForceCycleStart(link.exercise) && link.exercise.forceCycleStartDate) {
-      return label + ', démarre le ' + formatShortDate(link.exercise.forceCycleStartDate);
-    }
-    return label + ', semaine ' + cycle.semaine_actuelle + ' sur ' + cycleLength(cycle.cycle_actif);
-  }
-
-  function buildCycleLinkButton(link, onCloseRefresh) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cycle-link-row';
-    btn.setAttribute('aria-label', 'Voir le cycle de ' + link.exercise.name);
-    btn.innerHTML = '<span class="cycle-link-name">' + escapeHTML(link.exercise.name) + '</span>' +
-      '<span class="cycle-link-info">' + escapeHTML(describeCycleLink(link)) + '</span>' +
-      '<svg class="cycle-link-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9,6 15,12 9,18"/></svg>';
-    btn.addEventListener('click', function () { openCycleDetailPage(link.exerciseId, null, onCloseRefresh); });
-    return btn;
-  }
 
   function openNextTestCycleDetail() {
     var exerciseId = document.getElementById('dash-next-test').dataset.exerciseId;
@@ -19981,19 +19641,6 @@
 
   function getLastUsedGym() { return SINGLE_GYM; }
 
-  /* salle de la séance la plus récente : n'est plus utilisée depuis v170
-     (une seule salle), gardée pour revenir aux deux salles. */
-  function getLastRecordedGym() {
-    var best = null;
-    OvrykDB.getSessions().forEach(function (s) {
-      if (!s || !isKnownGym(s.gym)) return;
-      var t = Date.parse(s.date);
-      if (isNaN(t)) return;
-      if (!best || t > best.t) best = { t: t, gym: s.gym };
-    });
-    return best ? best.gym : 'onair';
-  }
-
   /* choix de l'écran de départ, en mémoire seulement (null = dernière
      salle utilisée). */
   var seanceStartGym = null;
@@ -20010,15 +19657,6 @@
     seanceStartGym = next;
     renderSeanceRoutineList();
     renderDashboardHero();
-  }
-
-  /* lignes de la routine remplacées par leur équivalent dans cette salle */
-  function countRoutineGymReplacements(routine, gym) {
-    return routine.exercises.filter(function (rex) { return !!getRoutineSlotReplacement(rex, gym); }).length;
-  }
-
-  function formatGymReplacedCount(n, gym) {
-    return n + (n > 1 ? ' remplacés' : ' remplacé') + (gym === 'onair' ? ' à On Air' : ' en indé');
   }
 
   /* rappel non interactif "Salle : X", seulement quand un choix est en
@@ -20091,37 +19729,6 @@
       if (done.length) return done[0].weightKg;
     }
     return null;
-  }
-
-  /* pilule : un tap n'importe où bascule. locked : non cliquable (livraison
-     3). Aucune écriture ici, l'appelant décide. */
-  function buildGymSwitch(gym, onToggle, locked) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'gym-switch' + (locked ? ' is-locked' : '');
-    if (locked) btn.setAttribute('aria-disabled', 'true');
-    btn.setAttribute('role', 'switch');
-    btn.setAttribute('aria-label', 'Salle');
-    btn.setAttribute('aria-checked', gym === 'onair' ? 'true' : 'false');
-    btn.setAttribute('data-gym', gym);
-    var thumb = document.createElement('span');
-    thumb.className = 'gym-switch-thumb';
-    thumb.setAttribute('aria-hidden', 'true');
-    btn.appendChild(thumb);
-    GYMS.forEach(function (g) {
-      var opt = document.createElement('span');
-      opt.className = 'gym-switch-option';
-      opt.setAttribute('data-for', g.id);
-      opt.setAttribute('aria-hidden', 'true');
-      opt.textContent = g.label;
-      btn.appendChild(opt);
-    });
-    var sr = document.createElement('span');
-    sr.className = 'gym-switch-sr';
-    sr.textContent = 'Salle actuelle : ' + gymLabel(gym);
-    btn.appendChild(sr);
-    if (onToggle && !locked) btn.addEventListener('click', function () { onToggle(gym === 'onair' ? 'inde' : 'onair'); });
-    return btn;
   }
 
   /* ============================================================
@@ -20921,17 +20528,6 @@
     return '~' + estimateRoutineDurationMinutes(routine) + ' min';
   }
 
-  /* "environ 1 h 15" / "environ 45 min" pour la carte de séance de l'accueil
-     (lot 03) — distinct du format "~45 min" utilisé ailleurs
-     (buildRoutineRow, renderSeanceRoutineList) pour ne pas changer leur
-     affichage existant */
-  function formatDurationHM(minutes) {
-    if (minutes < 60) return 'environ ' + minutes + ' min';
-    var h = Math.floor(minutes / 60);
-    var m = minutes % 60;
-    return 'environ ' + h + ' h' + (m > 0 ? ' ' + pad2(m) : '');
-  }
-
   function sessionVolume(session) {
     var volume = 0;
     session.exercises.forEach(function (sex) {
@@ -20943,21 +20539,6 @@
       sex.sets.forEach(function (set) { if (set.done) volume += computeSetVolume(sex, set); });
     });
     return volume;
-  }
-
-  /* Split-aware "what's next": the routine least recently completed, not the
-     one most recently done. A routine never touched sorts first (lastTime 0);
-     once every routine in the rotation has a session, this naturally cycles
-     through them instead of ever repeating today's routine tomorrow. */
-  function computeNextRoutine() {
-    var routines = getVisibleRoutines();
-    if (routines.length === 0) return null;
-    var scored = routines.map(function (r) {
-      var last = getLastCompletedSessionForRoutine(r.id);
-      return { routine: r, lastTime: last ? new Date(last.date).getTime() : 0 };
-    });
-    scored.sort(function (a, b) { return a.lastTime - b.lastTime; });
-    return scored[0].routine;
   }
 
   /* Séance déjà en cours (OvrykDB.getActiveSession) : la carte doit
