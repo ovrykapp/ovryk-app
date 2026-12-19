@@ -44,7 +44,7 @@ Incohérence dans la doc Cloudflare : la FAQ donne 1 Go par objet en gratuit, le
 
 Aucune n'a été lancée par Claude : pas de compte créé, pas de `wrangler login`, pas de `wrangler deploy`.
 
-1. `cd "/Users/rubenzerbib/Desktop/PROJET/Ovryk app/serveur-push"` : se placer dans le dossier.
+1. `cd "<dossier du projet>/serveur-push"` : se placer dans le dossier.
 2. `npm install` : installe wrangler (seule dépendance, de développement).
 3. `npm test` : doit afficher 39 réussis, 0 échec.
 4. `npx wrangler login` : ouvre le navigateur ; connexion à votre compte Cloudflare (gratuit, à créer avant si besoin).

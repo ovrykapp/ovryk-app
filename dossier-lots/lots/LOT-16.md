@@ -413,7 +413,7 @@ R11 (pas de compte obligatoire).
     Si le code est en ligne avant le script, le bouton affiche "La table de sauvegarde n'existe pas encore sur Supabase" : rien n'est écrit ni marqué comme envoyé.
   * Test réel sans connexion, à lancer seulement quand Ruben le décide. Il lit l'adresse et la clé publique depuis index.html, sans les retaper, et n'utilise aucun jeton ni mot de passe :
     ```
-    cd "/Users/rubenzerbib/Desktop/Ovryk app"
+    cd "<dossier du projet>"
     URL=$(sed -n "s/.*var CLOUD_URL = '\([^']*\)'.*/\1/p" index.html)
     KEY=$(sed -n "s/.*var CLOUD_PUBLISHABLE_KEY = '\([^']*\)'.*/\1/p" index.html)
     curl -s -i "$URL/rest/v1/backups?select=id&limit=1" -H "apikey: $KEY"

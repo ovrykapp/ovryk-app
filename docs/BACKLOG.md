@@ -78,3 +78,7 @@ Ce sont des règles de pratique courante, pas des lois : à ajuster selon votre 
 3. **Élagage des anciennes sauvegardes `ovryk.backup.*` (1.7).** Libère le stockage et supprime les restes de muscu. Lot à risque : un plan, votre accord, puis tout d'un bloc.
 
 À grouper en un seul passage de nettoyage, sans risque, quand vous voulez : 2.1 (code mort), 2.2 (textes « parmi les 17 »), 2.7 (script de tests), 2.9 (ancien fichier) et la suppression des six tests de 1.9.
+
+## Notes de nettoyage
+
+* test_controle_1rm.py construit le chemin de l'export en dur (backups/, sans argument possible), contrairement aux autres tests : à passer en argument si on y touche.
