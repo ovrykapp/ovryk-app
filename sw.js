@@ -1,7 +1,7 @@
 /* Ovryk — service worker: cache-first for the app shell so it loads with no
    network after the first visit. Bump CACHE_VERSION whenever a static asset
    listed in PRECACHE_URLS changes shape; the old cache is dropped on activate. */
-var CACHE_VERSION = 'v213';
+var CACHE_VERSION = 'v214';
 var CACHE_NAME = 'ovryk-static-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
@@ -51,6 +51,22 @@ self.addEventListener('activate', function (event) {
   );
 });
 
+/* push, lot 2 : notification de fin de repos envoyée par le serveur. Toujours
+   visible (Safari retire l'autorisation si un push n'affiche rien), contenu
+   fixe (le serveur n'envoie aucune donnée), même tag que la notification
+   locale de l'app : l'une remplace l'autre, pas de doublon. */
+self.addEventListener('push', function (event) {
+  event.waitUntil(
+    self.registration.showNotification('Repos terminé', {
+      body: 'C’est reparti pour la série suivante.',
+      tag: 'ovryk-rest-timer',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
+      vibrate: [200, 100, 200]
+    })
+  );
+});
+
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   event.waitUntil(
@@ -71,6 +87,8 @@ self.addEventListener('fetch', function (event) {
   var host = '';
   try { host = new URL(request.url).hostname; } catch (e) { host = ''; }
   if (/\.supabase\.co$/.test(host)) return;
+  /* push, lot 2 : le serveur de notification ne passe jamais par le cache */
+  if (host === 'ovryk-push.ovryk-app.workers.dev') return;
   if (request.method !== 'GET') return;
 
   event.respondWith(
