@@ -5791,6 +5791,14 @@
   .progress-rm-name { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress-rm-card.is-active .progress-rm-name { color: var(--accent-soft); }
   .progress-rm-tag { font-size: 11px; font-weight: 600; color: var(--accent-text); }
+  .coherence-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--accent-text); }
+  .coherence-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .coherence-note { margin: 8px 0; }
+  .coherence-note-line { margin: 2px 0; font-size: 12px; color: var(--accent-text); }
+  .coherence-reminder { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--accent-line); }
+  .coherence-reminder-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .coherence-reminder-actions .routine-action-btn { flex: 1; }
+  .exercise-detail-coherence { margin: 4px 12px 0; }
   .progress-rm-value { font-family: var(--font-num); font-size: 24px; font-weight: 700; line-height: 1.1; }
   .progress-chart-card {
     box-sizing: border-box;
@@ -7595,6 +7603,91 @@
     var exercise = OvrykDB.getExerciseById(exerciseId);
     if (!exercise || exercise.category !== 'Lifting' || !exercise.name) return null;
     return findCycleFamilyKeyById('ex-' + slugify(exercise.name));
+  }
+
+  /* ---- contrôle de cohérence des 1RM (lecture seule) ----
+     Un 1RM est signalé quand il sort d'un rapport plausible avec un
+     mouvement proche, marge de 5 % comprise. Rien n'est jamais écrit, rien
+     n'est bloqué : le signalement se calcule à chaque affichage et disparaît
+     dès que les valeurs redeviennent cohérentes. Un mouvement sans 1RM n'est
+     jamais signalé. 'max' : a ne doit pas dépasser b ; 'min' : a ne doit pas
+     rester sous b. */
+  var ONE_RM_COHERENCE_MARGIN = 0.05;
+  var ONE_RM_COHERENCE_RULES = [
+    { a: 'ex-front-squat', b: 'ex-back-squat', kind: 'max' },
+    { a: 'ex-zercher-squat', b: 'ex-back-squat', kind: 'max' },
+    { a: 'ex-push-press', b: 'ex-strict-press', kind: 'min' },
+    { a: 'ex-push-jerk', b: 'ex-push-press', kind: 'min' },
+    { a: 'ex-split-jerk', b: 'ex-push-press', kind: 'min' },
+    { a: 'ex-push-jerk', b: 'ex-strict-press', kind: 'min' },
+    { a: 'ex-power-clean', b: 'ex-squat-clean', kind: 'max' },
+    { a: 'ex-hang-power-clean', b: 'ex-power-clean', kind: 'max' },
+    { a: 'ex-clean-pull', b: 'ex-power-clean', kind: 'min' },
+    { a: 'ex-power-snatch', b: 'ex-squat-snatch', kind: 'max' },
+    { a: 'ex-squat-snatch', b: 'ex-squat-clean', kind: 'max' },
+    { a: 'ex-power-clean-jerk', b: 'ex-power-clean', kind: 'max' }
+  ];
+  /* identifiant de catalogue d'un mouvement, par identifiant puis par nom
+     (même repli que la famille de cycles) ; null hors règles */
+  function getCoherenceKey(exercise) {
+    if (!exercise || exercise.category !== 'Lifting') return null;
+    var known = function (id) {
+      return ONE_RM_COHERENCE_RULES.some(function (r) { return r.a === id || r.b === id; });
+    };
+    if (known(exercise.id)) return exercise.id;
+    var byName = exercise.name ? 'ex-' + slugify(exercise.name) : null;
+    return byName && known(byName) ? byName : null;
+  }
+  /* 1RM pris en compte : celui du cycle en cours, sinon celui de la fiche
+     (comme les cartes de Progrès) ; null si absent ou nul */
+  function getEffectiveOneRM(exercise) {
+    var cycle = OvrykDB.getForceCycle(exercise.id);
+    var rm = cycle && cycle.one_rm_actuel > 0 ? cycle.one_rm_actuel : exercise.oneRepMax;
+    rm = toFiniteNumberOrNaN(rm);
+    return rm > 0 ? rm : null;
+  }
+  /* incohérences d'un mouvement : [{ text, otherId }] ; ownValue remplace son
+     1RM (aperçu d'un tirage dont le 1RM n'est pas encore enregistré) */
+  function getOneRMCoherenceIssues(exerciseId, ownValue) {
+    var exercise = OvrykDB.getExerciseById(exerciseId);
+    var key = getCoherenceKey(exercise);
+    if (!key) return [];
+    var own = ownValue != null && ownValue > 0 ? ownValue : getEffectiveOneRM(exercise);
+    if (own == null) return [];
+    var byKey = {};
+    OvrykDB.getExercises().forEach(function (ex) {
+      var k = getCoherenceKey(ex);
+      if (k && !byKey[k]) byKey[k] = ex;
+    });
+    var issues = [];
+    ONE_RM_COHERENCE_RULES.forEach(function (rule) {
+      if (rule.a !== key && rule.b !== key) return;
+      var exA = byKey[rule.a], exB = byKey[rule.b];
+      if (!exA || !exB) return;
+      var a = rule.a === key ? own : getEffectiveOneRM(exA);
+      var b = rule.b === key ? own : getEffectiveOneRM(exB);
+      if (a == null || b == null) return;
+      var bad = rule.kind === 'max' ? a > b * (1 + ONE_RM_COHERENCE_MARGIN) : a < b * (1 - ONE_RM_COHERENCE_MARGIN);
+      if (!bad) return;
+      var other = rule.a === key ? exB : exA;
+      issues.push({
+        otherId: other.id,
+        text: exA.name + ' (' + formatKgFr(a) + ' kg) devrait ' +
+          (rule.kind === 'max' ? 'rester sous ' : 'être au moins égal à ') + exB.name + ' (' + formatKgFr(b) + ' kg).'
+      });
+    });
+    return issues;
+  }
+  function buildCoherenceNoteEl(issues, className) {
+    var el = document.createElement('div');
+    el.className = className || 'coherence-note';
+    issues.forEach(function (issue) {
+      var p = document.createElement('p');
+      p.className = 'coherence-note-line';
+      p.textContent = issue.text;
+      el.appendChild(p);
+    });
+    return el;
   }
 
   Object.assign(FORCE_CYCLES, {
@@ -11720,6 +11813,8 @@
 
   document.getElementById('activate-cycles-draw-btn').addEventListener('click', handleDrawCycles);
 
+  var coherenceDismissed = {};
+
   function buildCyclesDrawnCard(entry) {
     var card = document.createElement('div');
     card.className = 'cycles-drawn-card';
@@ -11755,6 +11850,43 @@
     orm.textContent = '1RM ' + entry.oneRM + ' kg';
     card.appendChild(orm);
 
+    /* rappel de cohérence : jamais bloquant, rien n'est écrit. "Continuer
+       quand même" le masque pour ce tirage, "Valider" reste disponible. */
+    var coherenceIssues = coherenceDismissed[entry.exerciseId] ? [] : getOneRMCoherenceIssues(entry.exerciseId, entry.oneRM);
+    if (coherenceIssues.length) {
+      var reminder = buildCoherenceNoteEl(coherenceIssues, 'coherence-reminder');
+      var pill = document.createElement('span');
+      pill.className = 'coherence-pill';
+      pill.textContent = '1RM à vérifier';
+      reminder.insertBefore(pill, reminder.firstChild);
+      var btns = document.createElement('div');
+      btns.className = 'coherence-reminder-actions';
+      var fixBtn = document.createElement('button');
+      fixBtn.type = 'button';
+      fixBtn.className = 'routine-action-btn';
+      fixBtn.textContent = 'Corriger le 1RM';
+      fixBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        closeCyclesDrawnPage();
+        exerciseDetailOrigin = 'main';
+        setActiveView('progression');
+        openExerciseDetail(entry.exerciseId);
+      });
+      var keepBtn = document.createElement('button');
+      keepBtn.type = 'button';
+      keepBtn.className = 'routine-action-btn';
+      keepBtn.textContent = 'Continuer quand même';
+      keepBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        coherenceDismissed[entry.exerciseId] = true;
+        renderCyclesDrawnCards();
+      });
+      btns.appendChild(fixBtn);
+      btns.appendChild(keepBtn);
+      reminder.appendChild(btns);
+      card.appendChild(reminder);
+    }
+
     /* point E : aperçu en lecture seule, le cycle de cette carte n'est pas
        encore enregistré (OvrykDB.getForceCycle le confirmerait vide ou
        montrerait un ancien cycle sans rapport) — jamais lu ni écrit dans le
@@ -11788,6 +11920,7 @@
   }
 
   function closeCyclesDrawnPage() {
+    coherenceDismissed = {};
     document.getElementById('cycles-drawn-page').hidden = true;
     scrollMainToTop();
   }
@@ -18220,6 +18353,7 @@
       var done = row.cycle && (row.cycle.en_attente_de_validation || isCycleReplaced(row.cycle));
       btn.innerHTML = '<span class="progress-rm-name">' + escapeHTML(row.exercise.name) + '</span>' +
         (done ? '<span class="progress-rm-tag">' + escapeHTML(cycleLabel(row.cycle.cycle_actif)) + ' terminé</span>' : '') +
+        (getOneRMCoherenceIssues(row.exercise.id).length ? '<span class="coherence-pill">À vérifier</span>' : '') +
         '<span class="progress-rm-value">' + formatKgFr(round05(row.oneRM)) + ' kg</span>';
       btn.addEventListener('click', function () { progressSelectedId = row.exercise.id; renderProgressCards(); });
       cardsEl.appendChild(btn);
@@ -18240,6 +18374,8 @@
         st.textContent = status;
         chartEl.appendChild(st);
       }
+      var coherenceIssues = getOneRMCoherenceIssues(selected.exercise.id);
+      if (coherenceIssues.length) chartEl.appendChild(buildCoherenceNoteEl(coherenceIssues, 'coherence-note'));
       chartEl.appendChild(buildProgressChartSvg(getProgressChartPoints(selected), selected.exercise.name));
       var more = document.createElement('button');
       more.type = 'button';
@@ -19242,6 +19378,22 @@
     row.appendChild(label);
     wrap.appendChild(row);
 
+    /* avertissement de cohérence, recalculé à chaque saisie (lecture seule) */
+    var coherenceSlot = document.createElement('div');
+    wrap.appendChild(coherenceSlot);
+    function refreshCoherenceNote() {
+      coherenceSlot.innerHTML = '';
+      var issues = getOneRMCoherenceIssues(exercise.id);
+      if (!issues.length) return;
+      var note = buildCoherenceNoteEl(issues, 'coherence-note exercise-detail-coherence');
+      var pill = document.createElement('span');
+      pill.className = 'coherence-pill';
+      pill.textContent = '1RM à vérifier';
+      note.insertBefore(pill, note.firstChild);
+      coherenceSlot.appendChild(note);
+    }
+    refreshCoherenceNote();
+
     function buildOneRepMaxButton(currentValue) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -19273,6 +19425,7 @@
           input.replaceWith(buildOneRepMaxButton(val));
           if (val != null) {
             maybeAutoActivateForceCycle(exercise.id);
+            refreshCoherenceNote();
             var freshExercise = OvrykDB.getExerciseById(exercise.id);
             var cycle = OvrykDB.getForceCycle(exercise.id);
             var messageText = buildCycleStartMessage(freshExercise, cycle);
@@ -19389,6 +19542,18 @@
     if (exercise.category === 'Lifting' && !OvrykDB.getForceCycle(exerciseId)) {
       container.appendChild(buildExerciseDetailOneRepMaxRow(exercise));
       container.appendChild(buildExerciseDetailStartDateRow(exercise));
+    } else if (exercise.category === 'Lifting') {
+      /* cycle en cours : pas de ligne 1RM modifiable ici, mais l'avertissement
+         de cohérence reste visible (lecture seule) */
+      var cycleIssues = getOneRMCoherenceIssues(exerciseId);
+      if (cycleIssues.length) {
+        var cycleNote = buildCoherenceNoteEl(cycleIssues, 'coherence-note exercise-detail-coherence');
+        var cyclePill = document.createElement('span');
+        cyclePill.className = 'coherence-pill';
+        cyclePill.textContent = '1RM à vérifier';
+        cycleNote.insertBefore(cyclePill, cycleNote.firstChild);
+        container.appendChild(cycleNote);
+      }
     }
   }
 
@@ -22380,7 +22545,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v206';
+  var APP_VERSION = 'v207';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
