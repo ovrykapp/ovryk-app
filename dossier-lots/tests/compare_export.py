@@ -1,14 +1,16 @@
-"""Export du 03/12 identique à main : charge l'export dans la version de référence (main) et dans la version testée,
+"""Export de référence identique à main : charge l'export dans la version de référence (main) et dans la version testée,
 fait le tour complet des écrans pour la seconde, puis compare les six clés ovryk.* (exercises, routines, sessions, settings,
 forceCycles, meta), vérifie C5 Deadlift et C6 Back Squat, les séances, les routines et les exercices.
-Le cycle Zercher C22 de cet export est couvert par les six clés identiques ; le cas fabriqué est dans test_cycles_c37_c50.py.
-Usage : python3 compare_export.py <index.html main> <index.html testé>   (depuis la racine du dépôt ; export dans backups/)"""
+Le cycle Zercher C22, s'il figure dans cet export, est couvert par les six clés identiques ; le cas fabriqué est dans test_cycles_c37_c50.py.
+Usage : python3 compare_export.py <index.html main> <index.html testé> <export de référence .json>
+L'export est un fichier personnel, jamais versionné : il est passé en argument, aucun nom ni chemin n'est écrit ici."""
 import os
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import json, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-EXPORT = Path('backups/ovryk-export-2026-12-03.json'); D = json.load(open(EXPORT))['data']
+if len(sys.argv) < 4: sys.exit('Usage : compare_export.py <index.html main> <index.html testé> <export .json>')
+D = json.load(open(sys.argv[3]))['data']
 KEYS = ['exercises','routines','sessions','settings','forceCycles','meta']
 def run(b, html, tour):
     ctx = b.new_context(viewport={'width':390,'height':844}, service_workers='block')
@@ -45,5 +47,5 @@ with sync_playwright() as p:
         o, c = D['forceCycles'][ex_id], fc.get(ex_id)
         print(label, 'cycle', c['cycle_actif'], 'semaine', c['semaine_actuelle'], '1RM', c['one_rm_actuel'], '| champs de l\'export inchangés :', all(c.get(k)==v for k,v in o.items()))
     print('séances : export', len(D['sessions']), '/ maintenant', len(n['sessions']), '| identiques à l\'export :', n['sessions'] == D['sessions'])
-    print('routines : export', len(D['routines']), '/ maintenant', len(n['routines']), '| identiques à l\'export :', n['routines'] == D['routines'], [r['name'] for r in n['routines']])
+    print('routines : export', len(D['routines']), '/ maintenant', len(n['routines']), '| identiques à l\'export :', n['routines'] == D['routines'])
     print('exercices : export', len(D['exercises']), '/ maintenant', len(n['exercises']))

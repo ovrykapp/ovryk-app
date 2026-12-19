@@ -1,17 +1,17 @@
 #!/bin/bash
 # Lance TOUS les tests actuels d'Ovryk, au premier plan, et s'arrête au premier échec.
-# Usage : ./lancer-tests.sh            (depuis n'importe où)
+# Usage : ./lancer-tests.sh <export de référence .json> <export ancien .json>   (depuis n'importe où)
+#   Les deux exports sont des fichiers personnels (jamais versionnés) : ils sont passés en arguments, aucun nom n'est écrit ici.
 #   REF_HTML=chemin/index.html ./lancer-tests.sh   (version de référence ; par défaut index.html de la branche main)
-# Prérequis : python3 avec playwright (chromium), node, git, et les exports personnels dans backups/ :
-#   ovryk-export-2026-12-03.json (référence fixe) et "ovryk-export-2026-10-10 2.json". Rien n'est écrit dans l'app installée :
+# Prérequis : python3 avec playwright (chromium), node, git et deux exports Ovryk. Rien n'est écrit dans l'app installée :
 #   les tests tournent sur des copies locales ; le serveur de test (port 8765) est démarré ici s'il ne tourne pas et arrêté à la fin.
 cd "$(dirname "$0")" || exit 1
 T=dossier-lots/tests
-E1=backups/ovryk-export-2026-12-03.json
-E0="backups/ovryk-export-2026-10-10 2.json"
+E1="$1"
+E0="$2"
 PY=""; for c in /usr/bin/python3 python3; do "$c" -c "import playwright" 2>/dev/null && { PY=$c; break; }; done
 [ -n "$PY" ] || { echo "python3 avec playwright introuvable"; exit 1; }
-[ -f "$E1" ] && [ -f "$E0" ] || { echo "Exports manquants dans backups/ : $E1 et $E0"; exit 1; }
+[ -f "$E1" ] && [ -f "$E0" ] || { echo "Usage : ./lancer-tests.sh <export de référence .json> <export ancien .json>"; exit 1; }
 
 WORK=$(mktemp -d); LOG="$WORK/logs"; OUT="$WORK/captures"; mkdir -p "$LOG" "$OUT"
 SRV_PID=""
@@ -52,7 +52,7 @@ custom() {  # custom <nom> <motif attendu> <motif interdit> <commande...>
   RESUME+=("ÉCHEC $nom"); resume; exit 1
 }
 
-echo "Référence : $REF"; echo "Export : $E1"; echo
+echo "Référence : $REF"; echo
 
 # contrôles statiques et rapides
 custom "check.sh (syntaxe, cycles, smoke)" "SMOKE_OK" "FAIL" bash $T/check.sh
@@ -94,6 +94,6 @@ suite "échappement HTML" $PY $T/test_escape_html.py index.html
 # comparaisons avec la référence
 suite "progrès (avant / après)" $PY $T/test_progres.py index.html "$REF" "$E1"
 suite "séance (avant / après)" $PY $T/avant_apres_seance.py "$REF" index.html "$E1"
-custom "export du 03/12 identique à main" "erreurs JS main/refonte: \[\] \[\]" "False" $PY $T/compare_export.py "$REF" index.html
+custom "export de référence identique à main" "erreurs JS main/refonte: \[\] \[\]" "False" $PY $T/compare_export.py "$REF" index.html "$E1"
 
 resume; echo; echo "Tous les tests passent ($N suites)."
