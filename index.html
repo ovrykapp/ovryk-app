@@ -7580,11 +7580,21 @@
     { key: 'jete', label: 'Jeté', ids: ['ex-push-jerk', 'ex-split-jerk'] },
     { key: 'developpe', label: 'Développé', ids: ['ex-push-press', 'ex-strict-press'] }
   ];
-  function getCycleFamilyKey(exerciseId) {
+  function findCycleFamilyKeyById(exerciseId) {
     for (var i = 0; i < CYCLE_FAMILIES.length; i++) {
       if (CYCLE_FAMILIES[i].ids.indexOf(exerciseId) !== -1) return CYCLE_FAMILIES[i].key;
     }
     return null;
+  }
+  /* famille de cycles d'un mouvement : par identifiant, sinon par nom (un
+     "Zercher Squat" recréé à la main avec un autre identifiant reste un
+     Squat). Seul un exercice Lifting est reconnu par son nom. */
+  function getCycleFamilyKey(exerciseId) {
+    var key = findCycleFamilyKeyById(exerciseId);
+    if (key) return key;
+    var exercise = OvrykDB.getExerciseById(exerciseId);
+    if (!exercise || exercise.category !== 'Lifting' || !exercise.name) return null;
+    return findCycleFamilyKeyById('ex-' + slugify(exercise.name));
   }
 
   Object.assign(FORCE_CYCLES, {
@@ -7943,6 +7953,14 @@
      de type Intensité, seuls Volume, Technique et Mixte sont tirés.
      cyclePrecedent (optionnel) : cycle dont le type compte pour cette
      règle, quand il diffère de cycleActuel (relance d'une carte). */
+  /* dernier cycle fait ou en cours sur ce mouvement : cycle_actif de son
+     enregistrement (un cycle remplacé garde le cycle qu'il vient de finir) */
+  function getLastCycleIdOfMovement(exerciseId) {
+    var cycle = OvrykDB.getForceCycle(exerciseId);
+    if (cycle && cycle.cycle_actif) return cycle.cycle_actif;
+    return null;
+  }
+
   /* v201 : exerciseId (optionnel) : un mouvement d'une famille de cycles
      (CYCLE_FAMILIES : squat, tirage, épaulé, arraché, jeté, développé) ne
      tire que parmi les cycles de sa famille (C21 à C36) ; les autres
@@ -7957,11 +7975,17 @@
     var pool = familyKey
       ? FAMILY_CYCLE_IDS.filter(function (id) { return CYCLE_META[id].familles.indexOf(familyKey) !== -1; })
       : NEW_CYCLE_IDS;
-    var candidates = pool.filter(function (id) {
-      return id !== cycleActuel && id !== cyclePrecedent && !(apresIntensite && CYCLE_META[id].type === 'Intensité');
+    /* v206 : le dernier cycle du mouvement lui même (cycle terminé puis
+       remplacé, ou en cours) est exclu pour TOUS les chemins de tirage, pas
+       seulement ceux qui le passent en paramètre */
+    var own = exerciseId ? getLastCycleIdOfMovement(exerciseId) : null;
+    function without(ids) { return pool.filter(function (id) { return ids.indexOf(id) === -1; }); }
+    var candidates = without([cycleActuel, cyclePrecedent, own]).filter(function (id) {
+      return !(apresIntensite && CYCLE_META[id].type === 'Intensité');
     });
-    if (!candidates.length) candidates = pool.filter(function (id) { return id !== cycleActuel && id !== cyclePrecedent; });
-    if (!candidates.length) candidates = pool.filter(function (id) { return id !== cycleActuel; });
+    if (!candidates.length) candidates = without([cycleActuel, cyclePrecedent, own]);
+    if (!candidates.length) candidates = without([cycleActuel, own]);
+    if (!candidates.length) candidates = without([cycleActuel]);
     if (!candidates.length) candidates = pool;
     var actifs = getActiveCycleIds().concat(extraActifs || []);
     var preferes = candidates.filter(function (id) { return actifs.indexOf(id) === -1; });
@@ -22356,7 +22380,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v205';
+  var APP_VERSION = 'v206';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
