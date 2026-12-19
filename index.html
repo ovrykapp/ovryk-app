@@ -18496,7 +18496,13 @@
   function renderHistoryFilters() {
     var row = document.getElementById('history-filter-row');
     row.innerHTML = '';
-    [['all', 'Tout'], ['muscu', 'Muscu'], ['haltero', 'Haltérophilie']].forEach(function (f) {
+    /* le filtre "Muscu" n'est proposé que si l'historique contient encore une séance avec
+       un exercice hors Lifting (lecture seule : aucune donnée n'est touchée) */
+    var hasMuscuHistory = OvrykDB.getSessions().some(function (s) { return s.status === 'completed' && historySessionKinds(s).muscu; });
+    if (!hasMuscuHistory && historyFilter === 'muscu') historyFilter = 'all';
+    [['all', 'Tout'], ['muscu', 'Muscu'], ['haltero', 'Haltérophilie']].filter(function (f) {
+      return f[0] !== 'muscu' || hasMuscuHistory;
+    }).forEach(function (f) {
       var chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'filter-chip' + (historyFilter === f[0] ? ' active' : '');
