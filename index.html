@@ -5802,6 +5802,13 @@
   .estimate-row .load-input { flex: 1; min-width: 0; height: 44px; }
   .estimate-result { margin: 0 0 8px; font-size: 13px; color: var(--accent-text); }
   .estimate-block .btn-primary { margin-top: 4px; }
+  /* lot B : assistant "Calibrer mon 1RM" (réutilise les blocs de l'estimation) */
+  .calibrate-safety { margin: 0 0 var(--space-4); padding: 12px 14px; border-radius: var(--r-hero); background: var(--glass); border: 1px solid var(--glass-border); font-size: 13px; color: var(--text-2); }
+  .calibrate-safety p { margin: 0 0 6px; }
+  .calibrate-safety p:last-child { margin-bottom: 0; }
+  .calibrate-hint { margin: 0 0 8px; font-size: 12px; color: var(--text-2); }
+  .calibrate-error { margin: 0 0 8px; font-size: 12px; color: var(--accent-text); }
+  .calibrate-actions { display: flex; flex-direction: column; gap: 8px; }
   .coherence-note-actions { display: flex; gap: 8px; margin-top: 6px; }
   .coherence-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--accent-text); }
   .coherence-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
@@ -6752,6 +6759,15 @@
       <span class="fullscreen-page-action" aria-hidden="true"></span>
     </div>
     <div class="fullscreen-page-body" id="estimate-1rm-body"></div>
+  </div>
+
+  <div id="calibrate-1rm-page" class="fullscreen-page" hidden>
+    <div class="fullscreen-page-topbar">
+      <button type="button" id="calibrate-1rm-close-btn" class="fullscreen-page-action cancel">Annuler</button>
+      <span class="fullscreen-page-title">Calibrer mon 1RM</span>
+      <span class="fullscreen-page-action" aria-hidden="true"></span>
+    </div>
+    <div class="fullscreen-page-body" id="calibrate-1rm-body"></div>
   </div>
 
   <nav class="bottom-nav" id="bottom-nav">
@@ -7754,6 +7770,14 @@
     if (!(weight > 0) || reps !== Math.floor(reps) || reps < 1 || reps > getEpleyMaxReps(exercise)) return null;
     var raw = reps === 1 ? weight : weight * (1 + reps / 30);
     var v = floorTo25(raw);
+    return v > 0 ? v : null;
+  }
+  /* lot B : charge à viser pour un nombre de reps, d'après un 1RM connu
+     (Epley inversé, arrondi à la baisse au 2,5 kg ; 1 rep : 95 % du 1RM).
+     Sert seulement de suggestion, rien n'est écrit. */
+  function suggestLoadForReps(oneRM, reps) {
+    if (!(oneRM > 0)) return null;
+    var v = floorTo25(reps === 1 ? oneRM * 0.95 : oneRM / (1 + reps / 30));
     return v > 0 ? v : null;
   }
   /* références utilisables, la plus proche d'abord (ratio le plus proche de
@@ -12256,6 +12280,140 @@
   }
   document.getElementById('estimate-1rm-close-btn').addEventListener('click', closeEstimateDialog);
 
+  /* lot B : assistant "Calibrer mon 1RM". Une série dure de 5 reps (obligatoire),
+     une série de 3 et un simple (facultatifs) ; chaque série est convertie par
+     estimateOneRMFromSet (Epley, plafond de reps du mouvement). Le 1RM proposé
+     est celui de la série la plus lourde, arrondi à la baisse au 2,5 kg ; toutes
+     les estimations sont montrées et au choix. Rien n'est écrit ici : seul
+     "Enregistrer ce 1RM" appelle opts.onApply(valeur), comme l'estimation
+     (fiche : écriture immédiate marquée "estimé" ; aperçu : à Valider).
+     Annuler et Fermer ne modifient rien. */
+  function closeCalibrateDialog() { document.getElementById('calibrate-1rm-page').hidden = true; }
+  function openCalibrateDialog(exerciseId, opts) {
+    var exercise = OvrykDB.getExerciseById(exerciseId);
+    if (!exercise || exercise.category !== 'Lifting') return;
+    var body = document.getElementById('calibrate-1rm-body');
+    body.innerHTML = '';
+    var maxReps = getEpleyMaxReps(exercise);
+    var fam = getCycleFamilyKey(exercise.id);
+    var current = opts && opts.currentValue != null ? opts.currentValue : getEffectiveOneRM(exercise);
+    var refs = getEstimateReferences(exercise);
+    var baseRM = current != null && current > 0 ? current : (refs.length ? refs[0].value : null);
+
+    var head = document.createElement('p');
+    head.className = 'estimate-help';
+    head.textContent = exercise.name + ' · ' + (current != null ? '1RM actuel ' + formatKgFr(current) + ' kg' : 'pas de 1RM') + '. Aucun cycle ni calendrier : fais les séries quand tu veux, puis saisis ce que tu as réellement soulevé.';
+    body.appendChild(head);
+
+    var safety = document.createElement('div');
+    safety.className = 'calibrate-safety';
+    safety.id = 'calibrate-safety';
+    var notes = ['Garde toujours 1 rep en réserve sur chaque série : arrête-toi une rep avant de ne plus pouvoir, jamais à l\'échec.'];
+    if (fam === 'epaule' || fam === 'arrache' || fam === 'jete') notes.push('Mouvement technique : la technique passe avant la charge, et le calcul s\'arrête à ' + maxReps + ' reps.');
+    if (fam === 'squat' || fam === 'developpe') notes.push('Utilise des barres de sécurité ou un pareur.');
+    notes.forEach(function (t) { var p = document.createElement('p'); p.textContent = t; safety.appendChild(p); });
+    body.appendChild(safety);
+
+    var STEPS = [
+      { key: 'a', title: 'Étape 1 : une série dure de 5 reps', reps: 5, required: true },
+      { key: 'b', title: 'Étape 2 (facultative) : une série de 3 reps', reps: 3, required: false },
+      { key: 'c', title: 'Étape 3 (facultative) : un simple', reps: 1, required: false }
+    ];
+    var inputs = {}, hints = {}, errors = {};
+    STEPS.forEach(function (st) {
+      var block = document.createElement('div');
+      block.className = 'estimate-block';
+      var h = document.createElement('h3'); h.textContent = st.title; block.appendChild(h);
+      hints[st.key] = document.createElement('p'); hints[st.key].className = 'calibrate-hint'; hints[st.key].id = 'calibrate-hint-' + st.key;
+      block.appendChild(hints[st.key]);
+      var row = document.createElement('div'); row.className = 'estimate-row';
+      var w = document.createElement('input');
+      w.type = 'number'; w.inputMode = 'decimal'; w.step = '0.5'; w.min = '0'; w.className = 'load-input'; w.id = 'calibrate-weight-' + st.key;
+      w.placeholder = 'Charge (kg)'; w.setAttribute('aria-label', 'Charge de la série en kg, étape ' + st.key);
+      var r = document.createElement('input');
+      r.type = 'number'; r.inputMode = 'numeric'; r.step = '1'; r.min = '1'; r.className = 'load-input'; r.id = 'calibrate-reps-' + st.key;
+      r.placeholder = 'Reps faites (' + st.reps + ')'; r.setAttribute('aria-label', 'Répétitions faites, étape ' + st.key);
+      row.appendChild(w); row.appendChild(r); block.appendChild(row);
+      errors[st.key] = document.createElement('p'); errors[st.key].className = 'calibrate-error'; errors[st.key].id = 'calibrate-error-' + st.key;
+      block.appendChild(errors[st.key]);
+      inputs[st.key] = { w: w, r: r };
+      w.addEventListener('input', recompute); r.addEventListener('input', recompute);
+      body.appendChild(block);
+    });
+
+    var resultBlock = document.createElement('div');
+    resultBlock.className = 'estimate-block';
+    resultBlock.innerHTML = '<h3>Résultat</h3>';
+    var resultHelp = document.createElement('p'); resultHelp.className = 'estimate-help'; resultHelp.id = 'calibrate-result-help';
+    var list = document.createElement('div'); list.className = 'estimate-refs'; list.id = 'calibrate-estimates';
+    resultBlock.appendChild(resultHelp); resultBlock.appendChild(list);
+    body.appendChild(resultBlock);
+
+    var actions = document.createElement('div'); actions.className = 'calibrate-actions';
+    var save = document.createElement('button');
+    save.type = 'button'; save.className = 'btn-primary'; save.id = 'calibrate-save-btn'; save.textContent = 'Enregistrer ce 1RM'; save.disabled = true;
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'routine-action-btn'; cancel.id = 'calibrate-cancel-btn'; cancel.textContent = 'Annuler, ne rien changer';
+    actions.appendChild(save); actions.appendChild(cancel); body.appendChild(actions);
+
+    var sets = [];       /* séries valides : { key, weight, reps, value } */
+    var chosenKey = null, userPicked = false;
+    function readStep(st) {
+      var w = parseFloat(inputs[st.key].w.value), rText = String(inputs[st.key].r.value).trim(), r = parseInt(rText, 10);
+      var empty = inputs[st.key].w.value === '' && rText === '';
+      if (empty) return { empty: true };
+      if (!(w > 0) || !isFinite(r)) return { error: 'Renseigne la charge et les reps faites.' };
+      if (String(r) !== rText || r < 1 || r > maxReps) return { error: 'Reps faites : de 1 à ' + maxReps + ' pour ce mouvement.' };
+      var value = estimateOneRMFromSet(exercise, w, r);
+      return value ? { weight: w, reps: r, value: value } : { error: 'Série non utilisable pour une estimation.' };
+    }
+    function paintList() {
+      list.innerHTML = '';
+      var heaviest = null;
+      sets.forEach(function (x) { if (!heaviest || x.weight > heaviest.weight || (x.weight === heaviest.weight && x.value > heaviest.value)) heaviest = x; });
+      /* par défaut la série la plus lourde ; un choix explicite reste tant que sa série existe */
+      if (!userPicked || !sets.some(function (x) { return x.key === chosenKey; })) { userPicked = false; chosenKey = heaviest ? heaviest.key : null; }
+      sets.forEach(function (x) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'estimate-ref' + (x.key === chosenKey ? ' is-active' : ''); b.dataset.key = x.key;
+        b.setAttribute('aria-pressed', x.key === chosenKey ? 'true' : 'false');
+        b.textContent = x.reps + ' x ' + formatKgFr(x.weight) + ' kg : 1RM estimé ' + formatKgFr(x.value) + ' kg' + (x === heaviest ? ' (série la plus lourde)' : '');
+        b.addEventListener('click', function () { chosenKey = x.key; userPicked = true; paintList(); });
+        list.appendChild(b);
+      });
+      var pick = sets.filter(function (x) { return x.key === chosenKey; })[0];
+      save.disabled = !(pick && sets.some(function (x) { return x.key === 'a'; }));
+      resultHelp.textContent = !sets.length ? 'Renseigne au moins la série de l\'étape 1 : le 1RM proposé est celui de la série la plus lourde, arrondi à la baisse au 2,5 kg.'
+        : (save.disabled ? 'La série de l\'étape 1 est obligatoire.' : 'Choisis le 1RM à enregistrer (par défaut, la série la plus lourde). Rien n\'est écrit avant « Enregistrer ce 1RM ».');
+    }
+    function recompute() {
+      sets = [];
+      var base = baseRM;
+      STEPS.forEach(function (st) {
+        var res = readStep(st);
+        errors[st.key].textContent = res.error || '';
+        if (res.value) { sets.push({ key: st.key, weight: res.weight, reps: res.reps, value: res.value }); if (st.key === 'a') base = res.value; }
+        /* charge suggérée : d'après la série 1 si elle est valide, sinon d'après le 1RM actuel ou un mouvement proche */
+        var sug = st.key === 'a' ? suggestLoadForReps(baseRM, st.reps) : suggestLoadForReps(base, st.reps);
+        hints[st.key].textContent = sug
+          ? 'Charge suggérée : environ ' + formatKgFr(sug) + ' kg' + (st.key !== 'a' && base !== baseRM ? ' (d\'après ta série 1)' : (current != null ? ' (d\'après ton 1RM actuel)' : ' (d\'après un mouvement proche)')) + ', à 1 rep de la fin. À toi d\'ajuster.'
+          : (st.key === 'a' ? 'Prends la charge avec laquelle tu peux faire 5 reps en gardant 1 rep en réserve, après quelques séries de montée.' : 'Charge à ton choix, 1 rep en réserve.');
+      });
+      paintList();
+    }
+    function apply() {
+      var pick = sets.filter(function (x) { return x.key === chosenKey; })[0];
+      if (!pick || save.disabled) return;
+      closeCalibrateDialog();
+      if (opts && opts.onApply) opts.onApply(pick.value);
+    }
+    save.addEventListener('click', apply);
+    cancel.addEventListener('click', closeCalibrateDialog);
+    recompute();
+    document.getElementById('calibrate-1rm-page').hidden = false;
+  }
+  document.getElementById('calibrate-1rm-close-btn').addEventListener('click', closeCalibrateDialog);
+
   function entryIsEstimated(entry) {
     return entry.estimated !== undefined ? !!entry.estimated : isOneRMEstimated(entry.exercise);
   }
@@ -13187,6 +13345,14 @@
       openEstimateDialog(ex.id, { onApply: function (v) { startNewCycleFor(ex.id, v, true); } });
     });
     form.appendChild(estimateBtn);
+    var calibrateBtn = document.createElement('button');
+    calibrateBtn.type = 'button';
+    calibrateBtn.className = 'routine-action-btn new-cycle-calibrate-btn';
+    calibrateBtn.textContent = 'Calibrer';
+    calibrateBtn.addEventListener('click', function () {
+      openCalibrateDialog(ex.id, { onApply: function (v) { startNewCycleFor(ex.id, v, true); } });
+    });
+    form.appendChild(calibrateBtn);
     wrap.appendChild(form);
 
     row.addEventListener('click', function () {
@@ -19890,6 +20056,24 @@
       coherenceSlot.appendChild(holder);
     }
     refreshCoherenceNote();
+    if (exercise.category === 'Lifting') {
+      var calibrateFicheBtn = document.createElement('button');
+      calibrateFicheBtn.type = 'button';
+      calibrateFicheBtn.className = 'routine-action-btn';
+      calibrateFicheBtn.id = 'exercise-detail-calibrate-btn';
+      calibrateFicheBtn.textContent = 'Calibrer mon 1RM';
+      calibrateFicheBtn.addEventListener('click', function () {
+        openCalibrateDialog(exercise.id, {
+          onApply: function (value) {
+            /* l'utilisateur a validé : écriture immédiate, marquée "estimé" (comme l'estimation) */
+            OvrykDB.updateExerciseOneRepMax(exercise.id, value, true);
+            maybeAutoActivateForceCycle(exercise.id);
+            renderExerciseDetailFicheExtra(exercise.id);
+          }
+        });
+      });
+      wrap.appendChild(calibrateFicheBtn);
+    }
     if (isOneRMEstimated(exercise)) {
       var estPill = document.createElement('span');
       estPill.className = 'estimate-pill';
@@ -23056,7 +23240,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v211';
+  var APP_VERSION = 'v212';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
