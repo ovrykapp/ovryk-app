@@ -847,7 +847,7 @@
     padding: 0 0 2px;
     text-align: right;
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: 16px; /* 16 px minimum : sinon iOS zoome la page au focus */
     font-weight: 700;
     color: var(--ink);
   }
@@ -1225,7 +1225,7 @@
     border-bottom: 2px solid var(--border-outline);
     padding: 0 0 2px;
     text-align: right;
-    font-size: 14px;
+    font-size: 16px; /* idem : évite le zoom iOS */
     font-weight: 700;
     color: var(--ink);
   }
@@ -2821,7 +2821,7 @@
     color: var(--ink);
     padding: 10px 12px;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 16px; /* idem : évite le zoom iOS */
     resize: vertical;
   }
   .haltero-note-input[hidden] { display: none; }
@@ -3006,7 +3006,7 @@
     padding: 10px 8px;
     min-height: 72px;
     font-family: var(--font-display);
-    font-size: 14px;
+    font-size: 16px; /* idem : évite le zoom iOS */
     color: var(--ink);
     resize: vertical;
   }
