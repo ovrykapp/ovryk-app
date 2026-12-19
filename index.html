@@ -7072,6 +7072,42 @@
     return !hasPendingWrites();
   }
 
+  /* copies du jour : motif strict, âge maximal gardé (âges 0 à 14 jours). */
+  var DAILY_BACKUP_KEEP_DAYS = 14;
+  var DAILY_BACKUP_KEY_RE = /^ovryk\.backup\.(?:forceCycles\.)?(\d{4})-(\d{2})-(\d{2})$/;
+
+  /* copies du jour ovryk.backup.<jour> et ovryk.backup.forceCycles.<jour> de
+     plus de 14 jours. Seules ces clés (motif strict, jour valide) sont jamais
+     concernées : jamais exercices, routines, séances, réglages, cycles ni meta,
+     ni une clé étrangère ou de date invalide. */
+  function listOldDailyBackups() {
+    var out = [];
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      var m = key ? DAILY_BACKUP_KEY_RE.exec(key) : null;
+      if (!m) continue;
+      var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      var day = new Date(y, mo - 1, d);
+      if (day.getFullYear() !== y || day.getMonth() !== mo - 1 || day.getDate() !== d) continue;
+      var ageDays = Math.round((today.getTime() - day.getTime()) / 86400000);
+      if (ageDays > DAILY_BACKUP_KEEP_DAYS) out.push({ key: key, chars: key.length + (localStorage.getItem(key) || '').length });
+    }
+    return out;
+  }
+
+  /* supprime ces copies ; une suppression qui échoue est ignorée. Utilisée par
+     le bouton de Réglages ET par le nettoyage automatique au démarrage.
+     Renvoie le nombre de copies réellement supprimées. */
+  function removeOldDailyBackups() {
+    var removed = 0;
+    listOldDailyBackups().forEach(function (o) {
+      try { localStorage.removeItem(o.key); removed++; } catch (err) { /* ignore */ }
+    });
+    return removed;
+  }
+
   /* écriture d'une copie de sécurité du jour : un échec ne doit jamais
      empêcher l'app de démarrer. Renvoie true si la copie est écrite. */
   function writeDailyBackup(key, value) {
@@ -9125,6 +9161,11 @@
     var todayKey = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
     var backupKey = 'ovryk.backup.' + todayKey;
     if (localStorage.getItem(backupKey) === null) {
+      /* rétention : au premier démarrage du jour (la copie du jour n'existe pas
+         encore), les copies de plus de 14 jours sont supprimées AVANT d'écrire
+         la nouvelle, ce qui libère aussi de la place. Aucune clé de suivi ajoutée.
+         Silencieux : un échec ne doit jamais empêcher le démarrage. */
+      try { removeOldDailyBackups(); } catch (err) { /* jamais bloquant, aucun message */ }
       writeDailyBackup(backupKey, {
         routines: OvrykDB.getRoutines(),
         exercises: OvrykDB.getExercises(),
@@ -21482,8 +21523,6 @@
      d'avertissement : 3,5 millions de caractères. Rien n'est jamais bloqué
      ni supprimé automatiquement. */
   var STORAGE_WARN_CHARS = 3500000;
-  var DAILY_BACKUP_KEEP_DAYS = 14;
-  var DAILY_BACKUP_KEY_RE = /^ovryk\.backup\.(?:forceCycles\.)?(\d{4})-(\d{2})-(\d{2})$/;
 
   function getStorageUsage() {
     var total = 0, backupChars = 0, backupCount = 0;
@@ -21497,26 +21536,6 @@
       }
     } catch (err) { /* lecture impossible : estimation à 0 */ }
     return { total: total, backupChars: backupChars, backupCount: backupCount };
-  }
-
-  /* copies du jour ovryk.backup.<jour> et ovryk.backup.forceCycles.<jour> de
-     plus de 14 jours. Seules ces clés (jour valide) sont jamais concernées :
-     jamais exercices, routines, séances, réglages, cycles ni meta. */
-  function listOldDailyBackups() {
-    var out = [];
-    var now = new Date();
-    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    for (var i = 0; i < localStorage.length; i++) {
-      var key = localStorage.key(i);
-      var m = key ? DAILY_BACKUP_KEY_RE.exec(key) : null;
-      if (!m) continue;
-      var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-      var day = new Date(y, mo - 1, d);
-      if (day.getFullYear() !== y || day.getMonth() !== mo - 1 || day.getDate() !== d) continue;
-      var ageDays = Math.round((today.getTime() - day.getTime()) / 86400000);
-      if (ageDays > DAILY_BACKUP_KEEP_DAYS) out.push({ key: key, chars: key.length + (localStorage.getItem(key) || '').length });
-    }
-    return out;
   }
 
   function formatKo(chars) { return Math.max(1, Math.round(chars / 1024)) + ' Ko'; }
@@ -21562,10 +21581,9 @@
       'Supprimer ' + old.length + ' copie' + (old.length > 1 ? 's' : '') + ' du jour de plus de 14 jours ? Environ ' + formatKo(oldChars) +
         ' seront libérés. Tes exercices, routines, séances, réglages et cycles, et les copies des 14 derniers jours, ne sont pas touchés. Suppression définitive.',
       function () {
-        var again = listOldDailyBackups();
-        again.forEach(function (o) { try { localStorage.removeItem(o.key); } catch (err) { /* ignore */ } });
+        var removed = removeOldDailyBackups();
         if (hasPendingWrites()) flushPendingWrites();
-        showDataIOStatus(again.length + ' copie' + (again.length > 1 ? 's' : '') + ' supprimée' + (again.length > 1 ? 's' : '') + '.', false);
+        showDataIOStatus(removed + ' copie' + (removed > 1 ? 's' : '') + ' supprimée' + (removed > 1 ? 's' : '') + '.', false);
         renderStorageWarning();
       },
       null,
@@ -23597,7 +23615,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v218';
+  var APP_VERSION = 'v219';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
