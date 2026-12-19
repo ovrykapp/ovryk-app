@@ -10,7 +10,7 @@ Document de travail, **aucun code n'est écrit**. Rien n'est intégré tant que 
 * Aucun cycle identique à un cycle existant de sa famille (comparé semaine par semaine) ni à un autre nouveau.
 * **Mouvements techniques (épaulé, arraché, jeté)** : aucune série au dessus de 90 %, au plus 5 reps par série, aucune série à l'échec, toujours une rep en réserve (écrit dans l'explication du cycle).
 * **Repos** : n'invente rien. Chaque semaine reprend le repos d'une semaine déjà validée de C21 à C36 (cycle et semaine cités dans la colonne « Repos repris de »), choisie pour la même famille, le même type de séries et un pourcentage voisin. Le script vérifie que la valeur citée est bien celle de l'app.
-* **R9** : je lis la règle R9 de `REGLES-METIER.md` (charge de la semaine : pas de chevauchement de zone). Un cycle ne pilote qu'une séance par semaine pour son mouvement (R12), donc je borne la charge de chaque semaine : au plus 10 séries de travail, dont jamais plus de 6 à plus de 80 %. **À confirmer : si R9 désigne autre chose pour vous, dites le moi.**
+* **Garde-fou de ce lot** (ce n'est pas la règle R9, qui concerne le chevauchement de zones entre séances) : pour borner la charge de chaque semaine, au plus 10 séries de travail, dont jamais plus de 6 à plus de 80 %.
 * Kilos : arrondis au 2,5 kg le plus proche (grille de base de l'app, `computeWeightFromPercent`), sans « Disques du jour ». Un 1RM marqué **(!)** est en contradiction avec un autre mouvement (voir `docs/CYCLES-KILOS.md`) : ses charges ne sont pas fiables.
 
 ## Récapitulatif

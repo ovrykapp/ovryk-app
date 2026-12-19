@@ -24,12 +24,12 @@ if (SRC.parent / 'assets').exists(): shutil.copytree(SRC.parent / 'assets', TMP 
 res = []
 def check(c, m): res.append(bool(c)); print(('ok     ' if c else 'ECHEC  ') + m)
 
-FAM = {'squat': (['C21', 'C22', 'C31'], ['ex-back-squat', 'ex-front-squat', 'ex-zercher-squat', 'ex-overhead-squat']),
-       'tirage': (['C23', 'C24', 'C32'], ['ex-deadlift', 'ex-sumo-deadlift', 'ex-clean-pull']),
-       'epaule': (['C25', 'C26', 'C33'], ['ex-squat-clean', 'ex-power-clean', 'ex-hang-power-clean', 'ex-clean-jerk', 'ex-power-clean-jerk']),
-       'arrache': (['C27', 'C28', 'C34'], ['ex-power-snatch', 'ex-squat-snatch']),
-       'jete': (['C29', 'C35'], ['ex-push-jerk', 'ex-split-jerk']),
-       'developpe': (['C30', 'C36'], ['ex-push-press', 'ex-strict-press'])}
+FAM = {'squat': (['C21', 'C22', 'C31', 'C37', 'C38'], ['ex-back-squat', 'ex-front-squat', 'ex-zercher-squat', 'ex-overhead-squat']),
+       'tirage': (['C23', 'C24', 'C32', 'C39', 'C40'], ['ex-deadlift', 'ex-sumo-deadlift', 'ex-clean-pull']),
+       'epaule': (['C25', 'C26', 'C33', 'C41', 'C42'], ['ex-squat-clean', 'ex-power-clean', 'ex-hang-power-clean', 'ex-clean-jerk', 'ex-power-clean-jerk']),
+       'arrache': (['C27', 'C28', 'C34', 'C43', 'C44'], ['ex-power-snatch', 'ex-squat-snatch']),
+       'jete': (['C29', 'C35', 'C45', 'C46', 'C47'], ['ex-push-jerk', 'ex-split-jerk']),
+       'developpe': (['C30', 'C36', 'C48', 'C49', 'C50'], ['ex-push-press', 'ex-strict-press'])}
 POOL = {i: pool for pool, ids in FAM.values() for i in ids}
 OLD = ['C%d' % i for i in range(1, 21)]
 NAMES = {'ex-back-squat': 'Back Squat', 'ex-front-squat': 'Front Squat', 'ex-zercher-squat': 'Zercher Squat', 'ex-overhead-squat': 'Overhead Squat',
@@ -175,15 +175,15 @@ with sync_playwright() as p:
         pg.click('#cycle-new-btn'); pg.wait_for_timeout(150)
         pg.locator('.new-cycle-row', has_text=re.compile('^Zercher Squat\\s*1RM')).first.click(); pg.wait_for_timeout(250)
         t = label_no(pg.inner_text('.cycles-drawn-card-tag'))
-        if t not in ['C22', 'C31']: bad.append(t)
+        if t not in ['C22', 'C31', 'C37', 'C38']: bad.append(t)
         pg.click('#cycles-drawn-cancel-btn'); pg.wait_for_timeout(150)
-    check(not bad, 'H6 Nouveau cycle sur un mouvement dont le cycle C21 vient d\'être remplacé : jamais C21 (C22 ou C31 seulement) %s' % bad)
+    check(not bad, 'H6 Nouveau cycle sur un mouvement dont le cycle C21 vient d\'être remplacé : jamais C21 (C22, C31, C37 ou C38) %s' % bad)
     out = pg.evaluate("""() => { const o = {a: new Set(), b: new Set(), c: new Set()}; for (let i = 0; i < 200; i++) {
         o.a.add(window.__t.tirerProchainCycle(null, [], undefined, 'ex-zercher-squat'));
         o.b.add(window.__t.tirerProchainCycle(null, [], undefined, 'ex-perso-zercher'));
         o.c.add(window.__t.tirerProchainCycle(null, [], undefined, 'ex-perso-autre')); }
       return {a: [...o.a].sort(), b: [...o.b].sort(), c: [...o.c].sort()}; }""")
-    check(set(out['a']) == {'C22', 'C31'}, 'H6 tirerProchainCycle direct pour Zercher avec C21 remplacé : C22 ou C31 %s' % out['a'])
+    check(set(out['a']) == {'C22', 'C31', 'C37', 'C38'}, 'H6 tirerProchainCycle direct pour Zercher avec C21 remplacé : C22, C31, C37 ou C38 %s' % out['a'])
     pg.context.close()
     perso = [{'id': 'ex-perso-zercher', 'name': 'Zercher Squat', 'category': 'Lifting', 'equipment': 'Barre', 'unit': 'kg', 'isCustom': True, 'oneRepMax': 90},
              {'id': 'ex-perso-autre', 'name': 'Mouvement perso', 'category': 'Lifting', 'equipment': 'Barre', 'unit': 'kg', 'isCustom': True, 'oneRepMax': 60}]
@@ -192,7 +192,7 @@ with sync_playwright() as p:
         o.b.add(window.__t.tirerProchainCycle(null, [], undefined, 'ex-perso-zercher'));
         o.c.add(window.__t.tirerProchainCycle(null, [], undefined, 'ex-perso-autre')); }
       return {b: [...o.b].sort(), c: [...o.c].sort()}; }""")
-    check(set(out['b']) == {'C21', 'C22', 'C31'}, 'H6 un "Zercher Squat" recréé avec un autre identifiant reste de la famille Squat %s' % out['b'])
+    check(set(out['b']) == {'C21', 'C22', 'C31', 'C37', 'C38'}, 'H6 un "Zercher Squat" recréé avec un autre identifiant reste de la famille Squat %s' % out['b'])
     check(all(x in OLD for x in out['c']) and len(out['c']) >= 15, 'H6 mouvement hors famille : C1 à C20 seulement (%d distincts)' % len(out['c']))
     pg.context.close()
 

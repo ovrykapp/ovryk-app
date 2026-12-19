@@ -1,8 +1,8 @@
-"""Cycles par famille C21 à C36 (v201 et v202).
-G1  tirage : un mouvement d'une famille ne tire que dans sa famille (Squat C21/C22/C31, Tirage C23/C24/C32, Épaulé C25/C26/C33,
-    Arraché C27/C28/C34, Jeté C29/C35, Développé C30/C36), jamais le cycle qui vient de finir ; un mouvement hors famille reste sur C1 à C20.
+"""Cycles par famille C21 à C50 (v201, v202 et v211).
+G1  tirage : un mouvement d'une famille ne tire que dans sa famille (5 par famille : Squat C21/C22/C31/C37/C38, Tirage C23/C24/C32/C39/C40, Épaulé C25/C26/C33/C41/C42,
+    Arraché C27/C28/C34/C43/C44, Jeté C29/C35/C45/C46/C47, Développé C30/C36/C48/C49/C50), jamais le cycle qui vient de finir ; un mouvement hors famille reste sur C1 à C20.
 G2  relances (redrawPendingCycle) : même règle.
-G3  "Choisir moi même" : les 36 cycles sont proposables.
+G3  "Choisir moi même" : les 50 cycles sont proposables.
 G4  séance sur un cycle par famille : la phase (pause, tempo, EMOM, tenue) est affichée dans l'écran de séance, séries et kg corrects.
 G5  semaine EMOM : le chrono de repos démarre à 60 s après une série validée.
 G6  Disques du jour avec C21 à C36 : charges = référence indépendante, % inchangés ; jamais au dessus de la cible à 85 % et plus.
@@ -14,14 +14,14 @@ from playwright.sync_api import sync_playwright
 F = workdir()
 EXPORT = sys.argv[2] if len(sys.argv) > 2 else 'backups/ovryk-export-2026-12-03.json'
 
-FAMILIES = {'squat': ('C21', 'C22', 'C31', ['ex-back-squat', 'ex-front-squat', 'ex-zercher-squat', 'ex-overhead-squat']),
-            'tirage': ('C23', 'C24', 'C32', ['ex-deadlift', 'ex-sumo-deadlift', 'ex-clean-pull']),
-            'epaule': ('C25', 'C26', 'C33', ['ex-squat-clean', 'ex-power-clean', 'ex-hang-power-clean', 'ex-clean-jerk', 'ex-power-clean-jerk']),
-            'arrache': ('C27', 'C28', 'C34', ['ex-power-snatch', 'ex-squat-snatch']),
-            'jete': ('C29', 'C35', None, ['ex-push-jerk', 'ex-split-jerk']),
-            'developpe': ('C30', 'C36', None, ['ex-push-press', 'ex-strict-press'])}
+FAMILIES = {'squat': (['C21', 'C22', 'C31', 'C37', 'C38'], ['ex-back-squat', 'ex-front-squat', 'ex-zercher-squat', 'ex-overhead-squat']),
+            'tirage': (['C23', 'C24', 'C32', 'C39', 'C40'], ['ex-deadlift', 'ex-sumo-deadlift', 'ex-clean-pull']),
+            'epaule': (['C25', 'C26', 'C33', 'C41', 'C42'], ['ex-squat-clean', 'ex-power-clean', 'ex-hang-power-clean', 'ex-clean-jerk', 'ex-power-clean-jerk']),
+            'arrache': (['C27', 'C28', 'C34', 'C43', 'C44'], ['ex-power-snatch', 'ex-squat-snatch']),
+            'jete': (['C29', 'C35', 'C45', 'C46', 'C47'], ['ex-push-jerk', 'ex-split-jerk']),
+            'developpe': (['C30', 'C36', 'C48', 'C49', 'C50'], ['ex-push-press', 'ex-strict-press'])}
 NEW20 = ['C%d' % i for i in range(1, 21)]
-ALL36 = ['C%d' % i for i in range(1, 37)]
+ALL50 = ['C%d' % i for i in range(1, 51)]
 
 def cyc(eid, cid, week, rm):
     c = copy.deepcopy(CYCLE); c.update({'exercise_id': eid, 'cycle_actif': cid, 'semaine_actuelle': week, 'one_rm_actuel': rm}); return c
@@ -62,15 +62,14 @@ with sync_playwright() as p:
     # ---- G1, G2 : tirage par famille
     d = dataset('cf', 1, 1)
     exs = []; fc = {}
-    for fam, (a, bb, c, ids) in FAMILIES.items():
+    for fam, (pool, ids) in FAMILIES.items():
         for i in ids:
             e = ex(i, i); e['oneRepMax'] = 100; exs.append(e)
     e = ex('ex-hors', 'Hors famille'); e['oneRepMax'] = 100; exs.append(e)
     d['exercises'] = exs; d['routines'] = []; d['sessions'] = []
     ctx, page, errors = fresh(b, d)
     bad = []; seen = {}
-    for fam, (a, bb, c, ids) in FAMILIES.items():
-        pool = [x for x in (a, bb, c) if x]
+    for fam, (pool, ids) in FAMILIES.items():
         for eid in ids[:2]:
             for src in pool + ['C5', 'A', '7']:
                 draws = page.evaluate("""([id, src]) => { const base = {exercise_id: id, cycle_actif: src, semaine_actuelle: 7, one_rm_actuel: 100, historique_1rm: [{date: '2026-08-01T10:00:00.000Z', valeur: 100}],
@@ -82,14 +81,14 @@ with sync_playwright() as p:
                 seen.setdefault(fam, set()).update(draws)
                 if not all(x in pool and x != src for x in draws): bad.append((eid, src, sorted(set(draws))))
     check(not bad, 'G1/G2 6 familles, 2 mouvements, chaque cycle de fin possible, 160 tirages et relances : toujours dans la famille, jamais le cycle fini %s' % bad[:2])
-    check(all(seen[f] == {x for x in FAMILIES[f][:3] if x} for f in FAMILIES), 'G1 chaque cycle de chaque famille est effectivement tiré %s' % {f: sorted(v) for f, v in seen.items()})
+    check(all(seen[f] == set(FAMILIES[f][0]) for f in FAMILIES), 'G1 chaque cycle de chaque famille est effectivement tiré %s' % {f: sorted(v) for f, v in seen.items()})
     hors = page.evaluate("""() => { const out = new Set(); for (let i = 0; i < 400; i++) { localStorage.setItem('ovryk.forceCycles', JSON.stringify({'ex-hors': {exercise_id: 'ex-hors', cycle_actif: 'C3', semaine_actuelle: 7, one_rm_actuel: 100, historique_1rm: [{date: '2026-08-01T10:00:00.000Z', valeur: 100}], historique_cycles: [], prochain_cycle: null, en_attente_de_validation: false, semaines_modifiees: {}, test_report_used: false, decalage_semaines: 0}}));
         out.add(OvrykDB.closeCycleAndDrawNext('ex-hors', 105).prochain_cycle); } return Array.from(out); }""")
     check(all(x in NEW20 and x != 'C3' for x in hors) and len(hors) >= 15, 'G1 mouvement hors famille : tirage dans C1 à C20 seulement (%d distincts)' % len(hors))
-    # famille à un seul cycle restant : jamais le cycle fini tant qu'un autre existe (Jeté : C29, C35)
+    # Jeté (5 cycles) : après C29, jamais C29 et toujours dans la famille
     j = page.evaluate("""() => { const out = new Set(); for (let i = 0; i < 100; i++) { localStorage.setItem('ovryk.forceCycles', JSON.stringify({'ex-push-jerk': {exercise_id: 'ex-push-jerk', cycle_actif: 'C29', semaine_actuelle: 7, one_rm_actuel: 100, historique_1rm: [{date: '2026-08-01T10:00:00.000Z', valeur: 100}], historique_cycles: [], prochain_cycle: null, en_attente_de_validation: false, semaines_modifiees: {}, test_report_used: false, decalage_semaines: 0}}));
         out.add(OvrykDB.closeCycleAndDrawNext('ex-push-jerk', 105).prochain_cycle); } return Array.from(out); }""")
-    check(j == ['C35'], 'G1 Jeté après C29 : toujours C35 (%s)' % j)
+    check(j and 'C29' not in j and set(j) <= set(FAMILIES['jete'][0]), 'G1 Jeté après C29 : jamais C29, toujours dans la famille (%s)' % j)
     check(not errors, 'G1 aucune erreur JS %s' % errors[:1]); ctx.close()
 
     # ---- G3 : liste "Choisir moi même"
@@ -97,15 +96,17 @@ with sync_playwright() as p:
     n_ids = page.evaluate("() => (OvrykDB.getForceCycle('ex-deadlift') || {}).cycle_actif")
     page.evaluate("""() => { const c = JSON.parse(localStorage.getItem('ovryk.forceCycles')); const x = c['ex-deadlift']; x.en_attente_de_validation = true; x.prochain_cycle = 'C23'; x.semaine_actuelle = 7; localStorage.setItem('ovryk.forceCycles', JSON.stringify(c)); }""")
     page.reload(); page.wait_for_timeout(600)
-    # le choix manuel passe par setPendingCycle : n'importe lequel des 36 est accepté
-    acc = page.evaluate("""(ids) => ids.filter(id => { OvrykDB.setPendingCycle('ex-deadlift', id); return OvrykDB.getForceCycle('ex-deadlift').prochain_cycle === id; })""", ALL36)
-    check(acc == ALL36, 'G3 choix manuel : les 36 cycles sont acceptés (%d)' % len(acc))
+    # le choix manuel passe par setPendingCycle : n'importe lequel des 50 est accepté
+    acc = page.evaluate("""(ids) => ids.filter(id => { OvrykDB.setPendingCycle('ex-deadlift', id); return OvrykDB.getForceCycle('ex-deadlift').prochain_cycle === id; })""", ALL50)
+    check(acc == ALL50, 'G3 choix manuel : les 50 cycles sont acceptés (%d)' % len(acc))
     check(not errors, 'G3 aucune erreur JS %s' % errors[:1]); ctx.close()
 
     # ---- G4, G5 : séance, phase affichée, chrono EMOM
     CASES = [('ex-back-squat', 'Back Squat', 110, 'C22', 1, 'tempo 3 s'), ('ex-deadlift', 'Deadlift', 130, 'C23', 3, 'pause 2 s sous les genoux'),
              ('ex-power-clean', 'Power Clean', 75, 'C33', 1, 'pause 2 s au dessus du genou'), ('ex-power-snatch', 'Power Snatch', 45, 'C34', 3, 'EMOM 8 min'),
-             ('ex-push-jerk', 'Push Jerk', 45, 'C35', 1, 'tenue 2 s'), ('ex-push-press', 'Push Press', 35, 'C30', 2, 'EMOM 8 min, 2 reps')]
+             ('ex-push-jerk', 'Push Jerk', 45, 'C35', 1, 'tenue 2 s'), ('ex-push-press', 'Push Press', 35, 'C30', 2, 'EMOM 8 min, 2 reps'),
+             ('ex-back-squat', 'Back Squat', 110, 'C37', 1, 'tempo 3 s'), ('ex-power-clean', 'Power Clean', 75, 'C41', 3, 'EMOM 6 min, 2 reps'),
+             ('ex-push-jerk', 'Push Jerk', 45, 'C45', 3, 'EMOM 8 min, 1 rep'), ('ex-strict-press', 'Strict Press', 55, 'C50', 2, 'EMOM 6 min, 3 reps')]
     for eid, name, rm, cid, week, frag in CASES:
         ctx, page, errors = fresh(b, data_for(eid, name, cid, week, rm)); start(page)
         s = live(page); sx = s['exercises'][0]
