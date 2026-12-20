@@ -36,6 +36,38 @@ L'avancement se suit dans dossier-lots/PLAN.md. État au 2026-10-18 : app en lig
 13. Bug trouvé hors du lot en cours : le noter dans dossier-lots/PLAN.md et continuer, sauf s'il casse des données existantes — alors s'arrêter et prévenir. (règle du 2026-10-10)
 14. Toute nouvelle écriture de routine dans l'éditeur doit partir d'une relecture de la routine au moment de l'écriture, ou appeler syncEditorRoutine après écriture. Sinon la copie partagée routineEditorLive devient périmée et écrase le nom ou les jours (défaut corrigé en v122). Les changements de jours seuls passent par updateRoutineWeekdays et ne touchent jamais updatedAt. (règle du 2026-10-10)
 
+## Workflow de livraison
+
+Règles fixes, valables pour tout lot sans qu'il soit besoin de les répéter. Elles complètent les règles ci-dessus.
+
+1. Une branche et une PR par lot. Jamais de travail direct sur main.
+2. Fusion : `gh pr merge N --merge`, jamais squash, jamais force push. Les tags `archive/charge-semaines` et `archive/secours-charge` restent.
+3. Fichiers ajoutés un par un avec `git add <fichier>`, jamais `git add -A` ni `git add .`.
+4. Version +1 à chaque livraison, identique dans `index.html` (APP_VERSION) et `sw.js` (CACHE_VERSION).
+5. Contrôles après chaque étape : `bash dossier-lots/tests/check.sh` (SYNTAX_OK, CYCLES_OK, SMOKE_OK) et `python3 dossier-lots/tests/undef.py` (UNDEF_OK). Avant d'ouvrir la PR : `./lancer-tests.sh` complet, au premier plan, avec les exports de Ruben passés en arguments (jamais écrits dans un fichier du dépôt). Une suite qui échoue pour une raison d'infrastructure (navigateur qui ne démarre pas) se relance en entier et se signale.
+6. Les résultats suivants sont exigés dans chaque rapport de lot : avant/après à 0 différence ; export du 03/12 identique à main (6 clés, C5 Deadlift en semaine 2 avec 1RM 130 et C6 Back Squat en semaine 2 avec 1RM 110 inchangés, 10 séances, 5 routines, 256 exercices) ; les 37 cycles gelés identiques à `outils/gel-cycles.json`.
+7. Le dépôt est public : aucun secret, aucun jeton, aucune clé privée, aucun chemin personnel ni nom de fichier d'export dans le diff. À vérifier par une recherche dans `git diff main` avant chaque push.
+8. Jamais de fusion sans le « go » de Ruben, donné après son propre export de test. Exception unique : la fusion automatique ci-dessous.
+9. Le Worker (notifications push) n'est jamais modifié sans donner à Ruben les commandes de redéploiement. Aucun `wrangler login` ni `wrangler deploy` lancé par Claude, aucun compte créé.
+10. Fusion automatique : pour un lot limité à l'affichage ou à la documentation, sans aucune donnée, aucun minuteur, aucun stockage, `/livrer` peut proposer la fusion quand tout est vert, mais seulement si la demande de Ruben contient les mots « fusion auto autorisée ». Les lots qui touchent aux données, au stockage, à l'import, à la restauration, aux sauvegardes, aux cycles, aux 1RM, aux séances ou aux minuteurs ne se fusionnent jamais sans le go de Ruben, même si ces mots sont présents.
+
+### Format fixe des rapports
+
+Court, dans cet ordre, sans liste de tout ce qui passe :
+
+1. **Décisions nécessaires** de Ruben (ou « aucune »).
+2. **Ce qui a changé**, en quelques lignes.
+3. **Écarts** par rapport à la demande ou au plan.
+4. **Non prouvé** : ce que les tests ne couvrent pas.
+5. **Tests manuels à faire sur iPhone**.
+
+Les contrôles qui passent tiennent en une ligne (« suite complète : N suites ok »). Un échec, lui, est détaillé. Le lien de la PR et la commande pour servir le site (`python3 -m http.server 8765` à la racine du dépôt) terminent le rapport.
+
+### Commandes
+
+* `/livrer` : contrôles standard puis rapport au format fixe, sans fusionner (fichier `.claude/commands/livrer.md`).
+* `/fusionner N` : fusion de la PR N après vérification, nettoyage des branches et contrôle de GitHub Pages (fichier `.claude/commands/fusionner.md`).
+
 ## Les 17 cycles
 
 * 17 cycles au total : les 12 génériques ('1' à '12') et les anciens A à E, affichés Cycle 13 à Cycle 17 (6 semaines, test inclus en semaine 6). Tous entrent dans le tirage, sans répéter le cycle qui vient de finir. L'affichage 13 à 17, l'extension de verifier-cycles.js à 17 cycles et le tirage parmi les 17 sont à faire au lot 07 (Activation et tirage des cycles), pas avant : les lots 02 et 03 n'y touchent pas.
