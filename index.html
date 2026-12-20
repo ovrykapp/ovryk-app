@@ -262,7 +262,7 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding: 20px max(20px, env(safe-area-inset-right, 0px)) calc(var(--nav-height) + var(--nav-margin) + 24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    padding: 20px max(20px, env(safe-area-inset-right, 0px)) calc(var(--nav-height) + var(--nav-margin) + 40px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
   }
   .view { display: none; }
   .view.view-active { display: block; animation: panel-fade-in 0.22s ease; }
@@ -2030,7 +2030,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    min-height: var(--header-height);
+    /* hauteur utile normale (44 px) sous l'encoche : 100 px fixes laissaient un grand vide sur les iPhone sans encoche */
+    min-height: calc(44px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
     border-bottom: 1px solid var(--divider);
   }
@@ -2902,7 +2903,7 @@
   ============================================================ */
   body.emom-active main,
   body.rest-timer-active:not(.rest-ring-visible) main {
-    padding-bottom: calc(var(--nav-height) + var(--nav-margin) + 24px + env(safe-area-inset-bottom, 0px) + 128px);
+    padding-bottom: calc(var(--nav-height) + var(--nav-margin) + 40px + env(safe-area-inset-bottom, 0px) + 128px);
   }
   .rest-timer-bar {
     position: fixed;
@@ -5338,7 +5339,8 @@
   .seance-topbar {
     background: transparent;
     border-bottom: 1px solid var(--glass-border-2);
-    padding: max(14px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px));
+    /* l'encoche est déjà réservée par body (padding-top) : ne pas la recompter ici */
+    padding: 14px max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px));
     font-family: var(--font-session);
   }
   .seance-topbar .seance-name {
@@ -5749,21 +5751,21 @@
     flex-direction: row;
     align-items: stretch;
     gap: 16px;
-    margin: 10px 0 0;
-    padding: 8px 14px;
+    margin: 8px 0 0;
+    padding: 6px 14px;
     border-radius: 18px;
   }
   .live-card .session-hint-row { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
   .live-card .session-hint-row:first-child { flex: 1 1 auto; }
-  .live-card .session-hint-row.is-best { flex: none; }
+  .live-card .session-hint-row.is-best { flex: none; align-self: flex-start; }
   .live-card .session-hint-label { font-size: 11px; letter-spacing: 0.1em; }
   .live-card .session-hint-value {
-    font-size: 16px;
-    line-height: 22px;
+    font-size: 15px;
+    line-height: 18px;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* toutes les séries, à la ligne entre deux séries (les espaces sont autour des points) */
+    white-space: normal;
+    overflow-wrap: break-word;
     text-align: left;
   }
   .live-card .haltero-sets-table { margin: 8px 0 8px; gap: 2px; }
@@ -23927,7 +23929,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v221';
+  var APP_VERSION = 'v222';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
