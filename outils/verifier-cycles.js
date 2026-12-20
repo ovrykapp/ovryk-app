@@ -18,7 +18,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { FORCE_CYCLES, GENERIC_CYCLE_IDS, CYCLE_LETTERS, NEW_CYCLE_IDS, FAMILY_CYCLE_IDS, CYCLE_FAMILIES, CYCLE_META, CYCLE_NAMES, RAMP_CYCLE_IDS, getCycleWeekAt, computeWeightFromPercent, shiftCycleSessionSets } = require('./extraire-cycles.js')();
+const { INTERVAL_WEEKS, describeIntervalWeek, FORCE_CYCLES, GENERIC_CYCLE_IDS, CYCLE_LETTERS, NEW_CYCLE_IDS, FAMILY_CYCLE_IDS, CYCLE_FAMILIES, CYCLE_META, CYCLE_NAMES, RAMP_CYCLE_IDS, getCycleWeekAt, computeWeightFromPercent, shiftCycleSessionSets } = require('./extraire-cycles.js')();
 const ANCIENS = GENERIC_CYCLE_IDS.concat(CYCLE_LETTERS);
 const TYPES = ['Volume', 'Technique', 'Mixte', 'Intensité'];
 let erreurs = 0;
@@ -272,6 +272,36 @@ function seriesSeance(rm, kgs, faites) {
   controle(getCycleWeekAt(bas, 2).sets.every(function (s) { return computeWeightFromPercent(40, s.percent) >= 20; }), 'ajustement : plancher 20 kg (C1, 1RM 40 kg, -30 points)');
   const c16 = { cycle_actif: 'C16', one_rm_actuel: 100, semaines_modifiees: {}, ajustement_pct: 5, ajustement_depuis_semaine: 1 };
   controle(getCycleWeekAt(c16, 1).sets.filter(function (s) { return s.warmup; }).every(function (s) { return s.percent === 60; }), 'ajustement : échauffement C16 intact');
+})();
+
+/* lot EMOM : table INTERVAL_WEEKS (départs fixes). Chaque semaine chronométrée a son entrée, avec un intervalle égal
+   à son repos, sauf '4' S4 (10x3, repos de 30 s : pas un départ fixe). Les semaines à bloc d'échauffement (C16) ont
+   leur entrée "echauffement" et des séries warmup. Aucune entrée ne vise une semaine qui n'existe pas ou qui n'est pas
+   concernée, et le texte affiché est calculé sans lire la phase. */
+(function () {
+  const SANS_ENTREE = { '4': [4] };
+  let ok = true;
+  Object.keys(FORCE_CYCLES).forEach(function (id) {
+    FORCE_CYCLES[id].forEach(function (w) {
+      const info = (INTERVAL_WEEKS[id] || {})[w.week];
+      const exempte = (SANS_ENTREE[id] || []).indexOf(w.week) !== -1;
+      const aBlocEchauffement = w.sets.some(function (s) { return s.warmup; }) && /^(Allégée )?EMOM/.test(w.phase);
+      if (w.timed && !exempte) {
+        if (!info) { console.log('ERREUR intervalles : ' + id + ' S' + w.week + ' chronométrée sans entrée'); erreurs++; ok = false; }
+        else if (info.secondes !== w.restSeconds) { console.log('ERREUR intervalles : ' + id + ' S' + w.week + ' intervalle ' + info.secondes + ' s au lieu de ' + w.restSeconds); erreurs++; ok = false; }
+        else if (info.echauffement) { console.log('ERREUR intervalles : ' + id + ' S' + w.week + ' marquée échauffement mais chronométrée'); erreurs++; ok = false; }
+      } else if (aBlocEchauffement) {
+        if (!info || !info.echauffement || info.secondes !== 60) { console.log('ERREUR intervalles : ' + id + ' S' + w.week + ' bloc EMOM d\'échauffement sans entrée à 60 s'); erreurs++; ok = false; }
+      } else if (info) { console.log('ERREUR intervalles : ' + id + ' S' + w.week + ' a une entrée sans être chronométrée ni avoir de bloc d\'échauffement'); erreurs++; ok = false; }
+    });
+  });
+  Object.keys(INTERVAL_WEEKS).forEach(function (id) {
+    Object.keys(INTERVAL_WEEKS[id]).forEach(function (n) {
+      if (!FORCE_CYCLES[id] || !FORCE_CYCLES[id][Number(n) - 1]) { console.log('ERREUR intervalles : entrée ' + id + ' S' + n + ' sans semaine'); erreurs++; ok = false; }
+      else if (!describeIntervalWeek(id, FORCE_CYCLES[id][Number(n) - 1])) { console.log('ERREUR intervalles : ' + id + ' S' + n + ' sans texte'); erreurs++; ok = false; }
+    });
+  });
+  if (ok) console.log('ok     intervalles : ' + Object.keys(INTERVAL_WEEKS).reduce(function (a, id) { return a + Object.keys(INTERVAL_WEEKS[id]).length; }, 0) + ' semaines à départ fixe, table cohérente avec les gabarits');
 })();
 
 console.log(erreurs ? '\n' + erreurs + ' cycle(s) à corriger' : '\nTous les cycles sont valides');

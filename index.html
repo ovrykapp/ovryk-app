@@ -5735,6 +5735,7 @@
   .live-card .live-session-kicker, .live-card .live-session-kicker.is-cycle { font-size: 16px; }
   .live-card .live-session-remove-btn { width: 38px; height: 38px; border-radius: 12px; font-size: 20px; }
   .live-card .live-cycle-reminder { margin: 6px 0 0; font-size: 15px; line-height: 20px; }
+  .live-emom-note { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: var(--text-2); }
   /* indices : « Dernière fois » et « Meilleur » côte à côte, une seule ligne de contenu */
   .live-card .session-hints {
     flex-direction: row;
@@ -7825,6 +7826,13 @@
     'C31', 'C32', 'C33', 'C34', 'C35', 'C36', 'C37', 'C38', 'C39', 'C40', 'C41', 'C42', 'C43', 'C44',
     'C45', 'C46', 'C47', 'C48', 'C49', 'C50'];
   var CYCLE_FAMILY_KEYS = ['squat', 'tirage', 'epaule', 'arrache', 'jete', 'developpe'];
+  /* mouvements techniques (même liste que outils/verifier-cycles.js) */
+  var TECHNICAL_CYCLE_FAMILY_KEYS = ['epaule', 'arrache', 'jete'];
+  /* C14 (escalier EMOM jusqu'à 90 %) n'est jamais proposé sur un mouvement
+     technique. Le tirage automatique ne peut déjà pas l'y amener (un mouvement
+     d'une famille ne tire que dans les cycles de sa famille) ; reste le choix à
+     la main, filtré ici. Les chiffres de C14 (cycle figé) ne changent pas. */
+  var CYCLES_EXCLUDED_FOR_TECHNICAL = ['C14'];
   /* FAMILLES DE CYCLES : quel gabarit de cycle (C21 à C50) s'applique à quel mouvement.
      Elles sont VOLONTAIREMENT différentes de MOVEMENT_FAMILIES (plus bas), qui
      sert au tirage du mouvement suivant. Ne pas les fusionner ni les aligner :
@@ -8422,6 +8430,58 @@
       s.percent1rm = Math.round(shifted / oneRM * 10000) / 100;
     });
     return true;
+  }
+
+  /* LOT EMOM : semaines à départ fixe (une série toutes les N secondes). Table
+     EXPLICITE par cycle et par semaine : l'intervalle n'est jamais lu dans le
+     texte de la phase. Les gabarits (FORCE_CYCLES) ne changent pas : cette table
+     est à côté, en code, jamais dans les données de l'utilisateur.
+     secondes : intervalle entre deux départs. echauffement : seul le bloc de
+     séries d'échauffement (warmup) est à départ fixe, les séries de travail
+     gardent leur repos (C16). Contrôlée par outils/verifier-cycles.js : chaque
+     semaine chronométrée a son entrée (sauf '4' S4, 10x3 avec 30 s de repos,
+     qui n'est pas un départ fixe), avec un intervalle égal à restSeconds. */
+  var INTERVAL_WEEKS = {
+    '3': { 4: { secondes: 60 } },
+    '9': { 5: { secondes: 60 } },
+    C3: { 1: { secondes: 60 }, 2: { secondes: 60 }, 3: { secondes: 60 }, 4: { secondes: 60 }, 5: { secondes: 60 }, 6: { secondes: 60 } },
+    C7: { 1: { secondes: 90 }, 2: { secondes: 90 }, 3: { secondes: 90 }, 4: { secondes: 90 }, 5: { secondes: 90 }, 6: { secondes: 90 } },
+    C14: { 1: { secondes: 60 }, 2: { secondes: 60 }, 3: { secondes: 60 }, 4: { secondes: 60 }, 5: { secondes: 60 }, 6: { secondes: 60 }, 7: { secondes: 60 } },
+    C16: { 1: { secondes: 60, echauffement: true }, 2: { secondes: 60, echauffement: true }, 3: { secondes: 60, echauffement: true }, 4: { secondes: 60, echauffement: true },
+      5: { secondes: 60, echauffement: true }, 6: { secondes: 60, echauffement: true }, 7: { secondes: 60, echauffement: true } },
+    C17: { 1: { secondes: 120 }, 2: { secondes: 120 }, 3: { secondes: 120 }, 4: { secondes: 120 }, 5: { secondes: 120 }, 6: { secondes: 120 }, 7: { secondes: 120 } },
+    C25: { 3: { secondes: 60 } },
+    C28: { 4: { secondes: 60 } },
+    C30: { 2: { secondes: 60 } },
+    C34: { 3: { secondes: 60 } },
+    C41: { 3: { secondes: 60 } },
+    C45: { 3: { secondes: 60 } },
+    C50: { 2: { secondes: 60 } }
+  };
+
+  function getIntervalInfo(cycleId, weekNumber) {
+    var byWeek = INTERVAL_WEEKS[cycleId];
+    return (byWeek && byWeek[weekNumber]) || null;
+  }
+
+  /* texte clair d'une semaine à départ fixe, calculé à partir des séries et de
+     l'intervalle de la table ; null si la semaine n'en a pas. */
+  function describeIntervalWeek(cycleId, week) {
+    var info = week ? getIntervalInfo(cycleId, week.week) : null;
+    if (!info) return null;
+    var sets = info.echauffement ? week.sets.filter(function (s) { return s.warmup; }) : week.sets;
+    if (!sets.length) return null;
+    var reps = sets.map(function (s) { return s.reps; });
+    var sameReps = reps.every(function (r) { return r === reps[0]; });
+    var repsText = sameReps ? reps[0] + (reps[0] > 1 ? ' reps' : ' rep') : reps.join(', ') + ' reps';
+    var sec = info.secondes;
+    var every = sec === 60 ? 'toutes les minutes' : (sec % 60 === 0 ? 'toutes les ' + (sec / 60) + ' min' : 'toutes les ' + sec + ' s');
+    var total = sets.length * sec;
+    var totalText = Math.floor(total / 60) + ' min' + (total % 60 ? ' ' + (total % 60) : '');
+    var percents = sets.map(function (s) { return s.percent; });
+    var rising = percents.some(function (pc) { return pc !== percents[0]; });
+    var prefix = info.echauffement ? 'Bloc EMOM d\'échauffement' : (sec === 60 ? 'EMOM' : 'Départ fixe');
+    return prefix + ' : ' + repsText + ' ' + every + ' pendant ' + totalText + (rising ? ', charge croissante' : '');
   }
 
   function cycleLength(cycleKey) {
@@ -9684,6 +9744,14 @@
   var restPickerConfirmCallback = null;
   var restPickerScrollRaf = null;
 
+  /* ligne « repos » d'une semaine de cycle (programme, détail du cycle). Une
+     semaine à départ fixe dit ce qu'il faut faire plutôt que « Chronométrée ». */
+  function programmeRestLabel(cycleId, week) {
+    var emom = describeIntervalWeek(cycleId, week);
+    if (emom) return week.timed ? emom : emom + ' · puis repos ' + formatRestPickerLabel(week.restSeconds);
+    return week.timed ? 'Chronométrée' : ('Repos ' + formatRestPickerLabel(week.restSeconds));
+  }
+
   function formatRestPickerLabel(totalSeconds) {
     var m = Math.floor(totalSeconds / 60);
     var s = totalSeconds % 60;
@@ -9865,7 +9933,7 @@
     persistActiveSession();
     closeFailSheet();
 
-    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90);
+    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90, restLabelForSet(sex, set));
     advanceAfterSetValidated(sex);
     renderSeanceActiveView();
   });
@@ -10719,7 +10787,7 @@
 
       var restLine = document.createElement('div');
       restLine.className = 'cycle-rest-line mono';
-      restLine.textContent = week.timed ? 'Chronométrée' : ('Repos ' + formatRestPickerLabel(week.restSeconds));
+      restLine.textContent = programmeRestLabel(cycle.cycle_actif, week);
       block.appendChild(restLine);
 
       var setsWrap = document.createElement('div');
@@ -12146,7 +12214,9 @@
     var chooseList = document.createElement('div');
     chooseList.className = 'exercise-list';
     chooseList.hidden = true;
+    var technicalMovement = TECHNICAL_CYCLE_FAMILY_KEYS.indexOf(getCycleFamilyKey(exerciseId)) !== -1;
     NEW_CYCLE_IDS.concat(FAMILY_CYCLE_IDS).forEach(function (cycleId) {
+      if (technicalMovement && CYCLES_EXCLUDED_FOR_TECHNICAL.indexOf(cycleId) !== -1) return;
       var row = document.createElement('button');
       row.type = 'button';
       row.className = 'picker-row';
@@ -14866,7 +14936,7 @@
 
     var restLine = document.createElement('div');
     restLine.className = 'cycle-rest-line mono';
-    restLine.textContent = weekPrescription.timed ? 'Chronométrée' : ('Repos ' + formatRestPickerLabel(weekPrescription.restSeconds));
+    restLine.textContent = programmeRestLabel(cycle.cycle_actif, weekPrescription);
     wrap.appendChild(restLine);
 
     var setsWrap = document.createElement('div');
@@ -16486,6 +16556,18 @@
         reminder.className = 'live-cycle-reminder mono';
         reminder.textContent = sex.cycleIdUsed + ', S' + sex.cycleWeekUsed + ' : ' + cycleWeeks[sex.cycleWeekUsed - 1].phase;
         body.appendChild(reminder);
+        /* lot EMOM : semaine à départ fixe, dite clairement, et ce que fait le décompte */
+        var emomText = describeIntervalWeek(sex.cycleIdUsed, cycleWeeks[sex.cycleWeekUsed - 1]);
+        if (emomText) {
+          var emomLine = document.createElement('p');
+          emomLine.className = 'live-cycle-reminder live-emom-line mono';
+          emomLine.textContent = emomText;
+          body.appendChild(emomLine);
+          var emomNote = document.createElement('p');
+          emomNote.className = 'live-emom-note';
+          emomNote.textContent = 'Le décompte part à la validation de chaque série : pour tenir la minute pile, lance la série suivante à l\'heure, pas à la fin du décompte.';
+          body.appendChild(emomNote);
+        }
       }
       /* livraison 5 : avis R12 dans l'en-tête de la carte, sous le
          compteur de séries (avant : dans le corps haltérophilie). */
@@ -16712,6 +16794,15 @@
      repResults, failRep et failCause à null (valeurs par défaut du
      modèle), repsDone gardé comme valeur de départ du compteur. Pas de
      repos ni d'avance à la dé-validation. Séries à venir : cercle inactif. */
+  /* lot EMOM : pendant une semaine à départ fixe (ou son bloc d'échauffement),
+     le décompte qui suit une série est « Prochaine série », pas un repos. */
+  function restLabelForSet(sex, set) {
+    var info = sex && sex.cycleIdUsed ? getIntervalInfo(sex.cycleIdUsed, sex.cycleWeekUsed) : null;
+    if (!info) return 'Repos';
+    if (info.echauffement && !(set && set.warmup)) return 'Repos';
+    return 'Prochaine série';
+  }
+
   function validateHalteroSet(sex, set) {
     if (isHalteroCounterMode(set)) {
       var target = set.reps || 0;
@@ -16728,7 +16819,7 @@
     freezeSetKg(sex, set);
     set.done = true;
     persistActiveSession();
-    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90);
+    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90, restLabelForSet(sex, set));
     advanceAfterSetValidated(sex);
     renderSeanceActiveView();
   }
@@ -17962,6 +18053,7 @@
   var restTimerTotalSeconds = 0;
   var restTimerAudioCtx = null;
   var restTimerExerciseName = '';
+  var restTimerLabel = 'Repos';   /* lot EMOM : « Prochaine série » pendant une semaine à départ fixe, sinon « Repos » */
   var restTimerFinishTimeoutId = null;
 
   /* ---- push, lot 2 : alerte écran verrouillé ----
@@ -18344,10 +18436,13 @@
   var REST_TIMER_MAX_SECONDS = 3600;
   function saveRestTimerState() {
     try {
-      localStorage.setItem(REST_TIMER_KEY, JSON.stringify({
+      var state = {
         nom: restTimerExerciseName, total: restTimerTotalSeconds, finLe: restTimerEndAt,
         seanceId: activeSession ? activeSession.id : null
-      }));
+      };
+      /* lot EMOM : champ optionnel, écrit seulement quand le libellé n'est pas « Repos » */
+      if (restTimerLabel !== 'Repos') state.libelle = restTimerLabel;
+      localStorage.setItem(REST_TIMER_KEY, JSON.stringify(state));
     } catch (err) { /* stockage plein ou indisponible : le minuteur en mémoire continue */ }
   }
   function clearRestTimerState() {
@@ -18536,7 +18631,7 @@
 
   function stopRestTimer() { hideRestTimer(); }
 
-  function startRestTimer(exerciseName, seconds) {
+  function startRestTimer(exerciseName, seconds, label) {
     stopRestTimer();
     if (!seconds || seconds <= 0) return;
     ensureRestTimerAudio();
@@ -18547,7 +18642,8 @@
       try { Notification.requestPermission(); } catch (err) { /* ignore */ }
     }
     restTimerExerciseName = exerciseName;
-    restTimerNameEl.textContent = 'Repos · ' + exerciseName;
+    restTimerLabel = label || 'Repos';
+    restTimerNameEl.textContent = restTimerLabel + ' · ' + exerciseName;
     restTimerTotalSeconds = seconds;
     restTimerEndAt = Date.now() + seconds * 1000;
     saveRestTimerState();
@@ -18587,7 +18683,8 @@
     if (!activeSession || (st.seanceId && st.seanceId !== activeSession.id)) { clearRestTimerState(); restPushCancelStale(st.finLe); return; }
     if (st.finLe - Date.now() <= 0) { clearRestTimerState(); return; }
     restTimerExerciseName = st.nom;
-    restTimerNameEl.textContent = 'Repos · ' + st.nom;
+    restTimerLabel = (typeof st.libelle === 'string' && st.libelle.length > 0 && st.libelle.length <= 30) ? st.libelle : 'Repos';
+    restTimerNameEl.textContent = restTimerLabel + ' · ' + st.nom;
     restTimerTotalSeconds = st.total;
     restTimerEndAt = st.finLe;
     restTimerBarEl.hidden = false;
@@ -23615,7 +23712,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v219';
+  var APP_VERSION = 'v220';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
