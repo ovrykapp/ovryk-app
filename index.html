@@ -18765,7 +18765,7 @@
     tickRestTimer();
   }
   /* ---------- minuteur EMOM (lot EMOM, livraison 2) ----------
-     ovryk.emom : état TEMPORAIRE {seanceId, nom, secondes, minutes, debutLe}.
+     ovryk.emom : état TEMPORAIRE {seanceId, nom, secondes, minutes, debutLe} (debutLe est dans 10 s au toucher : préparation).
      debutLe est un horodatage absolu : minute en cours et temps restant se
      déduisent toujours de l'heure. Jamais exporté, importé ni restauré,
      absent de DB_KEYS ; supprimé à l'arrêt, à la fin, à la fin ou l'abandon
@@ -18774,6 +18774,8 @@
      plan n'est pas garanti sur iPhone). Un seul minuteur actif : lancer
      l'EMOM arrête le repos, et le repos automatique est ignoré pendant l'EMOM. */
   var EMOM_KEY = 'ovryk.emom';
+  var EMOM_PREP_SECONDS = 10;   /* préparation avant le premier départ ; debutLe est fixé à la fin de la préparation */
+  var emomPhase = 'run';        /* 'prep' tant que l'heure est avant debutLe */
   var emomState = null;
   var emomIntervalId = null;
   var emomLastIndex = -1;
@@ -18781,6 +18783,7 @@
   var emomNameEl = document.getElementById('emom-name');
   var emomTimeEl = document.getElementById('emom-time');
   var emomFillEl = document.getElementById('emom-fill');
+  var emomStopEl = document.getElementById('emom-stop');
 
   function emomRunning() { return emomState !== null; }
 
@@ -18810,6 +18813,14 @@
     var st = emomState;
     var len = st.secondes * 1000, total = len * st.minutes;
     var elapsed = now - st.debutLe;
+    if (elapsed < 0) {   /* préparation : décompte jusqu'au premier départ, sans signal */
+      emomNameEl.textContent = 'EMOM · ' + st.nom + ' · préparation';
+      emomTimeEl.textContent = formatRestTime(Math.ceil(-elapsed / 1000));
+      emomFillEl.style.width = (Math.max(0, Math.min(1, -elapsed / (EMOM_PREP_SECONDS * 1000))) * 100) + '%';
+      emomStopEl.textContent = 'Annuler';
+      return { idx: 0, over: false, prep: true };
+    }
+    emomStopEl.textContent = 'Arrêter';
     var idx = Math.min(st.minutes - 1, Math.max(0, Math.floor(elapsed / len)));
     var toNext = Math.max(0, (st.debutLe + (idx + 1) * len - now) / 1000);
     emomNameEl.textContent = 'EMOM · ' + st.nom + ' · départ ' + (idx + 1) + ' / ' + st.minutes;
@@ -18823,6 +18834,13 @@
     var now = Date.now();
     var r = renderEmomBar(now);
     if (r.over) { finishEmom(); return; }
+    if (r.prep) { emomPhase = 'prep'; return; }
+    if (emomPhase === 'prep') {   /* fin de la préparation : signal de départ (pas s'il est déjà loin derrière nous) */
+      emomPhase = 'run';
+      emomLastIndex = 0;
+      if (now - emomState.debutLe < 2000) playEmomSignal(false);
+      return;
+    }
     if (r.idx !== emomLastIndex) {
       var fresh = emomLastIndex !== -1 && now - (emomState.debutLe + r.idx * emomState.secondes * 1000) < 2000;   /* retour d'arrière plan : pas de signal en retard */
       emomLastIndex = r.idx;
@@ -18841,6 +18859,7 @@
     if (emomIntervalId) { clearInterval(emomIntervalId); emomIntervalId = null; }
     emomState = null;
     emomLastIndex = -1;
+    emomPhase = 'run';
     emomClearStorage();
     emomBarEl.hidden = true;
     emomBarEl.classList.remove('is-flash');
@@ -18865,12 +18884,12 @@
     stopRestTimer();   /* un seul minuteur actif */
     stopEmom();
     ensureRestTimerAudio();   /* geste de l'utilisateur : le son est autorisé */
-    emomState = { seanceId: activeSession.id, nom: sex.exerciseName, secondes: plan.secondes, minutes: plan.nombre, debutLe: Date.now() };
+    emomState = { seanceId: activeSession.id, nom: sex.exerciseName, secondes: plan.secondes, minutes: plan.nombre, debutLe: Date.now() + EMOM_PREP_SECONDS * 1000 };
     emomWrite();
     emomLastIndex = 0;
+    emomPhase = 'prep';
     showEmomBar();
-    renderEmomBar(Date.now());
-    playEmomSignal(false);
+    renderEmomBar(Date.now());   /* aucun signal au toucher : le signal de départ sonne à la fin de la préparation */
   }
 
   function readEmomState() {
@@ -18881,7 +18900,7 @@
     try { st = JSON.parse(raw); } catch (err) { st = null; }
     var ok = st && typeof st === 'object' && !Array.isArray(st) && typeof st.nom === 'string' && st.nom.length <= 120 &&
       typeof st.seanceId === 'string' && typeof st.debutLe === 'number' && isFinite(st.debutLe) && st.debutLe > 0 &&
-      st.debutLe <= Date.now() + 5000 &&
+      st.debutLe <= Date.now() + (EMOM_PREP_SECONDS + 5) * 1000 &&
       typeof st.secondes === 'number' && st.secondes >= 30 && st.secondes <= 300 && Math.floor(st.secondes) === st.secondes &&
       typeof st.minutes === 'number' && st.minutes >= 1 && st.minutes <= 30 && Math.floor(st.minutes) === st.minutes;
     if (!ok) { emomClearStorage(); return null; }
@@ -18897,7 +18916,8 @@
     if (Date.now() - st.debutLe >= st.secondes * st.minutes * 1000) { emomClearStorage(); return; }
     stopRestTimer();
     emomState = st;
-    emomLastIndex = Math.floor((Date.now() - st.debutLe) / (st.secondes * 1000));
+    emomLastIndex = Math.max(0, Math.floor((Date.now() - st.debutLe) / (st.secondes * 1000)));
+    emomPhase = Date.now() < st.debutLe ? 'prep' : 'run';
     showEmomBar();
     renderEmomBar(Date.now());
     document.addEventListener('pointerdown', ensureRestTimerAudio, { once: true });

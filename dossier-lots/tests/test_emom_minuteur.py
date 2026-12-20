@@ -57,15 +57,25 @@ with sync_playwright() as p:
     check(bar_visible(pg), 'barre EMOM affichée')
     check(k and set(k) == {'seanceId', 'nom', 'secondes', 'minutes', 'debutLe'} and k['secondes'] == 60 and k['minutes'] == 6 and k['seanceId'] == 's1', 'clé ovryk.emom : forme attendue (%s)' % k)
     check(others(pg) == before, 'aucune autre clé touchée au démarrage')
-    check(alerts(pg) >= 1, 'signal (vibration) au départ')
+    check(alerts(pg) == 0, 'aucun signal au toucher du bouton')
     txt = pg.inner_text('#emom-name').lower()
-    check('départ 1 / 6' in txt and 'snatch' in txt, 'minute en cours affichée (%s)' % txt)
+    check('préparation' in txt and 'snatch' in txt, 'état préparation affiché (%s)' % txt)
     t0 = pg.inner_text('#emom-time')
-    check(t0 in ('1:00', '0:59'), 'compte à rebours jusqu\'au prochain départ (%s)' % t0)
+    check(t0 in ('0:10', '0:09'), 'décompte de préparation de 10 s (%s)' % t0)
+    check(pg.inner_text('#emom-stop').lower() == 'annuler', 'bouton « Annuler » pendant la préparation')
+    now0 = pg.evaluate("() => Date.now()")
+    check(8000 < k['debutLe'] - now0 <= 10000, 'debutLe fixé à la fin de la préparation (+%d ms)' % (k['debutLe'] - now0))
+    # fin de la préparation : signal de départ, premier départ
+    pg.evaluate("() => { window.__off = 10300; }"); pg.wait_for_timeout(600)
+    check(alerts(pg) == 1, 'signal de départ à la fin des 10 s')
+    txt = pg.inner_text('#emom-name').lower()
+    check('départ 1 / 6' in txt and 'préparation' not in txt, 'premier départ affiché (%s)' % txt)
+    check(pg.inner_text('#emom-stop').lower() == 'arrêter', 'bouton « Arrêter » une fois lancé')
+    t1 = pg.inner_text('#emom-time'); check(t1 in ('1:00', '0:59', '0:58'), 'compte à rebours jusqu\'au prochain départ (%s)' % t1)
 
     # --- passage de minute : signal visuel et sonore ---
     a0 = alerts(pg)
-    pg.evaluate("() => { window.__off = 60400; }"); pg.wait_for_timeout(600)
+    pg.evaluate("() => { window.__off = 70400; }"); pg.wait_for_timeout(600)
     check('départ 2 / 6' in pg.inner_text('#emom-name').lower(), 'passage au départ 2')
     check(alerts(pg) == a0 + 1, 'un signal au changement de minute')
     # grand saut (retour d'arrière plan) : affichage rattrapé, pas de signal en retard
@@ -75,7 +85,7 @@ with sync_playwright() as p:
 
     # --- fin ---
     a2 = alerts(pg)
-    pg.evaluate("() => { window.__off = 361000; }"); pg.wait_for_timeout(600)
+    pg.evaluate("() => { window.__off = 371000; }"); pg.wait_for_timeout(600)
     check(not pg.evaluate("() => window.__t.emomRunning()") and emom_key(pg) is None, 'fin : état et clé supprimés')
     check(alerts(pg) == a2 + 1, 'signal de fin')
     pg.wait_for_timeout(2800)
@@ -92,6 +102,14 @@ with sync_playwright() as p:
     pg.evaluate("() => { window.__t.stopEmom(); window.__t.startRestAfterSet({exerciseName: 'Snatch', restSeconds: 60, cycleIdUsed: 'C41', cycleWeekUsed: 3}, {reps: 2}); }"); pg.wait_for_timeout(200)
     check(rest_visible(pg) and not bar_visible(pg), 'après l\'arrêt de l\'EMOM, le repos automatique revient')
     pg.evaluate("() => window.__t.stopRestTimer()")
+
+    # --- annuler pendant la préparation : rien ne sonne ensuite ---
+    pg.evaluate("(s) => window.__t.startEmom(s)", SEX); pg.wait_for_timeout(200)
+    a4 = alerts(pg)
+    pg.evaluate("() => document.getElementById('emom-stop').click()"); pg.wait_for_timeout(200)
+    pg.evaluate("() => { window.__off = 12000; }"); pg.wait_for_timeout(600)
+    check(not bar_visible(pg) and emom_key(pg) is None and alerts(pg) == a4, 'Annuler pendant la préparation : barre et clé supprimées, aucun signal ensuite')
+    pg.evaluate("() => { window.__off = 0; }")
 
     # --- Arrêter ---
     pg.evaluate("(s) => window.__t.startEmom(s)", SEX); pg.wait_for_timeout(200)
@@ -114,6 +132,14 @@ with sync_playwright() as p:
     pg.evaluate("([s]) => { window.__t.setActive({id: 's1'}); localStorage.setItem('ovryk.emom', JSON.stringify(s)); window.__t.resume(); }", [good]); pg.wait_for_timeout(200)
     check('départ 3 / 6' in pg.inner_text('#emom-name').lower(), 'reprise à 2 min 30 : départ 3 / 6')
     pg.evaluate("() => window.__t.stopEmom()")
+    # reprise pendant la préparation : préparation reprise, pas de signal à la reprise, signal à la fin des 10 s
+    prep = dict(good, debutLe=now + 6000)
+    a5 = alerts(pg)
+    pg.evaluate("([s]) => { window.__t.setActive({id: 's1'}); localStorage.setItem('ovryk.emom', JSON.stringify(s)); window.__t.resume(); }", [prep]); pg.wait_for_timeout(300)
+    check('préparation' in pg.inner_text('#emom-name').lower() and alerts(pg) == a5, 'reprise pendant la préparation : préparation reprise, sans signal')
+    pg.evaluate("() => { window.__off = 6300; }"); pg.wait_for_timeout(600)
+    check(alerts(pg) == a5 + 1 and 'départ 1 / 6' in pg.inner_text('#emom-name').lower(), 'reprise : le signal de départ sonne à la fin de la préparation')
+    pg.evaluate("() => { window.__t.stopEmom(); window.__off = 0; }")
     bads = {'terminé': dict(good, debutLe=now - 400000), 'autre séance': good, 'nom invalide': dict(good, nom=5), 'secondes trop courtes': dict(good, secondes=5),
             'trop de minutes': dict(good, minutes=99), 'départ dans le futur': dict(good, debutLe=now + 600000), 'JSON abîmé': '{oups', 'tableau': '[]'}
     for name, st in bads.items():
@@ -157,6 +183,7 @@ with sync_playwright() as p:
     btn.click(); q.wait_for_timeout(500)
     check(q.is_visible('#emom-bar') and emom_key(q) is not None, 'bouton : barre EMOM visible et clé écrite')
     check(q.evaluate("() => { const r = document.getElementById('emom-bar').getBoundingClientRect(); return r.bottom <= window.innerHeight && r.height > 20; }"), 'barre EMOM dans l\'écran')
+    check('préparation' in q.inner_text('#emom-name').lower(), 'bouton : la barre démarre en préparation')
     check(btn.is_disabled() and 'en cours' in btn.inner_text().lower(), 'bouton : devient « EMOM en cours »')
     q.evaluate("() => { const m = document.querySelector('main'); const row = document.querySelector('.live-card.is-open .haltero-set-row.is-current, .live-card.is-open .muscu-set-row.is-current'); if (row) { const d = document.querySelector('.bottom-nav').getBoundingClientRect().top; const r = row.getBoundingClientRect(); const bar = document.getElementById('emom-bar').getBoundingClientRect(); if (r.bottom > bar.top - 8) m.scrollTop += r.bottom - (bar.top - 8); } }"); q.wait_for_timeout(150)
     q.evaluate("() => document.querySelector('.live-card.is-open button.live-set-circle.is-current').click()"); q.wait_for_timeout(600)
@@ -164,6 +191,7 @@ with sync_playwright() as p:
     check(q.is_visible('#emom-bar'), 'la barre EMOM reste affichée après validation')
     k0 = emom_key(q)
     q.reload(); q.wait_for_timeout(900)
+    check('préparation' in q.inner_text('#emom-name').lower(), 'rechargement pendant la préparation : préparation reprise')
     k1 = emom_key(q)
     check(k1 is not None and k1['debutLe'] == k0['debutLe'], 'rechargement : état conservé')
     check(q.is_visible('#emom-bar'), 'rechargement : barre EMOM reprise')
