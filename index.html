@@ -2900,6 +2900,7 @@
      one merged piece of chrome while resting, split by a thin seam instead
      of a gap; the nav's own bottom-of-screen inset carries both
   ============================================================ */
+  body.emom-active main,
   body.rest-timer-active:not(.rest-ring-visible) main {
     padding-bottom: calc(var(--nav-height) + var(--nav-margin) + 24px + env(safe-area-inset-bottom, 0px) + 128px);
   }
@@ -2928,6 +2929,7 @@
   .rest-timer-bar[hidden] { display: none; }
   /* the seam: nav trades its own full rust border on top for a thin
      neutral hairline once the timer bar is docked against it */
+  body.emom-active .bottom-nav,
   body.rest-timer-active:not(.rest-ring-visible) .bottom-nav {
     border-top: 1px solid color-mix(in srgb, var(--chalk) 15%, transparent);
     /* fixed radius, not --radius-pill: with the top corners squared off,
@@ -3942,6 +3944,8 @@
   .muscu-set-row.is-current .live-set-input { border-bottom: 1px solid var(--border-outline); }
   .live-validate-row { margin-top: var(--space-3); }
   .live-card .muscu-set-row.is-current, .live-card .haltero-set-row.is-current { scroll-margin-top: 80px; scroll-margin-bottom: 16px; }
+  body.emom-active .live-card .muscu-set-row.is-current,
+  body.emom-active .live-card .haltero-set-row.is-current,
   body.rest-timer-active:not(.rest-ring-visible) .live-card .muscu-set-row.is-current,
   body.rest-timer-active:not(.rest-ring-visible) .live-card .haltero-set-row.is-current {
     scroll-margin-bottom: calc(var(--nav-height) + max(var(--nav-margin), env(safe-area-inset-bottom, 0px)) + var(--rest-bar-h, 128px) + 16px);
@@ -5515,6 +5519,10 @@
      par un IntersectionObserver avec deux seuils).
   ============================================================ */
   body.rest-ring-visible .rest-timer-bar { display: none; }
+  body.rest-ring-visible .emom-bar:not([hidden]) { display: block; }
+  .emom-bar { transition: background-color 0.25s; }
+  .emom-bar.is-flash { background: color-mix(in srgb, var(--rust) 40%, var(--graphite)); }
+  .live-emom-start { margin-top: 8px; }
   .rest-ring-wrap { display: flex; flex-direction: column; align-items: center; margin: 20px 0 0; }
   .rest-ring-wrap[hidden] { display: none; }
   .rest-ring { position: relative; width: 220px; height: 220px; }
@@ -6141,6 +6149,19 @@
           <div class="rest-timer-adjust">
             <button type="button" id="rest-timer-minus15" class="rest-timer-btn">−15s</button>
             <button type="button" id="rest-timer-plus15" class="rest-timer-btn">+15s</button>
+          </div>
+        </div>
+
+        <div class="rest-timer-bar emom-bar" id="emom-bar" hidden>
+          <div class="rest-timer-top">
+            <div class="rest-timer-info">
+              <span class="rest-timer-name mono" id="emom-name">EMOM</span>
+              <span class="rest-timer-time mono" id="emom-time" aria-live="off">0:00</span>
+            </div>
+            <button type="button" id="emom-stop" class="rest-timer-skip-btn">Arrêter</button>
+          </div>
+          <div class="rest-timer-track">
+            <div class="rest-timer-fill" id="emom-fill"></div>
           </div>
         </div>
       </div>
@@ -8459,6 +8480,13 @@
     C50: { 2: { secondes: 60 } }
   };
 
+  /* nombre de départs d'une semaine à intervalle fixe (séries du bloc seulement pour C16) */
+  function intervalStartCount(cycleId, week) {
+    var info = week ? getIntervalInfo(cycleId, week.week) : null;
+    if (!info) return 0;
+    return (info.echauffement ? week.sets.filter(function (st) { return st.warmup; }) : week.sets).length;
+  }
+
   function getIntervalInfo(cycleId, weekNumber) {
     var byWeek = INTERVAL_WEEKS[cycleId];
     return (byWeek && byWeek[weekNumber]) || null;
@@ -9933,7 +9961,7 @@
     persistActiveSession();
     closeFailSheet();
 
-    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90, restLabelForSet(sex, set));
+    startRestAfterSet(sex, set);
     advanceAfterSetValidated(sex);
     renderSeanceActiveView();
   });
@@ -16109,6 +16137,7 @@
   function showSeanceStart() {
     stopSessionTimer();
     stopRestTimer();
+    stopEmom();
     document.getElementById('seance-active-view').hidden = true;
     document.getElementById('seance-start-view').hidden = false;
     document.getElementById('seance-sticky-topbar').hidden = true;
@@ -16446,7 +16475,7 @@
     pauseBtn.type = 'button';
     pauseBtn.className = 'btn-back';
     pauseBtn.textContent = 'Lancer';
-    pauseBtn.addEventListener('click', function () { startRestTimer('Transition', 180); });
+    pauseBtn.addEventListener('click', function () { stopEmom(); startRestTimer('Transition', 180); });
     pause.appendChild(pauseText);
     pause.appendChild(pauseBtn);
     wrap.appendChild(pause);
@@ -16567,6 +16596,20 @@
           emomNote.className = 'live-emom-note';
           emomNote.textContent = 'Le décompte part à la validation de chaque série : pour tenir la minute pile, lance la série suivante à l\'heure, pas à la fin du décompte.';
           body.appendChild(emomNote);
+          var emomPlan = emomPlanFor(sex);
+          if (emomPlan) {
+            var emomBtn = document.createElement('button');
+            emomBtn.type = 'button';
+            emomBtn.className = 'routine-action-btn live-emom-start';
+            var running = emomRunning() && emomState.nom === sex.exerciseName;
+            emomBtn.textContent = running ? 'EMOM en cours' : 'Lancer l\'EMOM (' + emomPlan.minutes + ' min)';
+            emomBtn.disabled = running;
+            emomBtn.addEventListener('click', function () {
+              startEmom(sex);
+              emomBtn.textContent = 'EMOM en cours'; emomBtn.disabled = true;
+            });
+            body.appendChild(emomBtn);
+          }
         }
       }
       /* livraison 5 : avis R12 dans l'en-tête de la carte, sous le
@@ -16819,7 +16862,7 @@
     freezeSetKg(sex, set);
     set.done = true;
     persistActiveSession();
-    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90, restLabelForSet(sex, set));
+    startRestAfterSet(sex, set);
     advanceAfterSetValidated(sex);
     renderSeanceActiveView();
   }
@@ -18631,6 +18674,12 @@
 
   function stopRestTimer() { hideRestTimer(); }
 
+  /* repos automatique après une série : ignoré pendant un EMOM (un seul des deux minuteurs actif) */
+  function startRestAfterSet(sex, set) {
+    if (emomRunning()) return;
+    startRestTimer(sex.exerciseName, sex.restSeconds != null ? sex.restSeconds : 90, restLabelForSet(sex, set));
+  }
+
   function startRestTimer(exerciseName, seconds, label) {
     stopRestTimer();
     if (!seconds || seconds <= 0) return;
@@ -18715,6 +18764,170 @@
     restPushSchedule(restTimerEndAt);
     tickRestTimer();
   }
+  /* ---------- minuteur EMOM (lot EMOM, livraison 2) ----------
+     ovryk.emom : état TEMPORAIRE {seanceId, nom, secondes, minutes, debutLe} (debutLe est dans 10 s au toucher : préparation).
+     debutLe est un horodatage absolu : minute en cours et temps restant se
+     déduisent toujours de l'heure. Jamais exporté, importé ni restauré,
+     absent de DB_KEYS ; supprimé à l'arrêt, à la fin, à la fin ou l'abandon
+     de la séance et par Réinitialiser. Aucune trace dans l'historique, aucun
+     push (l'application doit rester ouverte : le son d'un onglet en arrière
+     plan n'est pas garanti sur iPhone). Un seul minuteur actif : lancer
+     l'EMOM arrête le repos, et le repos automatique est ignoré pendant l'EMOM. */
+  var EMOM_KEY = 'ovryk.emom';
+  var EMOM_PREP_SECONDS = 10;   /* préparation avant le premier départ ; debutLe est fixé à la fin de la préparation */
+  var emomPhase = 'run';        /* 'prep' tant que l'heure est avant debutLe */
+  var emomState = null;
+  var emomIntervalId = null;
+  var emomLastIndex = -1;
+  var emomBarEl = document.getElementById('emom-bar');
+  var emomNameEl = document.getElementById('emom-name');
+  var emomTimeEl = document.getElementById('emom-time');
+  var emomFillEl = document.getElementById('emom-fill');
+  var emomStopEl = document.getElementById('emom-stop');
+
+  function emomRunning() { return emomState !== null; }
+
+  function emomPlanFor(sex) {
+    if (!sex || !sex.cycleIdUsed || !FORCE_CYCLES[sex.cycleIdUsed]) return null;
+    var week = FORCE_CYCLES[sex.cycleIdUsed][sex.cycleWeekUsed - 1];
+    var info = week ? getIntervalInfo(sex.cycleIdUsed, week.week) : null;
+    var n = info ? intervalStartCount(sex.cycleIdUsed, week) : 0;
+    if (!info || n < 1) return null;
+    return { secondes: info.secondes, nombre: n, minutes: Math.round(n * info.secondes / 60 * 10) / 10 };
+  }
+
+  function emomWrite() {
+    try { localStorage.setItem(EMOM_KEY, JSON.stringify(emomState)); } catch (err) { /* le minuteur en mémoire continue */ }
+  }
+  function emomClearStorage() {
+    try { localStorage.removeItem(EMOM_KEY); } catch (err) { /* ignore */ }
+  }
+
+  function playEmomSignal(strong) {
+    playRestTimerAlert();
+    emomBarEl.classList.add('is-flash');
+    setTimeout(function () { emomBarEl.classList.remove('is-flash'); }, strong ? 900 : 500);
+  }
+
+  function renderEmomBar(now) {
+    var st = emomState;
+    var len = st.secondes * 1000, total = len * st.minutes;
+    var elapsed = now - st.debutLe;
+    if (elapsed < 0) {   /* préparation : décompte jusqu'au premier départ, sans signal */
+      emomNameEl.textContent = 'EMOM · ' + st.nom + ' · préparation';
+      emomTimeEl.textContent = formatRestTime(Math.ceil(-elapsed / 1000));
+      emomFillEl.style.width = (Math.max(0, Math.min(1, -elapsed / (EMOM_PREP_SECONDS * 1000))) * 100) + '%';
+      emomStopEl.textContent = 'Annuler';
+      return { idx: 0, over: false, prep: true };
+    }
+    emomStopEl.textContent = 'Arrêter';
+    var idx = Math.min(st.minutes - 1, Math.max(0, Math.floor(elapsed / len)));
+    var toNext = Math.max(0, (st.debutLe + (idx + 1) * len - now) / 1000);
+    emomNameEl.textContent = 'EMOM · ' + st.nom + ' · départ ' + (idx + 1) + ' / ' + st.minutes;
+    emomTimeEl.textContent = formatRestTime(Math.ceil(toNext));
+    emomFillEl.style.width = (Math.max(0, Math.min(1, toNext * 1000 / len)) * 100) + '%';
+    return { idx: idx, over: elapsed >= total };
+  }
+
+  function tickEmom() {
+    if (!emomState) return;
+    var now = Date.now();
+    var r = renderEmomBar(now);
+    if (r.over) { finishEmom(); return; }
+    if (r.prep) { emomPhase = 'prep'; return; }
+    if (emomPhase === 'prep') {   /* fin de la préparation : signal de départ (pas s'il est déjà loin derrière nous) */
+      emomPhase = 'run';
+      emomLastIndex = 0;
+      if (now - emomState.debutLe < 2000) playEmomSignal(false);
+      return;
+    }
+    if (r.idx !== emomLastIndex) {
+      var fresh = emomLastIndex !== -1 && now - (emomState.debutLe + r.idx * emomState.secondes * 1000) < 2000;   /* retour d'arrière plan : pas de signal en retard */
+      emomLastIndex = r.idx;
+      if (fresh) playEmomSignal(false);
+    }
+  }
+
+  function showEmomBar() {
+    emomBarEl.hidden = false;
+    document.body.classList.add('emom-active');
+    if (emomBarEl.offsetHeight) document.documentElement.style.setProperty('--rest-bar-h', emomBarEl.offsetHeight + 'px');
+    if (!emomIntervalId) emomIntervalId = setInterval(tickEmom, 250);
+  }
+
+  function stopEmom() {
+    if (emomIntervalId) { clearInterval(emomIntervalId); emomIntervalId = null; }
+    emomState = null;
+    emomLastIndex = -1;
+    emomPhase = 'run';
+    emomClearStorage();
+    emomBarEl.hidden = true;
+    emomBarEl.classList.remove('is-flash');
+    document.body.classList.remove('emom-active');
+  }
+
+  function finishEmom() {
+    var name = emomState ? emomState.nom : '';
+    stopEmom();
+    playEmomSignal(true);
+    emomNameEl.textContent = 'EMOM terminé · ' + name;
+    emomBarEl.hidden = false;
+    document.body.classList.add('emom-active');
+    emomTimeEl.textContent = '0:00';
+    emomFillEl.style.width = '0%';
+    setTimeout(function () { if (!emomState) { emomBarEl.hidden = true; document.body.classList.remove('emom-active'); } }, 2500);
+  }
+
+  function startEmom(sex) {
+    var plan = emomPlanFor(sex);
+    if (!plan || !activeSession) return;
+    stopRestTimer();   /* un seul minuteur actif */
+    stopEmom();
+    ensureRestTimerAudio();   /* geste de l'utilisateur : le son est autorisé */
+    emomState = { seanceId: activeSession.id, nom: sex.exerciseName, secondes: plan.secondes, minutes: plan.nombre, debutLe: Date.now() + EMOM_PREP_SECONDS * 1000 };
+    emomWrite();
+    emomLastIndex = 0;
+    emomPhase = 'prep';
+    showEmomBar();
+    renderEmomBar(Date.now());   /* aucun signal au toucher : le signal de départ sonne à la fin de la préparation */
+  }
+
+  function readEmomState() {
+    var raw = null;
+    try { raw = localStorage.getItem(EMOM_KEY); } catch (err) { return null; }
+    if (raw === null) return null;
+    var st = null;
+    try { st = JSON.parse(raw); } catch (err) { st = null; }
+    var ok = st && typeof st === 'object' && !Array.isArray(st) && typeof st.nom === 'string' && st.nom.length <= 120 &&
+      typeof st.seanceId === 'string' && typeof st.debutLe === 'number' && isFinite(st.debutLe) && st.debutLe > 0 &&
+      st.debutLe <= Date.now() + (EMOM_PREP_SECONDS + 5) * 1000 &&
+      typeof st.secondes === 'number' && st.secondes >= 30 && st.secondes <= 300 && Math.floor(st.secondes) === st.secondes &&
+      typeof st.minutes === 'number' && st.minutes >= 1 && st.minutes <= 30 && Math.floor(st.minutes) === st.minutes;
+    if (!ok) { emomClearStorage(); return null; }
+    return st;
+  }
+
+  /* reprise après rechargement ou retour au premier plan : sans son ni vibration */
+  function resumeEmomFromStorage() {
+    if (emomState) return;
+    var st = readEmomState();
+    if (!st) return;
+    if (!activeSession || st.seanceId !== activeSession.id) { emomClearStorage(); return; }
+    if (Date.now() - st.debutLe >= st.secondes * st.minutes * 1000) { emomClearStorage(); return; }
+    stopRestTimer();
+    emomState = st;
+    emomLastIndex = Math.max(0, Math.floor((Date.now() - st.debutLe) / (st.secondes * 1000)));
+    emomPhase = Date.now() < st.debutLe ? 'prep' : 'run';
+    showEmomBar();
+    renderEmomBar(Date.now());
+    document.addEventListener('pointerdown', ensureRestTimerAudio, { once: true });
+  }
+  document.getElementById('emom-stop').addEventListener('click', stopEmom);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    if (emomState) tickEmom(); else resumeEmomFromStorage();
+  });
+
   function stopRestTimerFromButton() { stopRestTimer(); }
   document.getElementById('rest-timer-skip').addEventListener('click', stopRestTimerFromButton);
   document.getElementById('rest-timer-minus15').addEventListener('click', function () { adjustRestTimer(-15000); });
@@ -19217,6 +19430,7 @@
   /* repos en cours avant un rechargement (ovryk.restTimer) */
   pushRevokeRetry();
   resumeRestTimerFromStorage();
+  resumeEmomFromStorage();
 
   /* ============================================================
      PROGRESSION — weekly volume by muscle group + per-exercise detail
@@ -23645,6 +23859,7 @@
     Object.keys(DB_KEYS).forEach(function (k) { localStorage.removeItem(DB_KEYS[k]); });
     /* minuteur de repos en cours (état temporaire) */
     localStorage.removeItem('ovryk.restTimer');
+    localStorage.removeItem('ovryk.emom');
     /* push, lot 2 : abonnement et jeton d'appareil (clé à part). Oubli
        côté serveur : jeton seul, envoyé au redémarrage (ovryk.pushRevoke). */
     try {
@@ -23712,7 +23927,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v220';
+  var APP_VERSION = 'v221';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

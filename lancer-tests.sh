@@ -95,6 +95,7 @@ suite "échappement HTML" $PY $T/test_escape_html.py index.html
 suite "stockage plein" $PY $T/test_stockage_plein.py "$OUT"
 suite "rétention des copies du jour" $PY $T/test_retention_copies.py "$OUT"
 suite "EMOM, affichage" $PY $T/test_emom_affichage.py index.html
+suite "EMOM, minuteur" $PY $T/test_emom_minuteur.py index.html
 
 # comparaisons avec la référence
 suite "progrès (avant / après)" $PY $T/test_progres.py index.html "$REF" "$E1"
