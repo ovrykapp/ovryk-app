@@ -54,13 +54,13 @@ Dans les séances : une séance copie `restSeconds` (60) dans chaque exercice, e
 ### 1.3 Ce que l'écran de séance affiche et ce que fait le minuteur
 
 * Programme et fiche du mouvement : une ligne « Chronométrée » à la place de « Repos 1:00 » (`timed`).
-* Carte de séance en cours : un rappel « C41, S3 : EMOM 6 min, 2 reps à 72 % » (la phase), puis, par exercice, une ligne « Repos automatique 1:00 ». Les séries s'affichent comme les autres.
+* Carte de séance en cours : un rappel « C41, S3 : EMOM 6 min, 2 reps à 72 % » (la phase), puis, par exercice, un décompte qui part à la validation de chaque série. La ligne « Repos automatique 1:00 » n'apparaît qu'en mode compteur (4 reps ou plus), donc jamais pour une semaine EMOM (3 reps au plus). Les séries s'affichent comme les autres.
 * Validation d'une série : le minuteur de repos démarre à 60 s après la validation (startRestTimer(restSeconds)). Une barre « Repos · nom » décompte, un signal sonore et la notification retentissent à zéro. La notification écran verrouillé (Web Push) est programmée sur cette fin de repos. Rien ne compte les minutes, rien ne sait quelle minute est en cours, rien ne se déclenche au début de la minute suivante.
 
 ### 1.4 Ce qui est ambigu ou faux pour un vrai EMOM
 
 1. **Le départ de la série suivante dérive.** Le repos de 60 s part à la validation de la série. Une série prend 10 à 25 s, donc la série suivante part après 70 à 85 s. Une EMOM de 8 minutes dure environ 9 min 30 à 11 min : la densité est de 20 % inférieure à ce que la phase annonce, et la dérive grandit à chaque série.
-2. **« Repos automatique 1:00 » est faux.** Dans un EMOM, le repos est le reste de la minute (par exemple 45 s après une série de 15 s). Le libellé laisse croire qu'il y a 60 s de repos pur.
+2. **Le repos affiché en EMOM est trompeur.** (Correction : la ligne « Repos automatique 1:00 » ne s'affiche qu'en mode compteur, 4 reps ou plus, jamais en EMOM ; le trompeur est le « Repos 1:00 » du programme et de la barre de décompte.) Dans un EMOM, le repos est le reste de la minute (par exemple 45 s après une série de 15 s). Le libellé laisse croire qu'il y a 60 s de repos pur.
 3. **Le cas des 2 minutes** (C17 « E2min », C7 « E90s »). Le repos de 120 s (ou 90 s) démarre aussi à la validation : l'intervalle réel est 120 s plus le temps de la série, jamais 120 s. Même défaut qu'au point 1, en plus visible.
 4. **C16, bloc EMOM d'échauffement.** La phase dit « EMOM 6x1 à 60 % » mais la semaine n'est pas chronométrée (`timed: false`) et le repos est celui de la semaine (90 à 150 s par série). Les 6 reps d'échauffement se font donc avec 90 à 150 s de repos, ce qui n'est pas un EMOM. La contrainte de cohérence du vérificateur ne s'applique pas à C16 (cycle de 8 semaines du tirage historique).
 5. **Rien ne marque le début et la fin de l'EMOM.** Pas de « Départ », pas de « minute 3 sur 8 », pas de signal à chaque minute, pas de notion de minute manquée.
