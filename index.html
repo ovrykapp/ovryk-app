@@ -5438,6 +5438,54 @@
   .live-card .session-hint-row.is-best .session-hint-value { color: var(--accent-text); }
 
   /* ============================================================
+     SÉANCE ÉPURÉE (v224) : affichage seulement. En-tête fin, étiquette
+     du cycle au-dessus du nom, une seule ligne de consigne, rangée
+     « Dernière fois / Meilleur » sans cadre. Mêmes éléments, mêmes
+     identifiants, mêmes gestionnaires.
+  ============================================================ */
+  .seance-topbar { padding-top: 10px; padding-bottom: 10px; }
+  .seance-topbar .seance-meta { gap: 0; }
+  .seance-topbar .seance-name { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.14em; color: var(--text-2); }
+  .seance-topbar .seance-timer { font-size: 18px; line-height: 22px; font-weight: 700; color: var(--text); }
+  .seance-topbar .seance-topbar-action { font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .live-session-kicker[hidden] { display: none; }
+  .live-card.is-open { position: relative; }
+  .live-card.is-open .live-card-header { padding: 16px 20px 0; }
+  .live-card.is-open .live-card-main { display: flex; flex-direction: column; }
+  .live-card.is-open .live-card-meta { display: contents; }
+  .live-card.is-open .live-card-meta > span:not(.live-card-tag) { display: none; }
+  .live-card.is-open .live-card-tag,
+  .live-card.is-open .live-card-tag.is-cycle {
+    order: -1;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin: 0 36px 6px 0;
+  }
+  .live-card.is-open .live-card-count,
+  .live-card.is-open .live-card-done-mark { align-self: flex-end; margin-bottom: 4px; }
+  .live-card.is-open .live-card-toolbar { position: absolute; top: 6px; right: 10px; margin: 0; }
+  .live-card.is-open .live-card-toolbar .live-session-remove-btn { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; }
+  .live-card .live-cycle-reminder.live-consigne { margin: 6px 0 0; font-size: 15px; line-height: 20px; color: var(--text-2); }
+  .live-card .live-cycle-reminder.live-consigne strong { color: var(--text); font-weight: 700; }
+  .live-card.is-open .session-hints {
+    background: none;
+    border-radius: 0;
+    border-top: 1px solid var(--glass-border-2);
+    padding: 10px 0 0;
+    margin: 12px 0 0;
+  }
+  .live-card.is-open .session-hint-row.is-best { align-items: flex-end; }
+  .live-card.is-open .session-hint-label { font-size: 11px; letter-spacing: 0.14em; }
+  .live-card.is-open .session-hint-row.is-best .session-hint-value { text-align: right; }
+
+  /* ============================================================
      REFONTE, ÉTAPE 5b : lignes de séries et cercles de validation
      (maquette Anneaux-Seance). Rendu seulement : mêmes éléments, mêmes
      classes, mêmes gestionnaires. La ligne en cours est encadrée.
@@ -16511,8 +16559,8 @@
      des champs déjà posés par buildSessionFromRoutine. */
   function getLiveCardTag(sex) {
     if (sex.cycleIdUsed) {
-      var text = cycleLabel(sex.cycleIdUsed) + (sex.cycleWeekUsed ? ', sem. ' + sex.cycleWeekUsed : '');
-      if (sex.isLightSession) text += ', légère';
+      var text = cycleLabel(sex.cycleIdUsed) + (sex.cycleWeekUsed ? ' · Semaine ' + sex.cycleWeekUsed : '');
+      if (sex.isLightSession) text += ' · légère';
       return { text: text, isCycle: true };
     }
     if (sex.category === 'Lifting') return { text: 'Haltéro', isCycle: true };
@@ -16585,7 +16633,9 @@
       if (cycleWeeks && cycleWeeks[sex.cycleWeekUsed - 1]) {
         var reminder = document.createElement('p');
         reminder.className = 'live-cycle-reminder mono';
-        reminder.textContent = sex.cycleIdUsed + ', S' + sex.cycleWeekUsed + ' : ' + cycleWeeks[sex.cycleWeekUsed - 1].phase;
+        /* v224 : le cycle et la semaine sont déjà dans l'étiquette au-dessus du nom, la consigne seule reste */
+        reminder.classList.add('live-consigne');
+        reminder.innerHTML = escapeHTML(cycleWeeks[sex.cycleWeekUsed - 1].phase).replace(/^(\d+\s*[x×]\s*\d+)/, '<strong>$1</strong>');
         body.appendChild(reminder);
         /* lot EMOM : semaine à départ fixe, dite clairement, et ce que fait le décompte */
         var emomText = describeIntervalWeek(sex.cycleIdUsed, cycleWeeks[sex.cycleWeekUsed - 1]);
@@ -16640,6 +16690,8 @@
     kicker.textContent = sex.sets.length
       ? ('Série ' + ((currentIdx !== -1 ? currentIdx : sex.sets.length - 1) + 1) + ' sur ' + sex.sets.length)
       : 'Aucune série';
+    /* v224 : la ligne de série existe déjà dessous, le libellé « Série n sur m » ferait doublon */
+    kicker.hidden = sex.sets.length > 0;
     bar.appendChild(kicker);
 
     var removeExBtn = document.createElement('button');
@@ -23929,7 +23981,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v222';
+  var APP_VERSION = 'v224';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

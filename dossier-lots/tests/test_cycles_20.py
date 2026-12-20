@@ -110,7 +110,7 @@ with sync_playwright() as p:
     kgs = [round(100 * s['percent1rm'] / 100 / 2.5) * 2.5 for s in sx['sets'] if not s.get('warmup')]
     check(kgs == sorted(kgs) and kgs[-1] == 67.5, 'T3 kg du bloc de force jamais en baisse, dernière série à la charge du gabarit : %s' % kgs)
     rem = page.inner_text('.live-card.is-open .live-cycle-reminder') if page.query_selector('.live-card.is-open .live-cycle-reminder') else ''
-    check(rem == 'C16, S1 : EMOM 6x1 à 60 % puis 4x3 jusqu\'à 68 %', 'T3 rappel en séance : "%s"' % rem)
+    check(rem == 'EMOM 6x1 à 60 % puis 4x3 jusqu\'à 68 %', 'T3 rappel en séance : "%s"' % rem)
     live_txt = page.inner_text('.live-card.is-open')
     check(all(x in live_txt for x in ['60 kg, 60 %', '62,5 kg, 63 %', '67,5 kg, 68 %']) or all(x in live_txt for x in ['60 kg', '62.5 kg', '67.5 kg']), 'T3 chaque série affiche sa propre charge en kg')
     tag = page.inner_text('.live-card .live-card-tag')
