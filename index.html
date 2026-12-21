@@ -5612,7 +5612,7 @@
   .rest-ring-wrap .rest-ring-actions { margin-top: 8px; }
   /* v225 : bandeau « Séance légère » en une ligne grise */
   .live-card .live-light-notice { margin: 8px 0; padding: 0; border-radius: 0; background: none; }
-  .live-card .live-light-notice-text { font-size: 13px; line-height: 18px; color: var(--text-2); }
+  .live-card .live-light-notice-text { font-size: 13px; line-height: 18px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* v225 : « Dernière fois », séparateurs entre éléments seulement : le point de chaque élément est dessiné
      à sa gauche, et ceux qui tombent en début de ligne sont rognés (aucun point en bout de ligne) */
   .live-card .session-hint-value.session-hint-sets { display: block; width: calc(100% + 16px); margin-left: -16px; clip-path: inset(0 0 0 16px); }
@@ -17312,7 +17312,7 @@
     var text = document.createElement('p');
     text.className = 'live-light-notice-text';
     /* v225 : une ligne courte ; le texte complet reste en infobulle et pour les lecteurs d'écran */
-    text.textContent = 'Séance légère : pourcentages baissés de ' + offset + ' points, plancher 50 %';
+    text.textContent = 'Séance légère : ' + offset + ' points de moins, plancher 50 %';
     var fullText = 'Séance légère : deuxième séance de la semaine sur ce mouvement. ' +
       'Pourcentages baissés de ' + offset + ' points (plancher 50 %), mêmes reps.';
     text.title = fullText;
