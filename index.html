@@ -5470,16 +5470,15 @@
   }
   .live-card.is-open .live-card-count,
   .live-card.is-open .live-card-done-mark { align-self: flex-end; margin-bottom: 4px; }
-  .live-card.is-open .live-card-toolbar { position: absolute; top: 6px; right: 10px; margin: 0; }
-  .live-card.is-open .live-card-toolbar .live-session-remove-btn { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; }
+  .live-card.is-open .live-card-toolbar { position: absolute; top: 1px; right: 4px; margin: 0; }
   .live-card .live-cycle-reminder.live-consigne { margin: 6px 0 0; font-size: 15px; line-height: 20px; color: var(--text-2); }
   .live-card .live-cycle-reminder.live-consigne strong { color: var(--text); font-weight: 700; }
   .live-card.is-open .session-hints {
     background: none;
     border-radius: 0;
     border-top: 1px solid var(--glass-border-2);
-    padding: 10px 0 0;
-    margin: 12px 0 0;
+    padding: 8px 0 0;
+    margin: 8px 0 0;
   }
   .live-card.is-open .session-hint-row.is-best { align-items: flex-end; }
   .live-card.is-open .session-hint-label { font-size: 11px; letter-spacing: 0.14em; }
@@ -5535,9 +5534,9 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     column-gap: 8px;
-    row-gap: 6px;
+    row-gap: 4px;
     min-height: 0;
-    padding: 14px;
+    padding: 12px 14px;
     background: rgba(255, 255, 255, 0.04);
   }
   .live-card.is-open .haltero-set-row.is-current .haltero-set-actions { display: contents; }
@@ -5595,7 +5594,30 @@
   .live-card.is-open .live-actions-row > .haltero-charge-toggle { height: auto; }
   .live-card.is-open .live-add-set-btn { min-height: 44px; margin-top: 8px; border-radius: 22px; font-size: 15px; letter-spacing: 0; text-transform: none; }
   .live-card.is-open .session-hint-row.is-best .session-hint-value { color: var(--text); }
-  .live-card.is-open .live-card-toolbar .live-session-remove-btn { border-color: var(--glass-border); color: var(--text-2); }
+  /* v225 : le × garde une zone de 44 pt mais n'est plus qu'une icône grise de 16 pt, sur la ligne de l'étiquette */
+  .live-card.is-open .live-card-toolbar .live-session-remove-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; margin: 0; padding: 0;
+    border: none; border-radius: 0; background: none; color: var(--text-2);
+  }
+  .live-card.is-open .live-card-toolbar .live-session-remove-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  /* v225 : anneau compact en rangée (anneau à gauche, charge et reps à droite) */
+  .rest-ring-wrap { margin: 8px 0 0; align-items: stretch; }
+  .rest-ring-wrap .rest-ring { display: flex; align-items: center; justify-content: flex-start; gap: 16px; width: 100%; height: auto; }
+  .rest-ring-wrap .rest-ring svg { width: 88px; height: 88px; flex: none; }
+  .rest-ring-wrap .rest-ring-center { position: static; inset: auto; flex: 1; min-width: 0; align-items: flex-start; justify-content: center; gap: 0; text-align: left; }
+  .rest-ring-wrap .rest-ring-kg { font-size: 28px; line-height: 32px; letter-spacing: -0.02em; }
+  .rest-ring-wrap .rest-ring-sub { font-size: 15px; line-height: 20px; min-height: 0; }
+  .rest-ring-wrap .rest-ring-pill { margin-top: 4px; padding: 2px 10px; font-size: 13px; }
+  .rest-ring-wrap .rest-ring-actions { margin-top: 8px; }
+  /* v225 : bandeau « Séance légère » en une ligne grise */
+  .live-card .live-light-notice { margin: 8px 0; padding: 0; border-radius: 0; background: none; }
+  .live-card .live-light-notice-text { font-size: 13px; line-height: 18px; color: var(--text-2); }
+  /* v225 : « Dernière fois », séparateurs entre éléments seulement : le point de chaque élément est dessiné
+     à sa gauche, et ceux qui tombent en début de ligne sont rognés (aucun point en bout de ligne) */
+  .live-card .session-hint-value.session-hint-sets { display: block; width: calc(100% + 16px); margin-left: -16px; clip-path: inset(0 0 0 16px); }
+  .live-card .hint-set { display: inline-block; position: relative; padding-left: 16px; white-space: nowrap; }
+  .live-card .hint-set::before { content: '·'; position: absolute; left: 5px; color: var(--text-2); }
 
   /* ============================================================
      REFONTE, ÉTAPE 5b : lignes de séries et cercles de validation
@@ -16000,7 +16022,17 @@
   function formatLastSessionHint(sex) {
     var resolved = resolveDoneSets(sex);
     if (resolved.length === 0) return null;
-    return resolved.map(function (r) { return r.reps + '×' + r.weight + 'kg'; }).join(' · ');
+    /* v225 : l'unité une seule fois, à la fin (« 2×62,5 · 2×65 kg ») */
+    return resolved.map(function (r) { return r.reps + '×' + formatKgFr(r.weight); }).join(' · ') + ' kg';
+  }
+
+  /* même contenu en éléments séparés, pour que le retour à la ligne ne laisse
+     jamais un point en bout de ligne (le séparateur est dessiné en CSS) */
+  function buildLastSessionHintHtml(sex) {
+    var resolved = resolveDoneSets(sex);
+    return resolved.map(function (r, i) {
+      return '<span class="hint-set">' + r.reps + '×' + escapeHTML(formatKgFr(r.weight)) + (i === resolved.length - 1 ? ' kg' : '') + '</span>';
+    }).join(' ');
   }
 
   function getBestRecordForExercise(exerciseId) {
@@ -16818,7 +16850,7 @@
     removeExBtn.type = 'button';
     removeExBtn.className = 'rex-remove-btn live-session-remove-btn';
     removeExBtn.setAttribute('aria-label', "Retirer l'exercice de la séance");
-    removeExBtn.textContent = '×';
+    removeExBtn.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg>';
     removeExBtn.addEventListener('click', function () { confirmRemoveSessionExercise(sex); });
     bar.appendChild(removeExBtn);
     return bar;
@@ -17279,8 +17311,12 @@
     wrap.className = 'live-light-notice';
     var text = document.createElement('p');
     text.className = 'live-light-notice-text';
-    text.textContent = 'Séance légère : deuxième séance de la semaine sur ce mouvement. ' +
+    /* v225 : une ligne courte ; le texte complet reste en infobulle et pour les lecteurs d'écran */
+    text.textContent = 'Séance légère : pourcentages baissés de ' + offset + ' points, plancher 50 %';
+    var fullText = 'Séance légère : deuxième séance de la semaine sur ce mouvement. ' +
       'Pourcentages baissés de ' + offset + ' points (plancher 50 %), mêmes reps.';
+    text.title = fullText;
+    wrap.setAttribute('aria-label', fullText);
     wrap.appendChild(text);
     return wrap;
   }
@@ -17300,12 +17336,12 @@
       if (lastHintText) {
         hints.innerHTML += '<div class="session-hint-row">' +
           '<span class="session-hint-label">Dernière fois</span>' +
-          '<span class="session-hint-value">' + escapeHTML(lastHintText) + '</span></div>';
+          '<span class="session-hint-value session-hint-sets" aria-label="' + escapeHTML(lastHintText) + '">' + buildLastSessionHintHtml(lastSex) + '</span></div>';
       }
       if (bestRecord) {
         hints.innerHTML += '<div class="session-hint-row is-best">' +
           '<span class="session-hint-label">Meilleur</span>' +
-          '<span class="session-hint-value">' + bestRecord.reps + '×' + bestRecord.weight + 'kg</span></div>';
+          '<span class="session-hint-value">' + bestRecord.reps + '×' + escapeHTML(formatKgFr(bestRecord.weight)) + ' kg</span></div>';
       }
       frag.appendChild(hints);
     }
@@ -24115,7 +24151,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v224';
+  var APP_VERSION = 'v225';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
