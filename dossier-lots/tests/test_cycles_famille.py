@@ -112,7 +112,8 @@ with sync_playwright() as p:
         s = live(page); sx = s['exercises'][0]
         rem = page.locator('.live-card.is-open .live-cycle-reminder').first.inner_text()
         kgs = labels(page)
-        check(frag in rem and cid in rem and ('S%d' % week) in rem and len(sx['sets']) == len(kgs),
+        tag = page.locator('.live-card.is-open .live-card-tag').first.inner_text()  # v224 : cycle et semaine sont dans l'étiquette, plus dans la consigne
+        check(frag in rem and cid[1:] in tag and ('semaine %d' % week) in tag.lower() and len(sx['sets']) == len(kgs),
               'G4 %s %s S%d : la phase est affichée en séance ("%s"), %d séries' % (name, cid, week, rem, len(kgs)))
         if 'EMOM' in frag:
             page.locator('.live-card.is-open button.live-set-circle.is-current').first.click(); page.wait_for_timeout(500)
