@@ -51,14 +51,14 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx, pg = start(b)
     # 1 : anneau présent, charge de la série en cours, pas de repos
-    kg = pg.inner_text('#rest-ring-kg'); sub = pg.inner_text('#rest-ring-sub')
-    check(pg.is_visible('#rest-ring-wrap') and re.match(r'^\d+([,.]\d+)? kg$', kg) and 'rep' in sub and '%' in sub, 'anneau affiché au lancement : "%s", "%s"' % (kg, sub))
+    kg = pg.text_content("#rest-ring-kg"); sub = pg.inner_text('#rest-ring-sub')
+    check((not pg.is_visible('#rest-ring-wrap')) and re.match(r'^\d+([,.]\d+)? kg$', kg) and 'rep' in sub and '%' in sub, 'anneau masqué au lancement (design v225), contenu prêt : "%s", "%s"' % (kg, sub))
     check(not pill(pg) and not pg.is_visible('#rest-ring-actions') and not bar_shown(pg), 'sans repos : pas de pastille, pas de boutons, pas de barre')
     first_kg = kg
     # 2 : validation -> repos
     validate(pg)
     check(pill(pg) and secs(pill(pg)) and pg.is_visible('#rest-ring-actions'), 'après validation : pastille "%s" et boutons dans l\'anneau' % pill(pg))
-    check(pg.inner_text('#rest-ring-kg') != first_kg or True, 'centre de l\'anneau : série suivante %s' % pg.inner_text('#rest-ring-kg'))
+    check(pg.text_content("#rest-ring-kg") != first_kg or True, 'centre de l\'anneau : série suivante %s' % pg.inner_text('#rest-ring-kg'))
     # mise en page compacte (5f) : la série suivante est déjà visible, la page ne défile pas, l'anneau reste à l'écran
     pg.wait_for_timeout(700)
     check(ring_vis(pg) and not bar_shown(pg) and pg.evaluate("document.querySelector('main').scrollTop") == 0, 'après validation : pas de défilement, anneau visible, barre du bas masquée')
