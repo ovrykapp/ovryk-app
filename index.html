@@ -5620,6 +5620,114 @@
   .live-card .hint-set::before { content: '·'; position: absolute; left: 5px; color: var(--text-2); }
 
   /* ============================================================
+     SÉANCE ÉPURÉE 3 (v225) : l'écran de séance en cours suit le design
+     validé (390 pt). Couleurs par variables --s-* : une seule palette
+     pour cet écran. Affichage seulement. Ne vise que l'écran de séance
+     en cours (en-tête, carte ouverte, barre d'onglets pendant la séance).
+  ============================================================ */
+  :root {
+    --s-bg: #0E0E10;
+    --s-text: #F4F2EE;
+    --s-text-2: #B8B6B0;
+    --s-gray: #9B9994;
+    --s-orange: #F2894A;
+    --s-card: #17171A;
+    --s-active: #202025;
+    --s-nav: #1C1C21;
+    --s-seg: #2C2C32;
+    --s-dash-on: #5A5A63;
+    --s-dash-off: #3A3A41;
+    --s-line: rgba(255, 255, 255, 0.08);
+    --s-line-2: rgba(255, 255, 255, 0.16);
+  }
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) { background: var(--s-bg); --nav-height: 64px; }
+  /* barre du haut : 52 pt, sans filet */
+  #seance-sticky-topbar { box-sizing: border-box; height: 52px; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); border-bottom: none; background: none; }
+  #seance-sticky-topbar .seance-name { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; color: var(--s-gray); }
+  #seance-sticky-topbar .seance-timer { font-size: 18px; line-height: 22px; font-weight: 700; color: var(--s-text); }
+  #seance-sticky-topbar .seance-topbar-action { min-height: 44px; font-size: 15px; font-weight: 600; color: var(--s-text-2); }
+  #seance-sticky-topbar .seance-topbar-action.is-primary { font-weight: 700; color: var(--s-orange); }
+  /* bloc d'en-tête : hors carte, directement sur le fond */
+  #seance-active-view .live-card.is-open { border: none; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+  #seance-active-view .live-card.is-open .live-card-header { align-items: flex-end; gap: 12px; padding: 12px 0 0; background: none; }
+  #seance-active-view .live-card.is-open .live-card-tag,
+  #seance-active-view .live-card.is-open .live-card-tag.is-cycle { margin: 0 44px 0 0; color: var(--s-gray); letter-spacing: 0.12em; }
+  #seance-active-view .live-card.is-open .live-card-name { font-size: 46px; line-height: 1; color: var(--s-text); }
+  #seance-active-view .live-card.is-open .live-card-count,
+  #seance-active-view .live-card.is-open .live-card-done-mark { margin-bottom: 4px; font-size: 24px; font-weight: 600; color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .live-card-body { padding: 0; }
+  #seance-active-view .live-card.is-open .live-card-toolbar { top: -3px; right: -14px; }
+  #seance-active-view .live-card.is-open .live-card-toolbar .live-session-remove-btn { color: var(--s-gray); }
+  #seance-active-view .live-card .live-cycle-reminder.live-consigne { margin: 10px 0 0; font-size: 15px; line-height: 20px; color: var(--s-text-2); }
+  #seance-active-view .live-card .live-cycle-reminder.live-consigne strong { color: var(--s-text); }
+  #seance-active-view .live-card .live-light-notice { margin: 8px 0 0; }
+  #seance-active-view .live-card .live-light-notice-text { color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .session-hints {
+    display: flex; flex-direction: row; justify-content: space-between; align-items: flex-start; gap: 16px;
+    margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--s-line); border-radius: 0; background: none;
+  }
+  #seance-active-view .live-card.is-open .session-hint-label { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .session-hint-value,
+  #seance-active-view .live-card.is-open .session-hint-row.is-best .session-hint-value { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--s-text); }
+  #seance-active-view .live-card .hint-set.is-range { padding-left: 0; }
+  #seance-active-view .live-card .hint-set.is-range::before { content: none; }
+  /* progression : 5 segments fins */
+  #seance-active-view .live-progress.is-segments { margin: 16px 0 0; }
+  #seance-active-view .live-progress-seg { background: var(--s-seg); }
+  #seance-active-view .live-progress-seg.is-done { background: var(--s-dash-on); }
+  #seance-active-view .live-progress-seg.is-current { background: var(--s-orange); }
+  /* anneau : seulement pendant un repos */
+  #rest-ring-wrap { display: none; }
+  body.rest-timer-active #rest-ring-wrap:not([hidden]) { display: flex; }
+  #seance-active-view .live-ring-slot .rest-ring-wrap { margin: 12px 0 0; }
+  /* carte des séries : lignes pleine largeur */
+  #seance-active-view .live-card.is-open .haltero-sets-table { margin: 20px -4px 0; border: 1px solid var(--s-line); border-radius: 20px; background: var(--s-card); }
+  #seance-active-view .live-card.is-open .haltero-set-row { box-sizing: border-box; height: 60px; min-height: 60px; padding: 0 16px 0 18px; border-top: 1px solid var(--s-line); }
+  #seance-active-view .live-card.is-open .haltero-set-row:first-child { border-top: none; }
+  #seance-active-view .live-card.is-open .haltero-set-name { min-width: 18px; font-size: 15px; font-weight: 600; color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .haltero-set-kg { font-size: 18px; font-weight: 700; color: var(--s-text); }
+  #seance-active-view .live-card.is-open .haltero-set-pct { font-size: 13px; font-weight: 400; color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .haltero-rep-dots { gap: 8px; }
+  #seance-active-view .live-card.is-open .haltero-rep-dot { width: 22px; height: 22px; }
+  #seance-active-view .live-card.is-open .haltero-rep-dot.is-pending { border: 2px dashed var(--s-dash-off); }
+  #seance-active-view .live-card.is-open .haltero-set-row.is-current .haltero-rep-dot.is-pending { border-color: var(--s-dash-on); }
+  #seance-active-view .live-card.is-open .haltero-rep-dot.is-ok { background: var(--s-gray); border-color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .haltero-rep-dot.is-fail { border-color: var(--s-gray); color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .live-set-circle { width: 44px; height: 44px; }
+  #seance-active-view .live-card.is-open .live-set-circle-dot { width: 30px; height: 30px; border: 2px solid var(--s-dash-off); }
+  #seance-active-view .live-card.is-open .live-set-circle.is-done .live-set-circle-dot,
+  #seance-active-view .live-card.is-open .live-set-circle.is-done.is-cycle .live-set-circle-dot { background: var(--s-gray); border-color: var(--s-gray); }
+  #seance-active-view .live-card.is-open .live-set-circle.is-done.is-fail .live-set-circle-dot { background: none; border-color: var(--s-gray); }
+  /* ligne active */
+  #seance-active-view .live-card.is-open .haltero-set-row.is-current {
+    height: auto; min-height: 0; padding: 12px 16px 12px 18px;
+    grid-template-columns: minmax(0, 1fr) auto 44px; grid-template-rows: 44px auto; column-gap: 8px; row-gap: 4px;
+    background: var(--s-active);
+  }
+  #seance-active-view .live-card.is-open .haltero-set-row.is-current .haltero-set-name { font-weight: 700; color: var(--s-orange); }
+  #seance-active-view .live-card.is-open .haltero-set-row.is-current .haltero-set-kg { font-size: 24px; line-height: 28px; font-weight: 700; }
+  #seance-active-view .live-card.is-open .haltero-set-row.is-current .haltero-rep-dots { gap: 8px; }
+  #seance-active-view .live-card.is-open .haltero-set-row.is-current .live-set-circle-dot { width: 44px; height: 44px; border-color: var(--s-orange); }
+  #seance-active-view .live-card.is-open .haltero-set-row.is-current .live-set-circle-dot svg { width: 20px; height: 20px; stroke: var(--s-orange); visibility: visible; }
+  #seance-active-view .live-card .live-plate-card.is-in-row { margin-left: 30px; }
+  #seance-active-view .live-card .live-plate-card.is-in-row .live-plate-summary { color: var(--s-text-2); }
+  #seance-active-view .live-card.is-open .haltero-row-fail-btn { height: 44px; min-height: 44px; padding: 0 16px; border: 1px solid var(--s-line-2); border-radius: 22px; color: var(--s-text-2); }
+  /* boutons sous la carte */
+  #seance-active-view .live-card.is-open .live-actions-row { gap: 10px; margin: 14px -4px 0; }
+  #seance-active-view .live-card.is-open .live-actions-row > * { height: 44px; border: 1px solid var(--s-line); border-radius: 14px; background: var(--s-card); color: var(--s-text-2); }
+  /* barre d'onglets pendant la séance : 16 de chaque côté, 14 du bas, 64 pt */
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav { left: 16px; right: 16px; bottom: 14px; height: 64px; min-height: 64px; border-radius: 32px; background: var(--s-nav); border: 1px solid var(--s-line); }
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav .nav-btn { font-size: 11px; }
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav .nav-btn span { font-size: 11px; }
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav .nav-btn.active { color: var(--s-orange); }
+  /* ecart de 20 pt sous la barre du haut : la maquette place l'etiquette 12 pt sous la barre */
+  #seance-active-view { margin-top: -20px; }
+  #seance-active-view .live-card.is-open .session-hint-sets:has(.is-range) { width: auto; margin-left: 0; clip-path: none; }
+  #seance-active-view .live-card.is-open .haltero-set-name { justify-content: center; text-align: center; width: 18px; margin-right: 2px; }
+  #seance-active-view .live-card.is-open .live-add-set-btn { margin-top: 48px; }
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .rest-timer-bar { left: 16px; right: 16px; bottom: 78px; }
+
+  /* ============================================================
      REFONTE, ÉTAPE 5b : lignes de séries et cercles de validation
      (maquette Anneaux-Seance). Rendu seulement : mêmes éléments, mêmes
      classes, mêmes gestionnaires. La ligne en cours est encadrée.
@@ -16023,13 +16131,31 @@
     var resolved = resolveDoneSets(sex);
     if (resolved.length === 0) return null;
     /* v225 : l'unité une seule fois, à la fin (« 2×62,5 · 2×65 kg ») */
+    var reg = regularRange(resolved);
+    if (reg) return reg;
     return resolved.map(function (r) { return r.reps + '×' + formatKgFr(r.weight); }).join(' · ') + ' kg';
+  }
+
+  /* v225 : progression régulière (mêmes reps, charge qui monte du même pas, 3 séries ou plus) :
+     forme condensée « 3×60 à 3×70 kg » */
+  function regularRange(resolved) {
+    var n = resolved.length;
+    if (n < 3) return null;
+    var step = Math.round((resolved[1].weight - resolved[0].weight) * 100) / 100;
+    if (!(step > 0)) return null;
+    for (var i = 1; i < n; i++) {
+      if (resolved[i].reps !== resolved[0].reps) return null;
+      if (Math.round((resolved[i].weight - resolved[i - 1].weight) * 100) / 100 !== step) return null;
+    }
+    return resolved[0].reps + '×' + formatKgFr(resolved[0].weight) + ' à ' + resolved[n - 1].reps + '×' + formatKgFr(resolved[n - 1].weight) + ' kg';
   }
 
   /* même contenu en éléments séparés, pour que le retour à la ligne ne laisse
      jamais un point en bout de ligne (le séparateur est dessiné en CSS) */
   function buildLastSessionHintHtml(sex) {
     var resolved = resolveDoneSets(sex);
+    var reg = regularRange(resolved);
+    if (reg) return '<span class="hint-set is-range">' + escapeHTML(reg) + '</span>';
     return resolved.map(function (r, i) {
       return '<span class="hint-set">' + r.reps + '×' + escapeHTML(formatKgFr(r.weight)) + (i === resolved.length - 1 ? ' kg' : '') + '</span>';
     }).join(' ');
@@ -16483,6 +16609,9 @@
     if (document.activeElement !== notesInput) notesInput.value = activeSession.notes || '';
 
     var listEl = document.getElementById('seance-exercise-list');
+    /* v225 : anneau logé dans la carte (un seul exercice), remis à sa place avant de vider la liste */
+    var ringHome = document.getElementById('rest-ring-wrap');
+    if (ringHome && ringHome.parentNode !== listEl.parentNode) listEl.parentNode.insertBefore(ringHome, listEl);
     listEl.innerHTML = '';
 
     if (typeof renderRestRing === 'function') renderRestRing();
@@ -16497,7 +16626,8 @@
       liveSessionIndex = computeInitialLiveExerciseIndex();
     }
 
-    listEl.appendChild(buildLiveProgress());
+    /* v225 : un seul exercice, segments et anneau dans la carte, sous Dernière fois */
+    if (!(activeSession.exercises.length === 1 && liveSessionIndex === 0 && activeSession.exercises[0].sets.length)) listEl.appendChild(buildLiveProgress());
     /* livraison 5 : supersets et circuits encadrés (même découpage que
        l'éditeur, findConsecutiveGroups), et point d'insertion du
        séparateur de bloc du lot 11 à chaque changement de bloc. Lecture
@@ -17167,7 +17297,14 @@
     /* v224 : le détail des disques de la série en cours est dans sa ligne, en dessous */
     if (isCurrent) {
       var rowLoad = buildEquipmentLoadCard(OvrykDB.getExerciseById(sex.exerciseId), kg, sex.disquesDuJour);
-      if (rowLoad) { rowLoad.classList.add('is-in-row'); row.appendChild(rowLoad); }
+      if (rowLoad) {
+        rowLoad.classList.add('is-in-row');
+        var rowSummary = rowLoad.querySelector('.live-plate-summary');
+        var barTxt = rowSummary ? rowSummary.textContent : '';
+        var barCut = barTxt.indexOf(', barre de ');
+        if (barCut > 0) rowSummary.textContent = 'Par côté : ' + barTxt.slice(0, barCut) + ' · barre ' + barTxt.slice(barCut + 11);
+        row.appendChild(rowLoad);
+      }
     }
 
     return row;
@@ -17344,6 +17481,15 @@
           '<span class="session-hint-value">' + bestRecord.reps + '×' + escapeHTML(formatKgFr(bestRecord.weight)) + ' kg</span></div>';
       }
       frag.appendChild(hints);
+    }
+    /* v225 : un seul exercice : segments puis emplacement de anneau, entre Dernière fois et les séries */
+    if (activeSession && activeSession.exercises.length === 1 && liveSessionIndex === 0 && sex.sets.length) {
+      frag.appendChild(buildLiveProgress());
+      var ringSlot = document.createElement('div');
+      ringSlot.className = 'live-ring-slot';
+      var ringEl = document.getElementById('rest-ring-wrap');
+      if (ringEl) ringSlot.appendChild(ringEl);
+      frag.appendChild(ringSlot);
     }
 
     /* livraison 5 : en semaine de test, le formulaire de tentatives (ou
