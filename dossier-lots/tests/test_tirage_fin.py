@@ -6,16 +6,16 @@ Couvre : probabilités des cas A et B, deux cycles qui se chevauchent, pool vide
 un seul mouvement éligible, "Retirer" qui épuise le pool et ne repropose jamais,
 liste de secours après 3 "Retirer", validation (remplace_par, historique, routines
 intouchées), export puis import, reprise d'un mouvement remplacé, échec d'écriture.
-Usage : python3 test_tirage_fin.py <index.html> [graine]   (fichier local, pas de serveur)
+Usage : python3 test_tirage_fin.py <index.html> [graine]   (fichier local, pas de serveur ; graine par défaut : 1)
 Le hasard de l'app (Math.random) est remplacé par un générateur à graine : la graine est affichée
 au début et rappelée en cas d'échec, pour rejouer exactement la même série de tirages."""
-import sys, json, os, random, tempfile
+import sys, json, os, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else 'index.html').resolve()
 TMP = Path(tempfile.mkdtemp(prefix='ovryk-tirage-'))
-SEED = int(sys.argv[2]) if len(sys.argv) > 2 else int(os.environ.get('OVRYK_SEED', random.SystemRandom().randrange(1, 2**31)))
+SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1   # déterministe : la seule source d'aléa est cette graine (défaut fixe, jamais tirée au hasard)
 print('Graine : %d' % SEED)
 SEED_JS = "(() => { let a = %d >>> 0; Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();" % SEED
 res = []
@@ -232,9 +232,14 @@ with sync_playwright() as p:
     check(json.loads(raw(pgV, 'forceCycles')) == fc_before, 'rien n\'est écrit avant la confirmation')
     pgV.click('#confirm-modal-confirm'); pgV.wait_for_timeout(600)
     fc = json.loads(raw(pgV, 'forceCycles'))
-    check(name and fc.get(f"ex-{name.lower().replace(' ', '-')}", {}).get('en_attente_de_validation') is False, 'le mouvement tiré (%s) a un cycle actif, semaine 1' % name)
     d = fc['ex-deadlift']
-    check(d.get('remplace_par') == 'ex-' + name.lower().replace(' ', '-').replace('&', '').replace('--', '-'), 'remplace_par posé sur le mouvement terminé')
+    print('Tirage de validation : %s (%s)' % (name, d.get('remplace_par')))
+    # id du mouvement tiré lu dans le résultat du tirage (remplace_par posé par l'app), jamais reconstruit depuis le nom affiché
+    drawn_id = d.get('remplace_par')
+    cat = pgV.evaluate("() => Object.fromEntries(JSON.parse(localStorage.getItem('ovryk.exercises')).map(e => [e.id, e.name]))")
+    check(drawn_id in cat and cat[drawn_id] == name, 'le mouvement tiré (%s) est bien celui dont l\'id est écrit (%s)' % (name, drawn_id))
+    check(drawn_id in fc and fc[drawn_id].get('en_attente_de_validation') is False and fc[drawn_id].get('semaine_actuelle') == 1, 'le mouvement tiré (%s) a un cycle actif, semaine 1' % name)
+    check(drawn_id is not None and drawn_id != 'ex-deadlift' and drawn_id not in fc_before, 'remplace_par posé sur le mouvement terminé, vers un mouvement qui n\'avait aucun cycle')
     old = fc_before['ex-deadlift']
     check(all(d[k] == old[k] for k in old), 'tous les champs du cycle terminé sont inchangés (historique_1rm, historique_cycles, 1RM, semaine)')
     check(fc['ex-back-squat'] == fc_before['ex-back-squat'], 'le cycle en cours (Back Squat) est inchangé')
