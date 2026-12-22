@@ -109,6 +109,17 @@
     --nav-margin: 8px;
     --header-height: 100px;
 
+    /* échelle de polices (lot « mise en page », étape 3) : appliquée page
+       par page, voir docs/ETUDE-POLICES.md. Hors échelle : charge du jour
+       (44 px), anneau de repos (38 px), nom du mouvement en séance (clamp). */
+    --fs-xs: 11px;    /* étiquettes en capitales, méta, tags */
+    --fs-sm: 13px;    /* notes, sous-textes, dates, détails */
+    --fs-md: 15px;    /* corps, noms de ligne, libellés, boutons de texte */
+    --fs-lg: 18px;    /* valeurs, titres de section */
+    --fs-xl: 24px;    /* valeurs de carte */
+    --fs-2xl: 34px;   /* titres de page, valeur du héros */
+    --fs-input: 16px; /* champs de saisie : jamais en dessous (zoom iOS) */
+
     /* spacing scale — reused for panel padding, section gaps and row padding so
        rhythm stays consistent across views */
     --space-3: 12px;
@@ -6191,6 +6202,53 @@
   .day-plates-chip.is-active { color: var(--accent); border-color: var(--accent); }
   .day-plates-row .day-plates-state::after { content: 'Dispo'; color: var(--steel); }
   .day-plates-row.is-on .day-plates-state::after { content: 'Manque'; color: var(--accent); }
+
+  /* ============================================================
+     ÉCHELLE DE POLICES, étape 3 : Accueil, Cycles, Progrès, Réglages et
+     fiche mouvement seulement (séance, sélecteur et fin de cycle plus tard).
+     Rien d'autre que font-size ici.
+  ============================================================ */
+  #view-progression .exercise-detail-hero-dates,
+  #view-progression .history-pr-tag { font-size: var(--fs-xs); }
+  #view-dashboard .dash-next-test-eta,
+  #view-dashboard .cycle-alert-detail,
+  #view-dashboard .dash-header-sub,
+  #view-dashboard .today-load-sub,
+  #view-dashboard .movement-row-meta { font-size: var(--fs-sm); }
+  #view-dashboard .restore-interrupted-text,
+  #view-dashboard .restore-interrupted-text span,
+  #view-dashboard .week-load-alert-btn-outline,
+  #view-dashboard .week-load-alert-btn-plain,
+  #view-dashboard .dash-next-test-name { font-size: var(--fs-md); }
+  #view-dashboard h2,
+  #view-dashboard .dash-programme-title,
+  #view-dashboard .dash-hero-sub,
+  #view-dashboard .btn-primary { font-size: var(--fs-lg); }
+  #view-profil .settings-note,
+  #view-profil .cloud-last-upload,
+  #view-profil .settings-row-value { font-size: var(--fs-sm); }
+  #view-profil .week-load-alert-btn-outline,
+  #view-profil .week-load-alert-btn-plain { font-size: var(--fs-md); }
+  #view-progression .btn-back,
+  #view-progression .coherence-note-line,
+  #view-progression .exercise-detail-hero-delta,
+  #view-progression .cycle-detail-status,
+  #view-progression .cycle-detail-phase,
+  #view-progression .chart-block-title,
+  #view-progression .exercise-row-orm-unit,
+  #view-progression .chart-empty,
+  #view-progression .cycle-inline-tag { font-size: var(--fs-sm); }
+  #view-progression .progress-link-btn,
+  #view-progression .picker-row-name { font-size: var(--fs-md); }
+  #view-progression h2 { font-size: var(--fs-lg); }
+  #view-progression .exercise-row-orm-value { font-size: var(--fs-xl); }
+  #view-progression .exercise-detail-hero-value { font-size: var(--fs-2xl); }
+  #view-routine .cycles-picker-tab,
+  #view-routine .cycles-test-card p { font-size: var(--fs-md); }
+  #view-routine .week-load-entry-sub,
+  #view-routine .cycles-note { font-size: var(--fs-sm); }
+  #view-routine h2 { font-size: var(--fs-lg); }
+  #view-profil input { font-size: var(--fs-input); }
 </style>
 </head>
 <body>
@@ -24297,7 +24355,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v225';
+  var APP_VERSION = 'v226';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
