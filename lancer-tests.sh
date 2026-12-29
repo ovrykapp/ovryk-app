@@ -82,6 +82,11 @@ suite "WOD : construction" $PY $T/test_wod_construction.py
 suite "WOD : validation de l'import" $PY $T/test_wod_validation.py
 suite "WOD : onglet et import" $PY $T/test_wod_onglet.py
 suite "WOD : filtres" $PY $T/test_wod_filtres.py
+# lot 22 : moteur du chrono (phases, bips, reprise) et ses mutations ; catalogue privé en argument si fourni (comptes seulement)
+if [ -n "$WOD_JSON" ]; then suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js --catalogue "$WOD_JSON"
+else suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js; fi
+suite "WOD : mutations du chrono" $PY $T/test_wod_chrono_mutations.py
+suite "WOD : écran du chrono" $PY $T/test_wod_chrono_ecran.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi
