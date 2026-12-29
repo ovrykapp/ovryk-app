@@ -194,17 +194,6 @@
     });
     return t - run.debut - p;
   }
-  /* inverse : instant réel d'un temps actif ; Infinity s'il tombe après une pause encore ouverte */
-  function reel(run, ps, ta) {
-    var t = run.debut + ta;
-    for (var i = 0; i < ps.length; i++) {
-      if (ps[i][0] >= t) break;
-      if (ps[i][1] === null) return Infinity;
-      t += ps[i][1] - ps[i][0];
-    }
-    return t;
-  }
-
   /* bornes des phases en temps actif (ms) : [{ debut, fin }] ; fin null si la phase ouverte n'est pas
      encore terminée. Index 0 = préparation. */
   function bornes(plan, run, ps) {
@@ -282,53 +271,14 @@
     };
   }
 
-  /* bips entre deux instants réels (t0 exclu, t1 inclus) : [{ t, type }], t réel en ms.
-     'court' : 3, 2 et 1 secondes avant la fin d'une phase à durée fixe (préparation comprise) et avant le cap ;
-     'phase' : début de chaque phase après la préparation ; 'fin' : fin du plan ou cap. Un Terminer ne sonne pas. */
-  function bipsEntre(plan, run, t0, t1) {
-    var ps = pauses(plan, run.evts);
-    var b = bornes(plan, run, ps);
-    var eff = effectifs(run.evts);
-    var fEvt = eff.filter(function (e) { return e[1] === 'f'; })[0];
-    var tf = fEvt ? actif(run, ps, fEvt[0]) : Infinity;
-    var capFin = (plan.prepa + plan.limite) * 1000;
-    var liste = [];
-    /* un Terminer ne sonne pas : rien à partir de son instant ; rien après le cap */
-    function ajout(ta, type) { if (ta < tf && ta <= capFin) liste.push({ ta: ta, type: type }); }
-    var complet = b.length === plan.phases.length + 1 && b[b.length - 1].fin !== null;
-    var finPlan = complet ? b[b.length - 1].fin : Infinity;
-    for (var i = 0; i < b.length; i++) {
-      if (i > 0) ajout(b[i].debut, 'phase');
-      var fixe = i === 0 || plan.phases[i - 1].duree !== null;
-      if (fixe && b[i].fin !== null) {
-        for (var s = 3; s >= 1; s--) if (b[i].fin - s * 1000 > b[i].debut) ajout(b[i].fin - s * 1000, 'court');
-      }
-    }
-    if (complet && finPlan <= capFin) ajout(finPlan, 'fin');
-    if (capFin < finPlan) {
-      for (var c = 3; c >= 1; c--) ajout(capFin - c * 1000, 'court');
-      ajout(capFin, 'fin');
-    }
-    /* un seul bip par instant, le plus fort gardé (fin, puis phase, puis court) */
-    var rang = { court: 1, phase: 2, fin: 3 }, parT = {};
-    liste.forEach(function (x) { if (!parT[x.ta] || rang[x.type] > rang[parT[x.ta].type]) parT[x.ta] = x; });
-    var out = [];
-    Object.keys(parT).forEach(function (k) {
-      var x = parT[k];
-      var t = reel(run, ps, x.ta);
-      if (t > t0 && t <= t1) out.push({ t: t, type: x.type });
-    });
-    out.sort(function (a, c2) { return a.t - c2.t; });
-    return out;
-  }
-
-  /* repère visuel : derniers = dans les 3 dernières secondes d'une phase fixe (ou avant le cap) ;
-     nouvelle = dans la première seconde d'une phase après la préparation */
+  /* repère visuel (seul signal du chrono depuis v235, bips retirés) : derniers = dans les 3 dernières
+     secondes d'une phase fixe (ou avant le cap) ; nouvelle = dans les 2 premières secondes d'une phase
+     après la préparation */
   function indicateurs(plan, run, now) {
     var pos = position(plan, run, now);
     if (pos.etat === 'fin' || pos.etat === 'cap' || pos.etat === 'pause') return { derniers: false, nouvelle: false };
     var derniers = (pos.restePhase !== null && pos.restePhase <= 3000 && pos.restePhase > 0) || (pos.reste <= 3000 && pos.reste > 0);
-    var nouvelle = pos.index > 0 && pos.dansPhase < 1000;
+    var nouvelle = pos.index > 0 && pos.dansPhase < 2000;
     return { derniers: derniers, nouvelle: nouvelle };
   }
 
@@ -353,7 +303,7 @@
   racine.OVRYK_WOD_CHRONO = {
     version: 1, prepa: PREPA, margePerime: MARGE_PERIME, evtsMax: EVTS_MAX,
     empreinte: empreinte, capSecondes: capSecondes, construirePhases: construirePhases,
-    position: position, bipsEntre: bipsEntre, indicateurs: indicateurs, repriseValide: repriseValide,
+    position: position, indicateurs: indicateurs, repriseValide: repriseValide,
     effectifs: effectifs
   };
 })(typeof window !== 'undefined' ? window : globalThis);

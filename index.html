@@ -6360,7 +6360,9 @@
   }
   .wod-chrono[hidden] { display: none; }
   /* couleur posée par-dessus le fond opaque de la page (les deux variables ont de la transparence) */
-  .wod-chrono.is-derniers { box-shadow: inset 0 0 0 100vmax var(--orange-fill); }
+  /* v235 (chrono sans son) : 3 dernières secondes, fond teinté et cadre épais couleur d'action, chiffres
+     agrandis qui battent chaque seconde ; nouvelle phase : écran plein couleur d'action pendant 2 s */
+  .wod-chrono.is-derniers { box-shadow: inset 0 0 0 10px var(--accent), inset 0 0 0 100vmax var(--orange-fill); }
   .wod-chrono.is-nouvelle { box-shadow: inset 0 0 0 100vmax var(--accent); color: var(--on-accent); }
   .wod-chrono.is-nouvelle .wod-chrono-sous, .wod-chrono.is-nouvelle .wod-chrono-titre, .wod-chrono.is-nouvelle .wod-chrono-rounds,
   .wod-chrono.is-nouvelle .wod-chrono-ensuite, .wod-chrono.is-nouvelle .wod-lignes li { color: var(--on-accent); }
@@ -6377,7 +6379,10 @@
     margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 96px; line-height: 1;
     font-weight: 700; text-align: center; letter-spacing: 0;
   }
-  .wod-chrono.is-derniers .wod-chrono-temps { color: var(--accent); }
+  .wod-chrono.is-derniers .wod-chrono-temps { color: var(--accent); animation: wod-chrono-bat 1s ease-out infinite; }
+  .wod-chrono.is-derniers .wod-chrono-phase, .wod-chrono.is-nouvelle .wod-chrono-phase { font-size: 32px; }
+  @keyframes wod-chrono-bat { 0% { transform: scale(1.12); } 60%, 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .wod-chrono.is-derniers .wod-chrono-temps { animation: none; } }
   .wod-chrono.is-nouvelle .wod-chrono-temps { color: var(--on-accent); }
   .wod-chrono-sous, .wod-chrono-rounds { margin: 0; text-align: center; font-size: 16px; color: var(--text-2); }
   .wod-chrono-rounds { font-weight: 600; color: var(--text); }
@@ -7535,7 +7540,7 @@
 
 <!-- lot 20 : bibliothèque du module WOD (mouvements, estimation, validation d’un catalogue). Absente, l’onglet WOD l’indique et le reste de l’app fonctionne. -->
 <script src="data/wod-bibliotheque.js"></script>
-<!-- lot 22 : moteur du chrono WOD (phases, bips, reprise), fonctions pures. Absent, le bouton Start le dit. -->
+<!-- lot 22 : moteur du chrono WOD (phases, repère visuel, reprise), fonctions pures. Absent, le bouton Start le dit. -->
 <script src="data/wod-chrono.js"></script>
 <script>
 (function () {
@@ -25011,23 +25016,21 @@
   /* ============================================================
      CHRONO WOD (lot 22, B-2)
      - Moteur : data/wod-chrono.js (window.OVRYK_WOD_CHRONO), fonctions pures. Ici : affichage, appuis,
-       bips, écran allumé. Tout se recalcule depuis le journal et Date.now à chaque tick (100 ms).
+       repère visuel, écran allumé. Tout se recalcule depuis le journal et Date.now à chaque tick (100 ms).
      - Clé temporaire ovryk.wodRun, HORS DB_KEYS : jamais exportée, envoyée en ligne ni restaurée ;
        effacée à la réinitialisation, à Quitter et à Fermer. Écrite seulement au Start et à chaque appui.
        Lue au démarrage et au retour au premier plan : un chrono périmé, abîmé ou d'un autre WOD est
        ignoré, sans écriture.
-     - Bips : WebAudio seul (AudioContext partagé du minuteur de repos, débloqué par l'appui sur Start),
-       jamais playRestTimerAlert ni navigator.vibrate. Les bips manqués de plus d'une seconde (application
-       en arrière-plan) ne sont jamais rejoués.
+     - Aucun son (v235 : bips retirés, le son vient d'une autre application) :
+       le chrono ne crée, ne reprend ni n'utilise aucun AudioContext, n'appelle jamais playRestTimerAlert,
+       ensureRestTimerAudio ni navigator.vibrate. Repère visuel seulement (3 dernières secondes, nouvelle phase).
      - Écran : Wake Lock demandé au Start et à la reprise, redemandé au retour au premier plan ; message
        de repli s'il est indisponible ou refusé.
   ============================================================ */
   var WOD_RUN_KEY = 'ovryk.wodRun';
   var WOD_CHRONO_TICK_MS = 100;
-  var WOD_BIP_AVANCE_MS = 200;    /* bips planifiés à l'heure exacte de l'AudioContext, jusqu'à 200 ms à l'avance */
-  var WOD_BIP_RETARD_MS = 1000;   /* un bip plus en retard que ça n'est pas joué */
   var WOD_AVIS_MS = 5000;
-  var wodChrono = null;           /* { w, plan, run, intervalle, bipJusqua, bipsPlanifies, verrou } */
+  var wodChrono = null;           /* { w, plan, run, intervalle, verrou, fini, avisMinuteur } */
 
   function wodMoteur() { return window.OVRYK_WOD_CHRONO || null; }
   function wodTempsTexte(ms) {
@@ -25049,56 +25052,6 @@
   }
   function effacerWodRun() {
     try { localStorage.removeItem(WOD_RUN_KEY); } catch (e) { /* rien à faire */ }
-  }
-
-  /* ---- bips : jamais de vibration ---- */
-  function wodBip(type, retardS) {
-    var ctx = restTimerAudioCtx;
-    /* correctif v232 : contexte suspendu ou interrompu, son horloge est arrêtée : un bip planifié partirait avec
-       les autres à la reprise (rafale). Il n'est donc pas planifié : un bip manqué n'est jamais rejoué. */
-    if (!ctx || ctx.state !== 'running') return;
-    try {
-      var t = ctx.currentTime + Math.max(0, retardS);
-      var duree = type === 'fin' ? 0.6 : type === 'phase' ? 0.3 : 0.12;
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = type === 'court' ? 880 : 1320;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + duree);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + duree + 0.02);
-    } catch (err) {
-      console.error('Chrono WOD : bip impossible', err);
-    }
-  }
-  /* correctif v232 : réveil du son pour le chrono, états suspendu ET interrompu (iOS, après un appel) ; le
-     minuteur de repos garde son propre réveil (ensureRestTimerAudio, inchangé). Promesse toujours résolue. */
-  function reveillerAudioWod() {
-    ensureRestTimerAudio();
-    var ctx = restTimerAudioCtx;
-    if (!ctx || ctx.state === 'running' || typeof ctx.resume !== 'function') return Promise.resolve();
-    try {
-      var p = ctx.resume();
-      return p && typeof p.then === 'function' ? p.then(function () {}, function () { /* refus silencieux */ }) : Promise.resolve();
-    } catch (e) { return Promise.resolve(); }
-  }
-  function planifierBipsWod(now) {
-    var c = wodChrono;
-    if (!c.audioPret) return;   /* Start : on attend la fin de la reprise du son, sans perdre le premier bip */
-    var de = Math.max(c.bipJusqua, now - WOD_BIP_RETARD_MS);
-    var jusqua = now + WOD_BIP_AVANCE_MS;
-    if (jusqua <= de) return;
-    wodMoteur().bipsEntre(c.plan, c.run, de, jusqua).forEach(function (b) {
-      var cle = b.t + ':' + b.type;
-      if (c.bipsPlanifies[cle]) return;
-      c.bipsPlanifies[cle] = true;
-      wodBip(b.type, (b.t - now) / 1000);
-    });
-    c.bipJusqua = jusqua;
   }
 
   /* ---- écran allumé ---- */
@@ -25237,15 +25190,13 @@
   }
   function tickChronoWod() {
     if (!wodChrono) return;
-    planifierBipsWod(Date.now());
     rendreChronoWod();
   }
   function ouvrirChronoWod(w, plan, run, reprise) {
-    wodChrono = { w: w, plan: plan, run: run, intervalle: null, bipJusqua: reprise ? Date.now() : run.debut, bipsPlanifies: {}, verrou: null, fini: false, avisMinuteur: null,
-      audioPret: !!reprise };
+    wodChrono = { w: w, plan: plan, run: run, intervalle: null, verrou: null, fini: false, avisMinuteur: null };
     document.getElementById('wod-chrono-titre').textContent = wodBib().titre(w);
     var avis = document.getElementById('wod-chrono-avis');
-    avis.textContent = reprise ? 'Chrono repris. Touche l’écran pour réactiver les bips.' : 'Ne verrouille pas l’écran. Vérifie l’interrupteur de sonnerie.';
+    avis.textContent = reprise ? 'Chrono repris.' : 'Ne verrouille pas l’écran.';
     avis.hidden = false;
     var c = wodChrono;
     c.avisMinuteur = setTimeout(function () { if (wodChrono === c) avis.hidden = true; }, WOD_AVIS_MS);
@@ -25276,9 +25227,6 @@
     var now = Date.now();
     c.run.evts.push([now, code]);
     ecrireWodRun();   /* refusée : avertissement sur l'écran du chrono */
-    /* nouvelle chronologie : les bips repartent de maintenant, celui de l'instant de l'appui compris
-       (début du repos ou du round suivant, fin du dernier round) */
-    c.bipJusqua = now - 1;
     tickChronoWod();
   }
   /* correctif v232 : refus affiché sous le bouton Start de la carte, qui défile jusqu'à lui */
@@ -25306,17 +25254,12 @@
     }
     var plan = M.construirePhases(w);
     if (!plan) { refusStartWod(bouton, 'Ce WOD ne peut pas être chronométré.'); return; }
-    var audio = reveillerAudioWod();   /* appui de l'utilisateur : le son est débloqué ici */
     var run = { v: 1, wodId: w.id, empreinte: M.empreinte(w), debut: Date.now(), evts: [] };
     wodChrono = null;
     ouvrirChronoWod(w, plan, run, false);
-    var c = wodChrono;
-    /* premier bip planifié seulement quand la reprise du son est finie : les bips dus pendant l'attente (moins
-       d'une seconde de retard) sont alors joués, aucun n'est perdu ni joué en rafale */
-    audio.then(function () { if (wodChrono === c && !c.audioPret) { c.audioPret = true; tickChronoWod(); } });
     ecrireWodRun();
   }
-  /* reprise après un rechargement ou au retour au premier plan : lecture seule, aucun bip passé */
+  /* reprise après un rechargement ou au retour au premier plan : lecture seule */
   function reprendreChronoWod() {
     if (wodChrono || !wodMoteur() || !wodBib()) return;
     var brut;
@@ -25331,7 +25274,6 @@
     var plan = w ? wodMoteur().repriseValide(run, w, Date.now()) : null;
     if (!plan) return;
     ouvrirChronoWod(w, plan, run, true);
-    document.addEventListener('pointerdown', ensureRestTimerAudio, { once: true });
   }
   document.getElementById('wod-cartes').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('.wod-start') : null;
@@ -25342,8 +25284,6 @@
     if (code === 'n' || code === 'r') evtChronoWod(code);
   });
   document.getElementById('wod-chrono-annuler').addEventListener('click', function () { evtChronoWod('-'); });
-  /* correctif v232 : tout appui sur l'écran du chrono réveille le son (suspendu ou interrompu) */
-  document.getElementById('wod-chrono').addEventListener('pointerdown', function () { if (wodChrono) reveillerAudioWod(); });
   document.getElementById('wod-chrono-pause').addEventListener('click', function () {
     var c = wodChrono;
     if (!c) return;
@@ -25358,7 +25298,7 @@
   });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState && document.visibilityState !== 'visible') return;
-    if (wodChrono) { if (!wodChrono.fini) demanderEcranWod(); reveillerAudioWod(); tickChronoWod(); }
+    if (wodChrono) { if (!wodChrono.fini) demanderEcranWod(); tickChronoWod(); }
     else reprendreChronoWod();
   });
 
@@ -25372,7 +25312,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v234';
+  var APP_VERSION = 'v235';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

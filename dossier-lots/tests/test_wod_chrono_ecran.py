@@ -2,9 +2,11 @@
 données d'app fabriquées par restore_commun. Site servi sur OVRYK_URL (127.0.0.1:8765 par défaut).
 Horloge simulée (page.clock) ; AudioContext, Wake Lock et navigator.vibrate remplacés par des espions.
 Couvre : Start sur chaque carte, message au Start, une écriture de ovryk.wodRun au Start et à chaque appui,
-bips de chaque type de WOD identiques au moteur (nombre et instants), aucune vibration, repos entre les rounds et
-jamais après le dernier, arrêt au cap, Terminer, annulation, pause, repère visuel (3 dernières secondes, nouvelle
-phase), écran allumé (accordé, refusé, absent, relâché puis redemandé), reprise après rechargement sans bip passé,
+v235 (bips retirés) : aucun AudioContext créé ni repris, aucun oscillateur, aucune vibration, dans chaque format,
+au Start, aux appuis, à la reprise et au retour au premier plan, même avec un AudioContext déjà présent ;
+repos entre les rounds et jamais après le dernier, arrêt au cap, Terminer, annulation, pause, repère visuel
+renforcé (3 dernières secondes : couleur, cadre, chiffres qui battent ; nouvelle phase pendant 2 s ; 390 et
+375 px), écran allumé (accordé, refusé, absent, relâché puis redemandé), reprise après rechargement,
 chrono périmé ou d'un autre WOD ignoré sans écriture, Start refusé pendant un repos de séance, Quitter et Fermer,
 clé absente de l'export et effacée à la réinitialisation, 390 et 375 px, aucune erreur JavaScript.
 Usage : python3 test_wod_chrono_ecran.py   (serveur local lancé)"""
@@ -41,9 +43,9 @@ ESPIONS = """
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => window.__vis });
   /* faux AudioContext pilotable : état de départ window.__etatAudio (running par défaut), reprise immédiate ou
      après window.__repriseDelai ms ; chaque start() est noté avec l'état du contexte à cet instant */
-  window.__etatAudio = 'running'; window.__repriseDelai = 0; window.__reprises = 0;
+  window.__etatAudio = 'running'; window.__repriseDelai = 0; window.__reprises = 0; window.__ctxCrees = 0;
   class FauxCtx {
-    constructor() { this.state = window.__etatAudio; this.currentTime = 0; this.destination = {}; window.__ctx = this; }
+    constructor() { window.__ctxCrees++; this.state = window.__etatAudio; this.currentTime = 0; this.destination = {}; window.__ctx = this; }
     resume() { window.__reprises++; const c = this;
       return new Promise(ok => { const fin = () => { c.state = 'running'; ok(); }; if (window.__repriseDelai > 0) setTimeout(fin, window.__repriseDelai); else fin(); }); }
     createOscillator() { const ctx = this; const o = { type: '', frequency: { value: 0 }, connect() {}, stop() {},
@@ -70,22 +72,16 @@ def ouvrir_wod(page):
 def visible(page, sel): return page.is_visible(sel)
 def texte(page, sel): return (page.text_content(sel) or '').strip() if page.is_visible(sel) else ''   # textContent : sans les majuscules du CSS
 def run(page): v = page.evaluate("(k) => localStorage.getItem(k)", RUN); return json.loads(v) if v else None
-def bips(page): return page.evaluate("() => window.__bips")
-def attendus(page):
-    return page.evaluate("""() => { const r = JSON.parse(localStorage.getItem('ovryk.wodRun'));
-      const cat = JSON.parse(localStorage.getItem('ovryk.wodCatalog'));
-      const w = cat.wods.filter(x => x.id === r.wodId)[0]; const C = window.OVRYK_WOD_CHRONO;
-      return C.bipsEntre(C.construirePhases(w), r, r.debut, r.debut + 1e9).map(b => b.t); }""")
+def audio(page): return page.evaluate("() => ({ crees: window.__ctxCrees, reprises: window.__reprises, oscillateurs: window.__bips.length, vibrations: window.__vibrations })")
 def plan(page, w): return page.evaluate("(w) => { const p = window.OVRYK_WOD_CHRONO.construirePhases(w); return { limite: p.limite, phases: p.phases.map(x => [x.type, x.duree]) }; }", w)
 def demarrer(page, w):
     poser_catalogue(page, w); page.reload(); page.clock.run_for(400); ouvrir_wod(page)
-    page.evaluate("() => { window.__bips = []; window.__vibrations = 0; }")
+    page.evaluate("() => { window.__bips = []; window.__vibrations = 0; window.__ctxCrees = 0; window.__reprises = 0; }")
     page.click('#wod-cartes .wod-start'); page.clock.run_for(50)
-def compare_bips(page, nom, apres=0):
-    # apres : seuls les bips après cet instant comptent (un appui annulé a pu sonner avant d'être annulé)
-    rec = sorted(b['at'] for b in bips(page) if b['at'] > apres); att = sorted(t for t in attendus(page) if t > apres)
-    ok = len(rec) == len(att) and all(abs(a - b) <= 150 for a, b in zip(rec, att))
-    check(ok, '%s : bips identiques au moteur (%d joués, %d attendus)' % (nom, len(rec), len(att)))
+def sans_son(page, nom):
+    # v235 : le chrono WOD ne touche à aucun AudioContext (ni création, ni reprise, ni oscillateur) et ne vibre pas
+    a = audio(page)
+    check(a == {'crees': 0, 'reprises': 0, 'oscillateurs': 0, 'vibrations': 0}, '%s : aucun son, aucun AudioContext créé ni repris, aucune vibration (%s)' % (nom, a))
 def fond(page): return page.evaluate("() => { const c = getComputedStyle(document.getElementById('wod-chrono')); return c.backgroundColor + ' | ' + c.boxShadow; }")
 def opaque(page): return page.evaluate("() => { const c = getComputedStyle(document.getElementById('wod-chrono')).backgroundImage + getComputedStyle(document.getElementById('wod-chrono')).backgroundColor; return c; }")
 
@@ -104,12 +100,13 @@ with sync_playwright() as p:
         check(cap_carte == 'Time cap : %d min' % (plan(page, WODS['simple'])['limite'] // 60), 'time cap de la carte égal à la limite du chrono (%s)' % cap_carte)
 
         # ---- Start : message, écriture, préparation ----
+        page.evaluate("() => { window.__ctxCrees = 0; window.__reprises = 0; window.__bips = []; window.__vibrations = 0; }")
         page.evaluate("""() => { window.__ecrituresRun = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
             if (k === 'ovryk.wodRun') window.__ecrituresRun++; return o.call(this, k, v); }; }""")
         ecr = lambda: page.evaluate('() => window.__ecrituresRun')
         page.click('#wod-cartes .wod-start'); page.clock.run_for(50)
         check(visible(page, '#wod-chrono'), 'Start : écran du chrono ouvert')
-        check(texte(page, '#wod-chrono-avis') == 'Ne verrouille pas l’écran. Vérifie l’interrupteur de sonnerie.', 'Start : message écran et sonnerie (%s)' % texte(page, '#wod-chrono-avis'))
+        check(texte(page, '#wod-chrono-avis') == 'Ne verrouille pas l’écran.', 'Start : message « Ne verrouille pas l’écran. » seul, plus de mention de la sonnerie (%s)' % texte(page, '#wod-chrono-avis'))
         check(texte(page, '#wod-chrono-phase').lower() == 'préparation' and texte(page, '#wod-chrono-temps') == '0:10', 'préparation de 10 s affichée')
         r0 = run(page)
         check(r0 and r0['v'] == 1 and r0['wodId'] == 'w0002' and r0['evts'] == [] and ecr() == 1, 'Start : une seule écriture de ovryk.wodRun')
@@ -123,13 +120,21 @@ with sync_playwright() as p:
         page.clock.run_for(2600)   # 7,8 s : 3 dernières secondes de la préparation
         cl = page.evaluate("() => document.getElementById('wod-chrono').className")
         check('is-derniers' in cl and fond(page) != base, 'repère : couleur des 3 dernières secondes (%s)' % cl)
+        st = page.evaluate("""() => { const e = document.getElementById('wod-chrono'), t = document.getElementById('wod-chrono-temps'), c = getComputedStyle(e);
+            return { cadre: c.boxShadow, anim: getComputedStyle(t).animationName, couleurTemps: getComputedStyle(t).color,
+                     accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() }; }""")
+        check(st['anim'] == 'wod-chrono-bat' and st['cadre'].count('inset') == 2, 'repère renforcé : cadre épais et chiffres qui battent pendant les 3 dernières secondes (%s)' % st)
         check(opaque(page) == fond_page, 'repère : le fond opaque de l’écran reste en dessous (rien de l’onglet ne transparaît)')
         page.clock.run_for(2500)   # 10,3 s : nouvelle phase
         cl = page.evaluate("() => document.getElementById('wod-chrono').className")
         check('is-nouvelle' in cl and 'is-derniers' not in cl and fond(page) != base and opaque(page) == fond_page, 'repère : couleur d’une nouvelle phase, fond opaque gardé (%s)' % cl)
-        page.clock.run_for(2000)
+        page.clock.run_for(1400)   # 11,7 s : toujours la nouvelle phase (2 s depuis v235)
+        cl = page.evaluate("() => document.getElementById('wod-chrono').className")
+        check('is-nouvelle' in cl, 'repère : nouvelle phase encore marquée à 1,7 s (%s)' % cl)
+        page.clock.run_for(600)
         cl = page.evaluate("() => document.getElementById('wod-chrono').className")
         check('is-nouvelle' not in cl and 'is-derniers' not in cl and fond(page) == base, 'repère : couleur normale au milieu d’une phase')
+        check(page.evaluate("() => getComputedStyle(document.getElementById('wod-chrono-temps')).animationName") == 'none', 'repère : chiffres immobiles hors des 3 dernières secondes')
 
         # ---- pause, Terminer, Reprendre ----
         page.click('#wod-chrono-pause'); page.clock.run_for(30000)
@@ -144,7 +149,8 @@ with sync_playwright() as p:
         page.click('#wod-chrono-annuler'); page.clock.run_for(1000)
         check(texte(page, '#wod-chrono-phase').lower() != 'terminé' and texte(page, '#wod-chrono-temps') == '0:11', 'Reprendre : le chrono continue sans perte (%s)' % texte(page, '#wod-chrono-temps'))
         check(ecr() == 1 + 4, 'une écriture par appui : Start, Pause, Continuer, Terminer, Reprendre (%d)' % ecr())
-        check(page.evaluate('() => window.__vibrations') == 0, 'aucune vibration')
+        page.mouse.click(5, 300); page.clock.run_for(200)   # appui sur l'écran du chrono
+        sans_son(page, 'Start, pause, Terminer, Reprendre, appui sur l’écran')
 
         # ---- Quitter avec confirmation ----
         page.click('#wod-chrono-quitter'); page.clock.run_for(200)
@@ -174,8 +180,7 @@ with sync_playwright() as p:
         temps_fin = texte(page, '#wod-chrono-temps'); page.clock.run_for(20000)
         check(texte(page, '#wod-chrono-temps') == temps_fin, 'temps figé après le dernier round (%s)' % temps_fin)
         check(page.evaluate('() => window.__wl.sentinelles.slice(-1)[0].released'), 'fin : écran allumé relâché')
-        annule = [e[0] for e in run(page)['evts'] if e[1] == '-'][0]
-        compare_bips(page, 'for time en rounds avec repos', annule)
+        sans_son(page, 'for time en rounds avec repos')
         page.click('#wod-chrono-quitter'); page.clock.run_for(200)
         check(not visible(page, '#wod-chrono') and not visible(page, '#confirm-modal-overlay') and run(page) is None, 'Fermer après la fin : sans confirmation, clé effacée')
 
@@ -184,10 +189,10 @@ with sync_playwright() as p:
         lim = plan(page, WODS['simple'])['limite']
         page.clock.run_for((10 + lim + 30) * S)
         check(texte(page, '#wod-chrono-phase').lower() == 'time cap atteint' and texte(page, '#wod-chrono-temps') == '%d:00' % (lim // 60), 'for time : arrêt au cap, temps figé au cap')
-        compare_bips(page, 'for time sans appui (cap)')
+        sans_son(page, 'for time sans appui (cap)')
         page.click('#wod-chrono-quitter'); page.clock.run_for(200)
 
-        # ---- formats à durée fixe : bips identiques au moteur, aucune vibration ----
+        # ---- formats à durée fixe : aucun son, aucune vibration ----
         for nom in ['amrap', 'max', 'emom', 'intervalles', 'echelle', 'fenetres']:
             w = WODS[nom]; pl = plan(page, w)
             demarrer(page, w)
@@ -228,12 +233,11 @@ with sync_playwright() as p:
                 page.clock.run_for((10 + total + 3) * S)
                 check(texte(page, '#wod-chrono-phase').lower() == 'terminé' and texte(page, '#wod-chrono-temps') == '%d:%02d' % (total // 60, total % 60),
                       '%s : terminé après %d s' % (nom, total))
-            compare_bips(page, nom)
-            check(page.evaluate('() => window.__vibrations') == 0, '%s : aucune vibration' % nom)
+            sans_son(page, nom)
             page.click('#wod-chrono-quitter'); page.clock.run_for(200)
             if visible(page, '#confirm-modal-overlay'): page.click('#confirm-modal-confirm'); page.clock.run_for(200)
 
-        # ---- reprise après rechargement, sans bip passé, sans écriture ----
+        # ---- reprise après rechargement, sans son, sans écriture ----
         demarrer(page, WODS['amrap'])
         page.clock.run_for(10 * S + 30 * S); page.click('#wod-chrono-action'); page.clock.run_for(30 * S)
         avant = R.ls(page)
@@ -244,16 +248,19 @@ with sync_playwright() as p:
         check(visible(page, '#wod-chrono') and abs(aff - reste / 1000) <= 1, 'rechargement : chrono repris au temps du moteur (%s, %.1f s restantes)' % (texte(page, '#wod-chrono-temps'), reste / 1000))
         check(texte(page, '#wod-chrono-rounds') == 'Rounds : 1', 'rechargement : rounds comptés gardés')
         check('Chrono repris' in texte(page, '#wod-chrono-avis'), 'rechargement : message de reprise')
-        check(page.evaluate('() => window.__bips.length') == 0, 'rechargement : aucun bip passé rejoué')
+        check('Chrono repris.' == texte(page, '#wod-chrono-avis'), 'rechargement : message de reprise sans mention des bips (%s)' % texte(page, '#wod-chrono-avis'))
+        sans_son(page, 'rechargement')
         check(R.ls(page) == avant, 'rechargement : rien n’est écrit')
-        page.mouse.click(5, 5); page.clock.run_for(int(reste) + 500)
-        check(page.evaluate('() => window.__bips.length') >= 3, 'après un appui : bips des 3 dernières secondes joués')
-        # arrière-plan : JavaScript suspendu 90 s puis retour, aucune rafale de bips
+        page.mouse.click(5, 5); page.clock.run_for(int(reste) - 2000)
+        check('is-derniers' in page.evaluate("() => document.getElementById('wod-chrono').className"), 'après la reprise : repère des 3 dernières secondes affiché')
+        page.clock.run_for(2500)
+        sans_son(page, 'reprise puis appui sur l’écran')
+        # arrière-plan : JavaScript suspendu 90 s puis retour
         # comme un vrai navigateur : l'écran allumé est relâché quand l'app passe en arrière-plan
         page.evaluate("() => { window.__bips = []; window.__vis = 'hidden'; window.__wl.sentinelles.forEach(s => s.released || s.release()); document.dispatchEvent(new Event('visibilitychange')); }")
         page.clock.fast_forward(90 * S)
         page.evaluate("() => { window.__vis = 'visible'; document.dispatchEvent(new Event('visibilitychange')); }"); page.clock.run_for(300)
-        check(page.evaluate('() => window.__bips.length') <= 1, 'retour au premier plan après 90 s : aucune rafale de bips (%d)' % page.evaluate('() => window.__bips.length'))
+        sans_son(page, 'retour au premier plan après 90 s')
         check(page.evaluate('() => window.__wl.demandes') >= 2, 'retour au premier plan : écran allumé redemandé')
         page.click('#wod-chrono-quitter'); page.clock.run_for(200); page.click('#confirm-modal-confirm'); page.clock.run_for(200)
 
@@ -287,29 +294,35 @@ with sync_playwright() as p:
 
         page.click('#wod-chrono-quitter'); page.clock.run_for(200); page.click('#confirm-modal-confirm'); page.clock.run_for(200)
 
-        # ---- son : contexte suspendu au Start, premier bip gardé ----
-        poser_catalogue(page, WODS['amrap']); page.reload(); page.clock.run_for(400); ouvrir_wod(page)
-        page.evaluate("() => { window.__bips = []; window.__etatAudio = 'suspended'; window.__repriseDelai = 7200; }")
-        page.click('#wod-cartes .wod-start'); page.clock.run_for(6000)
-        check(page.evaluate('() => window.__ctx.state') == 'suspended' and page.evaluate('() => window.__bips.length') == 0, 'son suspendu : aucun bip planifié tant que la reprise n’est pas finie')
-        page.clock.run_for(4500)
-        bp = bips(page)
-        prep = [b for b in bp if b['at'] - run(page)['debut'] <= 9500]
-        check(len(prep) == 3 and all(b['etat'] == 'running' for b in bp), 'reprise du son finie à 7,2 s : les 3 bips de la préparation joués, le premier gardé (%s)' % [b['at'] - run(page)['debut'] for b in prep])
-        check(len([b for b in bp if abs(b['at'] - prep[0]['at']) < 300]) == 1 if prep else False, 'premier bip joué seul, sans rafale')
-        # ---- son interrompu (iOS, appel) en cours de WOD, puis repris : aucune rafale ----
-        page.evaluate("() => { window.__bips = []; window.__repriseDelai = 0; window.__ctx.state = 'interrupted'; }")
-        debut_coupure = page.evaluate('() => Date.now()')
-        page.clock.run_for(185 * S)   # coupure de 10,5 s à 195,5 s : fin de la première série (3-2-1, début du repos)
-        check(page.evaluate('() => window.__bips.length') == 0, 'son interrompu : aucun bip planifié pendant la coupure (rien ne part en rafale à la reprise)')
+        # ---- v235 : l'AudioContext du minuteur de repos (créé par un vrai repos) n'est ni repris ni utilisé par le chrono ----
+        d3 = R.dataset('c', 1); d3['sessions'].append(R.live_session('live-3'))
+        page.evaluate("() => { localStorage.clear(); localStorage.setItem('ovryk.muscuPurge', '{}'); }")
+        for k, v in d3.items(): R.jset(page, 'ovryk.' + k, v)
+        page.reload(); page.clock.run_for(400)   # même préparation que plus bas : deux démarrages
+        now = page.evaluate('() => Date.now()')
+        R.jset(page, 'ovryk.restTimer', {'nom': 'Mouvement fabriqué', 'total': 60, 'finLe': now + 4 * S, 'seanceId': 'live-3'})
+        poser_catalogue(page, WODS['emom']); page.reload(); page.clock.run_for(400)
+        page.mouse.click(5, 5); page.clock.run_for(300)   # appui : le minuteur de repos repris crée son AudioContext
+        check(page.evaluate('() => window.__ctxCrees') == 1, 'repos de séance repris : AudioContext créé par le minuteur de repos')
+        page.clock.run_for(12 * S)   # fin du repos (son du minuteur de repos, hors chrono)
+        page.evaluate("() => { window.__ctxExterne = window.__ctx; window.__ctx.state = 'suspended'; window.__ctxCrees = 0; window.__reprises = 0; window.__bips = []; window.__vibrations = 0; }")
+        ouvrir_wod(page)
+        page.click('#wod-cartes .wod-start'); page.clock.run_for(15 * S)
+        check(visible(page, '#wod-chrono'), 'après la fin du repos : chrono lancé')
         page.mouse.click(10, 300); page.clock.run_for(300)
-        fin_coupure = page.evaluate('() => Date.now()')
-        check(page.evaluate('() => window.__ctx.state') == 'running', 'appui sur l’écran du chrono : son interrompu relancé')
-        page.clock.run_for(70 * S)
-        bp = bips(page)
-        check(all(b['etat'] == 'running' for b in bp) and all(b['at'] >= fin_coupure - 1000 for b in bp), 'après la reprise : seulement des bips à venir, aucun bip de la coupure')
-        rafale = max([len([x for x in bp if 0 <= x['at'] - b['at'] < 500]) for b in bp] or [0])
-        check(bp and rafale == 1, 'après la reprise : bips joués un par un (%d bips, au plus %d en 0,5 s)' % (len(bp), rafale))
+        page.evaluate("() => { window.__vis = 'hidden'; document.dispatchEvent(new Event('visibilitychange')); }"); page.clock.run_for(5 * S)
+        page.evaluate("() => { window.__vis = 'visible'; document.dispatchEvent(new Event('visibilitychange')); }"); page.clock.run_for(60 * S)
+        sans_son(page, 'AudioContext du minuteur de repos déjà présent')
+        check(page.evaluate("() => window.__ctxExterne.state") == 'suspended', 'AudioContext du minuteur de repos : laissé suspendu, jamais repris par le chrono')
+        # repère des 3 dernières secondes à 390 et 375 px : libellé agrandi, chiffres qui battent, rien ne déborde
+        page.clock.run_for(60 * S - (page.evaluate('() => Date.now()') - run(page)['debut'] - 10 * S) % (60 * S) - 2500)
+        check('is-derniers' in page.evaluate("() => document.getElementById('wod-chrono').className"), 'EMOM : 3 dernières secondes d’une minute marquées')
+        for (lw, lh) in ((390, 844), (375, 667)):
+            page.set_viewport_size({'width': lw, 'height': lh}); page.clock.run_for(100)
+            deb = page.evaluate("() => { const e = document.getElementById('wod-chrono'); return e.scrollWidth > e.clientWidth || document.scrollingElement.scrollWidth > innerWidth; }")
+            ph = page.evaluate("() => { const r = document.getElementById('wod-chrono-phase').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }")
+            check(not deb and ph, '%d px : repère des 3 dernières secondes sans débordement' % lw)
+        page.set_viewport_size({'width': 390, 'height': 844})
         page.click('#wod-chrono-quitter'); page.clock.run_for(200); page.click('#confirm-modal-confirm'); page.clock.run_for(200)
         page.evaluate("() => { window.__etatAudio = 'running'; }")
 
