@@ -170,34 +170,35 @@ egal(p.comptes, { 1: 3, 2: 1 }, 'AMRAP en séries : rounds comptés par série, 
 p = C.position(P.emom, run(W.emom), T0 + PR + 4 * 60 * S + 10 * S);
 check(p.phase.minute === 5 && p.restePhase === 50 * S, 'EMOM : minute 5, 50 s restantes');
 
-/* ---------- bips ---------- */
-const nb = (plan, r, t1) => C.bipsEntre(plan, r, T0, T0 + (t1 || 1e9)).length;
-const types = (plan, r) => C.bipsEntre(plan, r, T0, T0 + 1e9).map(b => b.type);
-check(nb(P.amrap, run(W.amrap)) === 8, 'AMRAP : 8 bips (3-2-1 de départ, départ, 3-2-1 de fin, fin), ' + nb(P.amrap, run(W.amrap)));
-check(nb(P.emom, run(W.emom)) === 3 + 12 + 36 + 1, 'EMOM 12 min : 52 bips (' + nb(P.emom, run(W.emom)) + ')');
-const bE = C.bipsEntre(P.emom, run(W.emom), T0, T0 + 1e9);
-check(bE.filter(b => b.type === 'phase').map(b => (b.t - T0 - PR) / 60000).join() === '0,1,2,3,4,5,6,7,8,9,10,11', 'EMOM : un bip de changement au début de chaque minute');
-check(bE.filter(b => b.type === 'court').slice(0, 3).map(b => b.t - T0).join() === '7000,8000,9000', 'préparation : bips à 3, 2 et 1 s');
-check(nb(P.emomRepos, run(W.emomRepos)) === 3 + 23 + 23 * 3 + 1, 'EMOM avec repos : bips du repos compris (' + nb(P.emomRepos, run(W.emomRepos)) + ')');
-check(nb(P.simple, run(W.simple)) === 8, 'for time sans appui : 3-2-1, départ, 3-2-1 du cap, fin du cap (' + nb(P.simple, run(W.simple)) + ')');
-egal(types(P.simple, ft), ['court', 'court', 'court', 'phase'], 'Terminer : aucun bip après l’appui');
-const fiBips = C.bipsEntre(P.roundsRepos, fini, T0, T0 + 1e9);
-check(fiBips[fiBips.length - 1].type === 'fin' && fiBips[fiBips.length - 1].t === T0 + PR + 580 * S, 'for time : bip de fin au dernier Round terminé');
-check(fiBips.filter(b => b.type === 'court').length === 3 + 9, 'for time avec repos : 3-2-1 de chaque repos (' + fiBips.filter(b => b.type === 'court').length + ')');
-const pr = run(W.reposInterne, [[PR + 40 * S, 'p'], [PR + 70 * S, 'u'], [PR + 80 * S, 'n']]);
-const bp = C.bipsEntre(P.reposInterne, pr, T0, T0 + 1e9).filter(b => b.type === 'phase').map(b => (b.t - T0 - PR) / S);
-egal(bp.slice(0, 3), [0, 80, 110], 'pause : les bips du repos suivant sont décalés de la pause');
-const coupe = [0, 30, 300, 701, 1e6].map(x => T0 + x * S);
-let tot = 0; for (let i = 0; i < coupe.length - 1; i++) tot += C.bipsEntre(P.amrap, run(W.amrap), coupe[i], coupe[i + 1]).length;
-check(tot === nb(P.amrap, run(W.amrap)), 'bips par fenêtres successives : aucun doublon, aucun oubli');
-const chaque = new Set(bE.map(b => b.t));
-check(chaque.size === bE.length, 'un seul bip par instant');
+/* ---------- v235 : bips retirés (décision du 2026-12-29), le repère visuel est le seul signal ---------- */
+check(C.bipsEntre === undefined, 'v235 : le moteur n’expose plus de calcul de bips');
+const srcMoteur = fs.readFileSync(path.resolve(arg('--moteur') || path.join(RACINE, 'data', 'wod-chrono.js')), 'utf8');
+check(!/AudioContext|vibrate|oscillat/i.test(srcMoteur), 'v235 : le moteur ne parle ni de son ni de vibration');
 
 /* ---------- repère visuel ---------- */
 let ind = C.indicateurs(P.amrap, run(W.amrap), T0 + 8 * S);
 check(ind.derniers && !ind.nouvelle, 'repère : 3 dernières secondes de la préparation');
 ind = C.indicateurs(P.amrap, run(W.amrap), T0 + PR + 500);
-check(ind.nouvelle && !ind.derniers, 'repère : nouvelle phase pendant 1 s');
+check(ind.nouvelle && !ind.derniers, 'repère : nouvelle phase au début de la phase');
+ind = C.indicateurs(P.amrap, run(W.amrap), T0 + PR + 1900);
+check(ind.nouvelle, 'repère : nouvelle phase encore marquée à 1,9 s (2 s depuis v235)');
+ind = C.indicateurs(P.amrap, run(W.amrap), T0 + PR + 2100);
+check(!ind.nouvelle && !ind.derniers, 'repère : nouvelle phase éteinte après 2 s');
+ind = C.indicateurs(P.amrap, run(W.amrap), T0 + 6900);
+check(!ind.derniers, 'repère : rien à 3,1 s de la fin de la préparation');
+ind = C.indicateurs(P.amrap, run(W.amrap), T0 + 7100);
+check(ind.derniers && !ind.nouvelle, 'repère : 3 dernières secondes dès 2,9 s de la fin');
+const debutsEmom = [];
+for (let k = 0; k < 12; k++) if (C.indicateurs(P.emom, run(W.emom), T0 + PR + k * 60 * S + 500).nouvelle) debutsEmom.push(k);
+check(debutsEmom.length === 12, 'repère : nouvelle phase au début de chacune des 12 minutes d’EMOM (' + debutsEmom.length + ')');
+ind = C.indicateurs(P.roundsRepos, fini, T0 + PR + 100 * S + 500);
+check(ind.nouvelle, 'repère : nouvelle phase au début du repos après Round terminé');
+ind = C.indicateurs(P.simple, run(W.simple, [[PR + 500, 'p']]), T0 + PR + 60 * S);
+check(!ind.nouvelle && !ind.derniers, 'repère : éteint pendant une pause prise au début d’une phase');
+ind = C.indicateurs(P.simple, run(W.simple, [[PR + (P.simple.limite - 2) * S, 'p']]), T0 + PR + (P.simple.limite + 60) * S);
+check(!ind.nouvelle && !ind.derniers, 'repère : éteint pendant une pause prise dans les 3 dernières secondes avant le cap');
+ind = C.indicateurs(P.simple, ft, T0 + PR + 201 * S);
+check(!ind.nouvelle && !ind.derniers, 'repère : éteint après Terminer');
 ind = C.indicateurs(P.amrap, run(W.amrap), T0 + PR + 300 * S);
 check(!ind.nouvelle && !ind.derniers, 'repère : rien au milieu d’une phase');
 ind = C.indicateurs(P.emom, run(W.emom), T0 + PR + 58 * S);
