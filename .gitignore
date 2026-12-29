@@ -62,3 +62,11 @@ serveur-push/node_modules/
 *.secret
 *.key
 vapid-private*
+
+# module WOD (lot 20) : programmation et catalogue privés, jamais dans le dépôt public.
+# Seuls le programme et le catalogue fictifs des tests sont suivis.
+catalogue-wod*.json
+*.programme.txt
+programmation*.txt
+!dossier-lots/tests/fixtures/catalogue-wod-fictif.json
+!dossier-lots/tests/fixtures/wod-fictif.programme.txt

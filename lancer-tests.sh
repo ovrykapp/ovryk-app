@@ -1,6 +1,8 @@
 #!/bin/bash
 # Lance TOUS les tests actuels d'Ovryk, au premier plan, et s'arrête au premier échec.
 # Usage : ./lancer-tests.sh <export de référence .json> <export ancien .json>   (depuis n'importe où)
+#   Lot 20 (WOD) : 3e et 4e arguments facultatifs, le programme privé .txt et le catalogue privé .json : ajoute la
+#   suite anti-recopie (outils/anti-recopie-wod.js). Ces fichiers sont lus en argument, jamais copiés dans le dépôt.
 #   Les deux exports sont des fichiers personnels (jamais versionnés) : ils sont passés en arguments, aucun nom n'est écrit ici.
 #   REF_HTML=chemin/index.html ./lancer-tests.sh   (version de référence ; par défaut index.html de la branche main)
 # Prérequis : python3 avec playwright (chromium), node, git et deux exports Ovryk. Rien n'est écrit dans l'app installée :
@@ -9,6 +11,8 @@ cd "$(dirname "$0")" || exit 1
 T=dossier-lots/tests
 E1="$1"
 E0="$2"
+WOD_TXT="$3"
+WOD_JSON="$4"
 PY=""; for c in /usr/bin/python3 python3; do "$c" -c "import playwright" 2>/dev/null && { PY=$c; break; }; done
 [ -n "$PY" ] || { echo "python3 avec playwright introuvable"; exit 1; }
 [ -f "$E1" ] && [ -f "$E0" ] || { echo "Usage : ./lancer-tests.sh <export de référence .json> <export ancien .json>"; exit 1; }
@@ -72,6 +76,13 @@ suite "cycles C37 à C50 contre main" $PY $T/test_cycles_c37_c50.py index.html "
 suite "estimation du 1RM" $PY $T/test_estimation_1rm.py index.html
 suite "calibrage du 1RM" $PY $T/test_calibrage_1rm.py index.html
 suite "contrôle des 1RM" $PY $T/test_controle_1rm.py index.html
+
+# module WOD (lot 20) : outil de construction et validation de l'import, sur données fictives
+suite "WOD : construction" $PY $T/test_wod_construction.py
+suite "WOD : validation de l'import" $PY $T/test_wod_validation.py
+if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
+  custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
+fi
 
 # tirage
 for t in historique chemins fin; do suite "tirage : $t" $PY $T/test_tirage_$t.py index.html; done

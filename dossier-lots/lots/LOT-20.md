@@ -1,0 +1,79 @@
+# LOT 20. Module WOD
+
+Statut (2026-12-29) : livraison A-1 (v227) faite en local sur la branche wod-a, non fusionnée, non poussée. A-2 attend le go de Ruben après validation des comptes du catalogue privé.
+
+Règles de livraison propres à ce lot (décision de Ruben) : branche locale, pas de PR, fusion dans main en local après son go, aucun push à aucun moment sans son accord ; arrêt après A-3 pour l'audit Opus et son export de sécurité.
+
+## Principe : catalogue 100 % privé
+
+Le catalogue est fait des vrais WODs de la programmation de Ruben, mais rien de cette programmation n'entre dans le dépôt ni dans un commit : ni WOD, ni squelette, ni nom de WOD, ni texte. Le dépôt contient seulement :
+
+* data/wod-bibliotheque.js : mouvements génériques (nom exact, famille, matériel, modalité, partie du corps, unité, secondes par unité, charge Rx homme), estimation du temps, validation stricte d'un catalogue (partagée par l'outil et l'import). Précaché par sw.js. Chargé par l'app à partir de A-2.
+* outils/construire-catalogue-wod.js : code et table de remplacement, aucune donnée.
+* outils/verifier-wod.js (lancé par check.sh, ligne WOD_OK) et outils/anti-recopie-wod.js (reçoit en argument le programme et le catalogue privés).
+* dossier-lots/tests/fixtures : un programme et un catalogue fictifs, inventés pour les tests.
+
+Le .gitignore bloque catalogue-wod*.json, *.programme.txt et programmation*.txt, sauf les deux fichiers fictifs.
+
+## Construction du catalogue privé (hors dépôt)
+
+node outils/construire-catalogue-wod.js <programme .txt> <catalogue .json>, lecture et écriture seulement dans le dossier privé WOD du Bureau (les tests utilisent un dossier temporaire du système). Rapport : uniquement des comptes par motif.
+
+* Gardés : entrées WOD, Competitor option (WOD distinct), WODs nommés et de compétition.
+* Hors périmètre : pre workout, post workout, skill work, accessoires, séries de force, séances enfants ou ados.
+* Écartés : partner, team, synchro, relais ; plusieurs parties ; mouvement hors bibliothèque (le nom est refusé, le WOD compté) ; mouvements qui font écarter le WOD (bench press, sandbag, bear crawl, L-sit, goblet hold, disque, sac ou gilet lesté, charge au poids de corps, med-ball) ; quantité absente ; format non reconnu (progressions ouvertes, tabata) ; plus de 30 minutes estimées ; doublons.
+* Le JSON (version 1) ne contient que : noms exacts de mouvements de la bibliothèque, nombres (rounds, minutes, intervalle, horloge, repos, cap, échelle, répétitions, distances, calories, charges en kg Rx homme), format, type, catégorie, et le nom court des WODs nommés ou de compétition. Aucune date, aucun autre texte. Il est validé par la fonction de l'import avant d'être écrit.
+* Charges : la valeur homme (la plus haute des deux), en kg (livres et pood convertis) ; à défaut, la charge Rx de la bibliothèque. Pas de pourcentage du 1RM.
+
+## Table de remplacement (validée par Ruben le 2026-12-29)
+
+Appliquée à la construction. Un WOD nommé ou de compétition dont un mouvement est remplacé perd son nom.
+
+| Exclu | Remplaçant | Ratio | Charge |
+|---|---|---|---|
+| Muscle-up (barre ou anneaux) | Traction | 1 pour 3 | |
+| HSPU | Pompe | 1 pour 2 | |
+| Chest-to-bar | Traction | 1 pour 1 | |
+| Toes-to-bar | V-up | 1 pour 1 | |
+| Ring dip | Pompe | 1 pour 2 | |
+| Ring row | Rowing à l'haltère | 1 pour 1 | 22,5 kg |
+| Handstand walk | Pompe | 1 m pour 1 rep, arrondi | |
+| Wall ball | Thruster à un haltère | 1 pour 1 | 10 kg |
+| Montée de corde | Traction | 1 pour 3 | |
+| Back extension | Kettlebell swing | 1 pour 1 | 16 kg |
+| GHD sit-up | Sit-up | 1 pour 1 | |
+| Hip extension | Kettlebell swing | 1 pour 1 | 16 kg |
+| Double-under | Corde à sauter | 1 pour 2 | |
+| Sumo deadlift high pull | Kettlebell swing | 1 pour 1 | 24 kg |
+| Fente arrière alternée en back rack | Back squat | 2 pas pour 1 | même charge |
+| Walking lunge sans charge | Air squat | 1 pas pour 1 | |
+| Walking lunge avec charge | Goblet squat | 2 pas pour 1 | charge prévue (haltère ou kettlebell), sinon 24 kg |
+| Wall walk | Pompe | 1 pour 3 | |
+| Supine toe touch | V-up | 1 pour 1 | |
+| Lying leg raise | Hollow rock | 1 pour 1 | |
+| Freestanding shoulder tap | Mountain climber | 1 pour 1 | |
+| Skin-the-cat | V-up | 1 pour 2 | |
+| L-sit pull-up | Traction stricte | 1 pour 1 | |
+| Fente arrière en front rack | Front squat | 2 pas pour 1 | même charge |
+| Shuttle run | Course | 1 navette pour 15 m, total arrondi à 10 m | |
+| AbMat sit-up | Sit-up | 1 pour 1 | |
+| Kipping pull-up (ligne marquée kipping seulement) | Traction stricte | 1 pour 1 | |
+| Ski erg ou machine au choix | Rameur (mètres ou calories) | 1 pour 1 | |
+
+Cas tranchés : knees-to-elbows gardé ; sit-ups classiques gardés ; les fentes hors table restent si la bibliothèque les a ; burpee par-dessus un obstacle et burpee box jump-over gardés. Une walking lunge en distance (mètres) n'a pas de règle : le WOD est écarté et compté.
+
+## Estimation du temps
+
+Secondes par unité de chaque mouvement, 8 s de transition par créneau, 10 s par round, coefficient 0,97, créneau « max » compté 60 s. AMRAP, EMOM et every X : durée prescrite. Au-delà de 30 minutes, un WOD n'entre pas dans le catalogue.
+
+## Livraisons
+
+* A-1 (v227) : bibliothèque, outil, vérificateur, anti-recopie, fichiers fictifs, tests (test_wod_construction.py, test_wod_validation.py), précache, .gitignore. Aucune interface.
+* A-2 (v228) : onglet WOD (5 entrées, Séance au centre, vérifié à 390 et 375 px), écran vide avec « Importer mes WODs », réimporter et supprimer, validation stricte, clé ovryk.wodCatalog hors DB_KEYS (jamais exportée ni restaurée, effacée à la réinitialisation), 5 cartes tirées du catalogue avec formats variés, Régénérer sans répéter tant qu'il en reste, temps estimé en fourchette étiqueté estimation et time cap, textContent seulement.
+* A-3 (v229) : filtres et ovryk.wodSettings (matériel, format, durée, modalité, partie du corps), dans DB_KEYS, exportée ; une sauvegarde sans la clé garde les filtres actuels. Puis arrêt pour l'audit Opus.
+* A2 : Modifier. B : chrono à phases (for time, AMRAP, EMOM, every X, intervalles), Date.now, bips débloqués au premier appui, écran maintenu allumé avec repli, aucune vibration, ovryk.wodRun hors DB_KEYS.
+
+## Avancement
+
+* 2026-12-29 : commit local d'une première version (données dérivées de la programmation) purgé avant tout push, puis A-1 refaite selon le principe ci-dessus.
+* A-1 faite le 2026-12-29 (v227), branche wod-a.
