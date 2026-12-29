@@ -32,11 +32,11 @@ try:
     W = cat['wods']
 
     # rapport : uniquement des comptes
-    check('entrées du fichier : 21' in out and 'WODs gardés : 10' in out, 'rapport : 21 entrées, 10 WODs gardés')
+    check('entrées du fichier : 27' in out and 'WODs gardés : 15' in out, 'rapport : 27 entrées, 15 WODs gardés')
     check('"pre ou post workout":2' in out and '"skill work":1' in out and '"série de force":1' in out and '"accessoire":1' in out,
           'hors périmètre : pre et post, skill, force, accessoire')
     for motif in ('partner, team, synchro ou relais', 'plusieurs parties', 'mouvement hors bibliothèque',
-                  'mouvement exclu : bench press', 'doublon', 'plus de 30 minutes'):
+                  'mouvement exclu : bench press', 'doublon', 'plus de 30 minutes', 'charge manquante sur un mouvement lourd'):
         check('"%s":1' % motif in out, 'écarté et compté : ' + motif)
     check('zorbing' not in out and 'Salle Imaginaire' not in out and 'commentaire' not in out, 'le rapport ne contient aucun texte du programme')
     check('perdent leur nom : 1' in out, 'rapport : 1 WOD nommé perd son nom')
@@ -79,13 +79,28 @@ try:
     check(w7 and cr(w7, 'Course')[0]['quantite'] == 120 and cr(w7, 'Course')[0]['unite'] == 'm', 'shuttle run : 8 navettes deviennent 120 m de course')
     check(w7 and cr(w7, 'Corde à sauter')[0]['quantite'] == 100, 'double-under : 50 deviennent 100 sauts')
     check(w7 and [c['quantite'] for c in cr(w7, 'Pompe')] == [20, 15], 'HSPU 10 donnent 20 pompes, wall walk 5 donnent 15 pompes')
-    w8 = wod(lambda w: w['format'] == 'emom')
+    w8 = wod(lambda w: w['format'] == 'emom' and w['type'] == 'stations')
     check(w8 and w8['minutes'] == 12 and cr(w8, 'V-up') and cr(w8, 'Genoux aux coudes') and all('station' in c for c in w8['creneaux']),
           'EMOM : toes-to-bar devient V-up, knees-to-elbows gardé, stations numérotées')
     check(w8 and cr(w8, 'Rameur (calories)')[0]['quantite'] == 15, 'calories : la valeur homme (la plus haute) est gardée')
     w9 = wod(lambda w: w['format'] == 'every_x')
     check(w9 and w9['intervalle'] == 120 and w9['rounds'] == 6 and cr(w9, 'Rameur')[0]['quantite'] == 500, 'every X : ski erg devient rameur, intervalle 2:00, 6 rounds')
     check(w9 and cr(w9, 'Traction stricte') and cr(w9, 'Traction'), 'kipping : traction stricte seulement sur la ligne marquée kipping')
+    w11 = wod(lambda w: w['format'] == 'emom' and w['type'] == 'stations_max')
+    check(w11 and cr(w11, 'Corde à sauter')[0]['quantite'] == 60 and cr(w11, 'Corde à sauter')[0]['unite'] == 's' and w11['minutes'] == 6 and w11.get('repos') == 60,
+          'station au temps : 1:00 de double-unders reste 60 s de corde (le ratio ne porte que sur des répétitions)')
+    # charges absentes : trois règles de lecture, garde-fou des mouvements lourds, repli léger
+    check('{"même mouvement":1,"ligne femme/homme":1,"même barre":2}' in out, 'rapport : charges retrouvées par règle (1, 1 et 2 créneaux)')
+    check('mouvements légers) : {"Kettlebell swing":1}' in out, 'rapport : seul un mouvement léger garde la charge de la bibliothèque')
+    r1 = wod(lambda w: w['type'] == 'simple' and len(cr(w, 'Power clean')) == 2)
+    check(r1 and [c['kg'] for c in cr(r1, 'Power clean')] == [65, 65], 'règle 1 : la charge écrite pour le même mouvement est reprise (65 kg)')
+    r2 = wod(lambda w: w['format'] == 'amrap' and w.get('minutes') == 9)
+    check(r2 and cr(r2, 'Deadlift')[0]['kg'] == 90 and 'kg' not in cr(r2, 'Box jump')[0], 'règle 2 : charge homme de la ligne femme/homme (90 kg)')
+    r3 = wod(lambda w: w['format'] == 'every_x' and w.get('intervalle') == 150)
+    check(r3 and [cr(r3, n)[0]['kg'] for n in ('Deadlift', 'Hang power clean', 'Push jerk')] == [80, 80, 80], 'règle 3 : « même barre » donne 80 kg aux trois mouvements')
+    check(not wod(lambda w: cr(w, 'Front squat') and cr(w, 'Burpee') and w.get('rounds') == 3), 'garde-fou : un front squat sans charge fait écarter le WOD')
+    leger = wod(lambda w: cr(w, 'Kettlebell swing') and cr(w, 'Sit-up') and w['type'] == 'simple')
+    check(leger and cr(leger, 'Kettlebell swing')[0]['kg'] == 24, 'repli permis pour un mouvement léger : kettlebell de la bibliothèque (24 kg)')
     alpha = wod(lambda w: w.get('nom') == 'Essai Alpha')
     check(alpha and alpha['echelle'] == [21, 15, 9] and cr(alpha, 'Thruster')[0]['kg'] == 43, 'échelle 21-15-9 et charge Rx homme en kg')
     check(sum(1 for w in W if w['format'] == 'for_time' and w.get('rounds') == 4 and cr(w, 'Deadlift')) == 1, 'doublon supprimé (un seul exemplaire)')

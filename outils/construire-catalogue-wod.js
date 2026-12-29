@@ -48,6 +48,40 @@ function versKg(v, unite) {
 }
 const CHARGE = /(\d+(?:[.,]\d+)?)\s*(?:\/\s*(\d+(?:[.,]\d+)?))?\s*(-?kgs?\b|-?lbs?\b|#|-?pounds?\b|-?pood\b)/i;
 
+/* ---------- charges absentes (décision de Ruben, 2026-12-29) ----------
+   Une charge absente de la ligne est cherchée dans le WOD, dans cet ordre :
+   1. la charge déjà écrite pour le même mouvement ailleurs dans le WOD ;
+   2. la charge homme d'une ligne femme/homme (♀ … ♂ …), selon le matériel qu'elle cite ;
+   3. la charge de la barre quand une note dit « même barre ».
+   Après ces règles, un mouvement lourd à la barre (deadlift, squat, clean, snatch, jerk, press, thruster)
+   sans charge fait écarter le WOD ; un mouvement léger garde la charge Rx de la bibliothèque. */
+const LOURD = /deadlift|squat|clean|snatch|jerk|press|thruster|cluster|shoulder-to-overhead/i;
+function estLourd(nom) {
+  const m = BIB.parNom(nom);
+  return !!m && m.modalite === 'weightlifting' && m.materiel.indexOf('barre') >= 0 && LOURD.test(nom);
+}
+/* charges homme d'une ligne femme/homme : { barre, kettlebell, halteres } en kg */
+function chargesHomme(lignes) {
+  const out = {};
+  lignes.forEach(function (l) {
+    const i = l.indexOf('♂');
+    if (i < 0) return;
+    const partie = l.slice(i + 1).split('♀')[0];
+    const re = new RegExp(CHARGE.source, 'ig');
+    let m, vuKg = {};
+    while ((m = re.exec(partie))) {
+      const avant = partie.slice(Math.max(0, m.index - 20), m.index).toLowerCase();
+      const apres = partie.slice(m.index, m.index + m[0].length + 25).toLowerCase();
+      const genre = /kettlebell|\bkb\b|pood/.test(apres + ' ' + avant) ? 'kettlebell' : /dumbbell|\bdb\b/.test(apres + ' ' + avant) ? 'halteres' : 'barre';
+      const unite = m[3].replace(/s$/i, '').replace(/^#$/, 'lb');
+      const kg = versKg(Math.max(nombre(m[1]), m[2] !== undefined ? nombre(m[2]) : 0), unite);
+      const enKg = /kg/i.test(unite);
+      if (out[genre] === undefined || (enKg && !vuKg[genre])) { out[genre] = kg; if (enKg) vuKg[genre] = true; }
+    }
+  });
+  return out;
+}
+
 /* ---------- table de remplacement validée par Ruben (2026-12-29) ----------
    exclu, remplaçant, ratio (quantité finale) et règle de charge. Les WODs nommés concernés perdent leur nom. */
 const pas2 = function (q) { return Math.ceil(q / 2); };
@@ -254,9 +288,10 @@ function resoudre(lu, stats) {
     let nom = r.vers, q = lu.q, unite = lu.unite, kg;
     if (r.fente) {
       if (unite === 'm') return { exclu: 'fente marchée en distance' };
+      const auTemps = unite === 's';
       const charge = lu.kg !== undefined || /\b(db|dumbbell|kb|kettlebell|goblet|front[- ]rack|overhead|barbell|weighted)\b/.test(n);
       if (charge) {
-        nom = 'Goblet squat'; q = typeof q === 'number' ? Math.ceil(q / 2) : q;
+        nom = 'Goblet squat'; q = typeof q === 'number' && !auTemps ? Math.ceil(q / 2) : q;
         kg = lu.kg !== undefined && /\b(db|dumbbell|kb|kettlebell|goblet)\b/.test(n) ? lu.kg : 24;
       } else nom = 'Air squat';
     } else if (r.navette) {
@@ -270,13 +305,16 @@ function resoudre(lu, stats) {
       if (typeof q === 'number') q = Math.max(1, Math.round(q));
       unite = 'reps';
     } else {
-      if (typeof q === 'number' && r.q) q = r.q(q);
+      /* les ratios portent sur des répétitions : une durée (station au temps) reste la même */
+      if (typeof q === 'number' && r.q && unite !== 's') q = r.q(q);
       if (r.kg !== undefined) kg = r.kg;
       else if (r.memeCharge) kg = lu.kg;
       if (unite !== 's' && unite !== 'reps' && !r.memeCharge) unite = 'reps';
     }
     stats.remplacements[r.cle] = (stats.remplacements[r.cle] || 0) + 1;
-    return creer(nom, q, unite, kg, true);
+    const res = creer(nom, q, unite, kg, true);
+    res.cle = r.cle;
+    return res;
   }
   for (const a of ALIAS) {
     if (!a[0].test(n)) continue;
@@ -292,9 +330,10 @@ function creer(nom, q, unite, kg, remplace) {
   if (!m) return { inconnu: nom };
   if (unite === 'reps' && m.unite !== 'reps' && typeof q === 'number') unite = m.unite;
   const c = { mouvement: nom, quantite: q, unite: unite };
+  let defaut = false;
   if (kg !== undefined && m.rx !== undefined) c.kg = kg;
-  else if (m.rx !== undefined && kg === undefined) c.kg = m.rx;
-  return { creneau: c, remplace: remplace };
+  else if (m.rx !== undefined && kg === undefined) { c.kg = m.rx; defaut = true; }
+  return { creneau: c, remplace: remplace, defaut: defaut };
 }
 
 /* ---------- en-tête et format ---------- */
@@ -327,6 +366,7 @@ function lireEntete(lignes) {
 
 /* ---------- une entrée vers un WOD ou un motif ---------- */
 function construireWod(e, cls, stats) {
+  stats.reglesCharge = stats.reglesCharge || {};
   const corps = [], notes = [];
   for (const brut of e.lignes) {
     const s = brut.trim();
@@ -344,6 +384,7 @@ function construireWod(e, cls, stats) {
   while (i < corps.length && i < 3 && estEntete(corps[i])) entete.push(corps[i++]);
   const lignes = [];
   let capCorps;
+  const lignesSexe = notes.filter(function (n) { return n.indexOf('♂') >= 0; });
   for (; i < corps.length; i++) {
     const l = corps[i];
     const lc = l.toLowerCase().replace(/^[•·*\-]\s*/, '');
@@ -353,7 +394,7 @@ function construireWod(e, cls, stats) {
     if ((mc = /^(?:time cap|ct)\s*:?\s*(\d+)(?::(\d\d))?\s*(?:min|minutes|'|$)/.exec(lc))) { capCorps = +mc[1] * 60 + (mc[2] ? +mc[2] : 0); continue; }
     if (/^(?:time cap|ct)\b/.test(lc) || /https?:/.test(lc)) break;
     if (/^cal$/.test(lc)) continue;
-    if (/^[♀♂]/.test(lc)) continue;
+    if (/^[♀♂]/.test(lc)) { lignesSexe.push(l); continue; }
     if (/^rest\b|^\d+\s*minutes? of rest/.test(lc)) { lignes.push(l); continue; }
     if (/\betc\b|…/.test(lc)) return { motif: 'format non reconnu' };
     if (lignes.length && /\.$/.test(lc)) break;
@@ -371,6 +412,7 @@ function construireWod(e, cls, stats) {
   });
   const creneaux = [];
   let station = 0, remplace = false;
+  const defauts = [], cles = [];
   for (const l of lignes) {
     if (/^rest\b|^\d+\s*minutes? of rest/i.test(l.replace(/^[•·*\-]\s*/, ''))) {
       const r = /(\d*:\d\d)/.exec(l) || /(\d+)\s*min/i.exec(l);
@@ -387,12 +429,33 @@ function construireWod(e, cls, stats) {
       if (res.exclu) return { motif: res.exclu };
       if (res.inconnu) { stats.inconnus[res.inconnu] = (stats.inconnus[res.inconnu] || 0) + 1; return { motif: 'mouvement hors bibliothèque' }; }
       if (res.remplace) remplace = true;
+      res.creneau._defaut = res.defaut;
+      if (res.cle) cles.push(res.cle);
       res.creneau.station = station;
       creneaux.push(res.creneau); ajoute = true;
     }
     if (ajoute) station++;
   }
   const mvts = creneaux.filter(function (c) { return c.mouvement; });
+  const materielDe = function (c) { return BIB.parNom(c.mouvement).materiel; };
+  mvts.forEach(function (c) {
+    if (!c._defaut) return;
+    const meme = mvts.find(function (d) { return d !== c && d.mouvement === c.mouvement && !d._defaut && d.kg !== undefined; });
+    if (meme) { c.kg = meme.kg; c._defaut = false; ajouter(stats.reglesCharge, 'même mouvement'); }
+  });
+  const homme = chargesHomme(lignesSexe);
+  mvts.forEach(function (c) {
+    if (!c._defaut) return;
+    const genre = ['barre', 'kettlebell', 'halteres'].find(function (g) { return materielDe(c).indexOf(g) >= 0 && homme[g] !== undefined; });
+    if (genre) { c.kg = homme[genre]; c._defaut = false; ajouter(stats.reglesCharge, 'ligne femme/homme'); }
+  });
+  if (notes.some(function (n) { return /same (bar|barbell|load|weight)|m[eê]me barre/.test(n); })) {
+    const barre = mvts.find(function (d) { return !d._defaut && d.kg !== undefined && materielDe(d).indexOf('barre') >= 0; });
+    if (barre) mvts.forEach(function (c) {
+      if (c._defaut && materielDe(c).indexOf('barre') >= 0) { c.kg = barre.kg; c._defaut = false; ajouter(stats.reglesCharge, 'même barre'); }
+    });
+  }
+
   if (!mvts.length) return { motif: 'sans mouvement' };
   if (info.echelle) mvts.forEach(function (c) { if (c.quantite === null) { c.quantite = 'echelle'; c.unite = BIB.parNom(c.mouvement).unite; } });
   if ((info.amrap || info.clock) && mvts.length === 1 && mvts[0].quantite === null) mvts[0].quantite = 'max';
@@ -408,6 +471,9 @@ function construireWod(e, cls, stats) {
   else if (info.forReps || repos) { format = 'every_x'; type = 'fenetres'; }
   else return { motif: 'format non reconnu' };
   if (format === 'every_x' && type === 'fenetres' && mvts.length === 1 && mvts[0].unite === 's') return { motif: 'format non reconnu' };
+  /* garde-fou, après les contrôles de structure : il ne compte que des WODs qui seraient gardés */
+  if (mvts.some(function (c) { return c._defaut && estLourd(c.mouvement); })) return { motif: 'charge manquante sur un mouvement lourd' };
+  mvts.forEach(function (c) { if (c._defaut) defauts.push(c.mouvement); });
   const w = { categorie: cls.categorie, format: format, type: type };
   if (info.rounds && (type !== 'simple')) w.rounds = info.rounds;
   if (format === 'amrap' && type === 'amrap') w.minutes = info.amrap;
@@ -424,7 +490,7 @@ function construireWod(e, cls, stats) {
     if (format === 'emom') o.station = c.station;
     return o;
   });
-  return { wod: w, remplace: remplace };
+  return { wod: w, remplace: remplace, defauts: defauts, remplacements: cles };
 }
 
 function signature(w) {
@@ -435,7 +501,9 @@ function signature(w) {
 function ajouter(t, k, n) { t[k] = (t[k] || 0) + (n || 1); }
 
 function construire(texte) {
-  const stats = { entrees: 0, titres: {}, hors: {}, ecartes: {}, remplacements: {}, perdentNom: 0, inconnus: {} };
+  /* chargesParDefaut : créneaux gardés dont la charge vient de la bibliothèque, faute de charge dans le fichier */
+  const stats = { entrees: 0, titres: {}, hors: {}, ecartes: {}, remplacements: {}, perdentNom: 0, inconnus: {}, chargesParDefaut: {}, reglesCharge: {} };
+  const defautsGardes = [], remplacesGardes = [];
   const entrees = decouper(texte);
   stats.entrees = entrees.length;
   const gardes = [];
@@ -465,16 +533,20 @@ function construire(texte) {
     const sig = signature(propre);
     if (vus[sig] !== undefined) {
       const autre = gardes[vus[sig]];
-      if (!autre.nom && propre.nom) gardes[vus[sig]] = propre;
+      if (!autre.nom && propre.nom) { gardes[vus[sig]] = propre; defautsGardes[vus[sig]] = r.defauts; remplacesGardes[vus[sig]] = r.remplacements; }
       ajouter(stats.ecartes, 'doublon');
       return;
     }
     vus[sig] = gardes.length;
     gardes.push(propre);
+    defautsGardes.push(r.defauts);
+    remplacesGardes.push(r.remplacements);
   });
   gardes.forEach(function (w, i) { w.id = 'w' + String(i + 1).padStart(4, '0'); });
   const catalogue = { version: 1, wods: gardes };
-  return { catalogue: catalogue, stats: stats };
+  defautsGardes.forEach(function (liste) { liste.forEach(function (n) { ajouter(stats.chargesParDefaut, n); }); });
+  /* defauts : pour chaque WOD gardé, les mouvements dont la charge vient de la bibliothèque (jamais écrit) */
+  return { catalogue: catalogue, stats: stats, defauts: defautsGardes, remplacements: remplacesGardes };
 }
 
 function rapport(stats, catalogue) {
@@ -490,6 +562,8 @@ function rapport(stats, catalogue) {
   out.push('par format et type : ' + JSON.stringify(par(function (w) { return w.format + ' / ' + w.type; })));
   out.push('remplacements appliqués (créneaux) : ' + JSON.stringify(stats.remplacements));
   out.push('WODs nommés ou de compétition qui perdent leur nom : ' + stats.perdentNom);
+  out.push('charges retrouvées dans le WOD (créneaux, par règle) : ' + JSON.stringify(stats.reglesCharge));
+  out.push('charges prises dans la bibliothèque faute de charge dans le fichier (créneaux, mouvements légers) : ' + JSON.stringify(stats.chargesParDefaut));
   return out.join('\n');
 }
 
@@ -516,4 +590,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { construire: construire, decouper: decouper, classerTitre: classerTitre, construireWod: construireWod, REMPLACEMENTS: REMPLACEMENTS, EXCLUSIONS: EXCLUSIONS, ALIAS: ALIAS, dossierAutorise: dossierAutorise };
+module.exports = { estLourd: estLourd, chargesHomme: chargesHomme, construire: construire, decouper: decouper, classerTitre: classerTitre, construireWod: construireWod, REMPLACEMENTS: REMPLACEMENTS, EXCLUSIONS: EXCLUSIONS, ALIAS: ALIAS, dossierAutorise: dossierAutorise };

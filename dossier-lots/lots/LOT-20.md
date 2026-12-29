@@ -1,6 +1,6 @@
 # LOT 20. Module WOD
 
-Statut (2026-12-29) : livraison A-1 (v227) faite en local sur la branche wod-a, non fusionnée, non poussée. A-2 attend le go de Ruben après validation des comptes du catalogue privé.
+Statut (2026-12-29) : livraisons A-1 (v227) et A-2 (v228) faites en local sur la branche wod-a, non fusionnées, non poussées. A-3 attend le go de Ruben. Le lot A2 (Modifier) est repoussé après B (décision de Ruben).
 
 Règles de livraison propres à ce lot (décision de Ruben) : branche locale, pas de PR, fusion dans main en local après son go, aucun push à aucun moment sans son accord ; arrêt après A-3 pour l'audit Opus et son export de sécurité.
 
@@ -23,7 +23,7 @@ node outils/construire-catalogue-wod.js <programme .txt> <catalogue .json>, lect
 * Hors périmètre : pre workout, post workout, skill work, accessoires, séries de force, séances enfants ou ados.
 * Écartés : partner, team, synchro, relais ; plusieurs parties ; mouvement hors bibliothèque (le nom est refusé, le WOD compté) ; mouvements qui font écarter le WOD (bench press, sandbag, bear crawl, L-sit, goblet hold, disque, sac ou gilet lesté, charge au poids de corps, med-ball) ; quantité absente ; format non reconnu (progressions ouvertes, tabata) ; plus de 30 minutes estimées ; doublons.
 * Le JSON (version 1) ne contient que : noms exacts de mouvements de la bibliothèque, nombres (rounds, minutes, intervalle, horloge, repos, cap, échelle, répétitions, distances, calories, charges en kg Rx homme), format, type, catégorie, et le nom court des WODs nommés ou de compétition. Aucune date, aucun autre texte. Il est validé par la fonction de l'import avant d'être écrit.
-* Charges : la valeur homme (la plus haute des deux), en kg (livres et pood convertis) ; à défaut, la charge Rx de la bibliothèque. Pas de pourcentage du 1RM.
+* Charges : la valeur homme (la plus haute des deux), en kg (livres et pood convertis). Pas de pourcentage du 1RM. Charge absente de la ligne (décision de Ruben, 2026-12-29), cherchée dans le WOD dans cet ordre : charge déjà écrite pour le même mouvement ; charge homme d'une ligne femme/homme, selon le matériel cité ; charge de la barre quand une note dit « même barre ». Ensuite, un mouvement lourd à la barre (deadlift, squat, clean, snatch, jerk, press, thruster) toujours sans charge fait écarter le WOD (motif « charge manquante sur un mouvement lourd ») ; un mouvement léger ou au poids de corps garde la charge Rx de la bibliothèque.
 
 ## Table de remplacement (validée par Ruben le 2026-12-29)
 
@@ -77,3 +77,5 @@ Secondes par unité de chaque mouvement, 8 s de transition par créneau, 10 s pa
 
 * 2026-12-29 : commit local d'une première version (données dérivées de la programmation) purgé avant tout push, puis A-1 refaite selon le principe ci-dessus.
 * A-1 faite le 2026-12-29 (v227), branche wod-a.
+* A-2 faite le 2026-12-29 (v228) : onglet WOD, import du catalogue (une seule écriture de ovryk.wodCatalog, hors DB_KEYS), cartes, Régénérer. Test test_wod_onglet.py sur le catalogue fictif. Les boutons Start et Modifier arriveront avec B et A2 (aucun bouton sans effet).
+* Outil, après validation de A-1 : les ratios de remplacement ne portent que sur des répétitions (une station au temps garde sa durée) ; le rapport compte les créneaux dont la charge vient de la bibliothèque faute de charge dans le fichier. Aucune règle pour les fentes en mètres, le bike en mètres et les séries de force : ces WODs restent écartés (décision de Ruben).

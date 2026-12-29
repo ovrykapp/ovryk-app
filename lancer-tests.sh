@@ -80,6 +80,7 @@ suite "contrôle des 1RM" $PY $T/test_controle_1rm.py index.html
 # module WOD (lot 20) : outil de construction et validation de l'import, sur données fictives
 suite "WOD : construction" $PY $T/test_wod_construction.py
 suite "WOD : validation de l'import" $PY $T/test_wod_validation.py
+suite "WOD : onglet et import" $PY $T/test_wod_onglet.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi
