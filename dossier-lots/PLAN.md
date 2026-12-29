@@ -89,14 +89,14 @@ Taille : S = moins d'une heure de travail assisté, M = une demi journée, L = u
 
 Audit de wod-a (v229) : SÛR POUR PUSH, aucun critique. Points notés, à traiter dans un lot WOD suivant :
 
-1. L'étiquette « Mixte » d'une carte (plusieurs modalités, wodModalite dans index.html) ne veut pas dire la même chose que le filtre Mixte (modalité « mixed » de chaque mouvement, c'est-à-dire le cardio) : à renommer « Cardio ».
+1. L'étiquette « Mixte » d'une carte (plusieurs modalités, wodModalite dans index.html) ne veut pas dire la même chose que le filtre Mixte (modalité « mixed » de chaque mouvement, c'est-à-dire le cardio) : FAIT en v236, le filtre s'affiche « Cardio » (libellé seulement), l'étiquette de carte « Mixte » reste.
 2. Un WOD for time de type « horloge » sans champ horloge passe la validation (data/wod-bibliotheque.js, valider) et la carte affiche « NaN min ».
 3. Secondes et charges non entières acceptées par la validation et affichées telles quelles (30.5 s, charges à plusieurs décimales).
 4. Le nombre de stations d'un EMOM n'est pas comparé à minutes.
 5. Un lien symbolique cassé dans le dossier WOD n'est pas détecté par outils/construire-catalogue-wod.js (fonction reel) : l'écriture suivrait le lien hors du dossier.
 6. .gitignore sans *.pdf ni catalogue_wod.json (les fichiers privés sont aujourd'hui hors dépôt).
 7. La ligne « Annuler la dernière restauration » peut réapparaître après un appui sur un filtre WOD, car sameRawState compare aussi ovryk.wodSettings.
-8. Pluriel « 1 WODs » dans la confirmation de suppression, et pas de bouton Supprimer pour un catalogue illisible.
+8. Pluriel « 1 WODs » dans la confirmation de suppression (FAIT en v236), et pas de bouton Supprimer pour un catalogue illisible (reste).
 
 ## Lot 22 : mineurs de l'audit Opus (2026-12-29), non corrigés (décision de Ruben)
 
@@ -107,10 +107,14 @@ Les points 1 à 6 et 8 de l'audit du lot B sont traités par le correctif v232 (
 * (10) Au-delà de 500 appuis (plafond du journal ovryk.wodRun), les boutons du chrono ne font plus rien, sans message (impossible en pratique).
 * (11) Petit saut d'affichage quand le message du Start disparaît au bout de 5 s.
 
-### Onglet WOD : retouches d'affichage notées (2026-12-29), non faites
+### Onglet WOD : retouches d'affichage notées (2026-12-29), faites en v236 (2026-12-30)
 
-* Étiquette « Mixte » : l'étiquette d'une carte (plusieurs modalités) ne veut pas dire la même chose que le filtre Mixte (modalité « mixed » de chaque mouvement, c'est-à-dire le cardio) ; à renommer « Cardio » (déjà noté au point 1 de « Lot 20 : mineurs de l'audit Opus »).
-* Sous-titre « Tes WODs importés, tirés au hasard. » de l'onglet WOD : à revoir (le tirage se fait dans la liste filtrée par les filtres, et chaque carte se lance au chrono) ; formulation à décider avec Ruben.
+* Étiquette « Mixte » : l'étiquette d'une carte (plusieurs modalités) ne veut pas dire la même chose que le filtre Mixte (modalité « mixed » de chaque mouvement, c'est-à-dire le cardio) ; renommé « Cardio » dans les filtres seulement en v236 (libellé affiché ; identifiant mixed, ovryk.wodSettings et validation inchangés).
+* Sous-titre « Tes WODs importés, tirés au hasard. » de l'onglet WOD : remplacé en v236 par « Tes WODs importés, tirés dans ton catalogue. » (formulation de Ruben).
+
+### Test à surveiller : « chrono périmé : ignoré » (2026-12-30)
+
+Pendant la mise au point de v235, le contrôle « chrono périmé : ignoré, rien n'est écrit » de test_wod_chrono_ecran.py a échoué une fois sur 5 lancements, puis est repassé aux 4 lancements suivants, dont la suite complète. Sans lien avec le son retiré (ce contrôle ne touche ni AudioContext ni vibration). Cause non cherchée, probablement une instabilité de timing du test (horloge simulée, rechargement) ; à surveiller, à creuser seulement s'il échoue de nouveau.
 
 ## v233 : mineurs de l'audit Opus (2026-12-29), SANS OBJET
 

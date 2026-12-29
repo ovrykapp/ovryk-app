@@ -6665,7 +6665,7 @@
     <section class="view" data-view="wod" id="view-wod">
       <div class="view-header">
         <h1>WOD</h1>
-        <p>Tes WODs importés, tirés au hasard.</p>
+        <p>Tes WODs importés, tirés dans ton catalogue.</p>
       </div>
       <p class="wod-message" id="wod-message" role="status" hidden></p>
       <div class="wod-vide" id="wod-vide" hidden>
@@ -24664,7 +24664,7 @@
     { champ: 'equipment', titre: 'Matériel', libelles: { barre: 'Barre', halteres: 'Haltères', kettlebell: 'Kettlebell', traction: 'Barre de traction', corde: 'Corde à sauter', course: 'Course', rameur: 'Rameur', box: 'Box', airbike: 'Air bike' } },
     { champ: 'formats', titre: 'Format', libelles: { for_time: 'For time', amrap: 'AMRAP', emom: 'EMOM', every_x: 'Every X' } },
     { champ: 'durations', titre: 'Durée', libelles: { moins10: 'Moins de 10 min', '10a15': '10 à 15 min', '15a20': '15 à 20 min', '20a30': '20 à 30 min' } },
-    { champ: 'modalities', titre: 'Modalité', libelles: { mixed: 'Mixte', weightlifting: 'Haltérophilie', gymnastics: 'Gymnastique', bodyweight: 'Poids du corps' } },
+    { champ: 'modalities', titre: 'Modalité', libelles: { mixed: 'Cardio', weightlifting: 'Haltérophilie', gymnastics: 'Gymnastique', bodyweight: 'Poids du corps' } },
     { champ: 'bodyParts', titre: 'Partie du corps', libelles: { haut: 'Haut du corps', bas: 'Bas du corps', abdos: 'Abdos', corps: 'Tout le corps' } }
   ];
   /* icônes de matériel dessinées pour Ovryk (traits simples, couleur du texte) */
@@ -24982,7 +24982,7 @@
   document.getElementById('wod-supprimer-btn').addEventListener('click', function () {
     var lu = lireCatalogueWod();
     var n = lu.etat === 'ok' ? lu.catalogue.wods.length : 0;
-    showConfirmModal('Supprimer ton catalogue de ' + n + ' WODs de ce téléphone ? Ton fichier sur l’ordinateur n’est pas touché.',
+    showConfirmModal('Supprimer ton catalogue de ' + n + (n === 1 ? ' WOD' : ' WODs') + ' de ce téléphone ? Ton fichier sur l’ordinateur n’est pas touché.',
       function () {
         try { localStorage.removeItem(WOD_CATALOG_KEY); } catch (e) { /* rien à faire */ }
         wodEtat.lot = [];
@@ -25312,7 +25312,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v235';
+  var APP_VERSION = 'v236';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
