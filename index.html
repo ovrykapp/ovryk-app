@@ -6365,6 +6365,25 @@
   .wod-chrono.is-nouvelle .wod-chrono-sous, .wod-chrono.is-nouvelle .wod-chrono-titre, .wod-chrono.is-nouvelle .wod-chrono-rounds,
   .wod-chrono.is-nouvelle .wod-chrono-ensuite, .wod-chrono.is-nouvelle .wod-lignes li { color: var(--on-accent); }
   .wod-chrono-titre { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+  /* v233 : interrupteur « Bips en silencieux », visible pendant la préparation */
+  .wod-chrono-son {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0;
+    padding: 10px 12px; border-radius: var(--r-chip); background: var(--glass-2); border: 1px solid var(--glass-border-2);
+  }
+  .wod-chrono-son[hidden] { display: none; }
+  .wod-chrono-son-textes { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .wod-chrono-son-titre { font-size: 15px; font-weight: 600; color: var(--text); }
+  .wod-chrono-son-note { font-size: 13px; color: var(--text-2); }
+  .wod-chrono-interrupteur {
+    flex: 0 0 auto; position: relative; width: 52px; height: 32px; border-radius: 16px; cursor: pointer; padding: 0;
+    background: var(--glass-faint); border: 1px solid var(--glass-border-2);
+  }
+  .wod-chrono-interrupteur::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px;
+    background: var(--text-2); transition: transform 0.15s;
+  }
+  .wod-chrono-interrupteur[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  .wod-chrono-interrupteur[aria-checked="true"]::after { transform: translateX(20px); background: var(--on-accent); }
   .wod-chrono-avis, .wod-chrono-ecran {
     margin: 0; padding: 10px 12px; border-radius: var(--r-chip); font-size: 14px; line-height: 1.35;
     background: var(--glass-2); border: 1px solid var(--glass-border-2); color: var(--text);
@@ -7410,6 +7429,13 @@
   <div class="wod-chrono" id="wod-chrono" role="dialog" aria-modal="true" aria-labelledby="wod-chrono-phase" hidden>
     <p class="wod-chrono-titre" id="wod-chrono-titre"></p>
     <p class="wod-chrono-avis" id="wod-chrono-avis" role="status" hidden></p>
+    <div class="wod-chrono-son" id="wod-chrono-son-ligne" hidden>
+      <span class="wod-chrono-son-textes">
+        <span class="wod-chrono-son-titre" id="wod-chrono-son-titre">Bips en silencieux</span>
+        <span class="wod-chrono-son-note">Coupe ta musique</span>
+      </span>
+      <button type="button" class="wod-chrono-interrupteur" id="wod-chrono-son" role="switch" aria-checked="false" aria-labelledby="wod-chrono-son-titre"></button>
+    </div>
     <p class="wod-chrono-ecran" id="wod-chrono-ecran" hidden>L’écran peut se mettre en veille : désactive le verrouillage automatique pendant le WOD.</p>
     <p class="wod-chrono-ecran" id="wod-chrono-stockage" role="status" hidden>Le chrono ne pourra pas reprendre après un rechargement.</p>
     <p class="wod-chrono-phase" id="wod-chrono-phase"></p>
@@ -25028,6 +25054,10 @@
   var WOD_BIP_RETARD_MS = 1000;   /* un bip plus en retard que ça n'est pas joué */
   var WOD_AVIS_MS = 5000;
   var wodChrono = null;           /* { w, plan, run, intervalle, bipJusqua, bipsPlanifies, verrou } */
+  /* v233 : choix « Bips en silencieux », en mémoire seulement (faux à chaque lancement de l'app, jamais
+     dans le stockage ni dans les sauvegardes) ; un chrono en cours le note dans son journal temporaire
+     (run.son = 1, clé ovryk.wodRun) pour le reposer après un rechargement. */
+  var wodSonPref = false;
 
   function wodMoteur() { return window.OVRYK_WOD_CHRONO || null; }
   function wodTempsTexte(ms) {
@@ -25085,6 +25115,74 @@
       var p = ctx.resume();
       return p && typeof p.then === 'function' ? p.then(function () {}, function () { /* refus silencieux */ }) : Promise.resolve();
     } catch (e) { return Promise.resolve(); }
+  }
+  /* ---- v233 : bips en silencieux (interrupteur allumé seulement) ----
+     Niveau 1 : navigator.audioSession.type = 'playback' (Safari 16.4 et suivants), posé après la création
+     et la reprise de l'AudioContext. Niveau 2, si l'API est absente : élément audio silencieux en boucle
+     (WAV généré ici, URL blob), démarré dans le geste de l'utilisateur. Remise à 'auto' et arrêt propre à
+     chaque sortie (Quitter, Terminer, Fermer, cap, fin). Interrupteur éteint : rien de tout cela n'est appelé. */
+  function audioSessionDispoWod() {
+    try { return !!navigator.audioSession && typeof navigator.audioSession.type === 'string'; } catch (e) { return false; }
+  }
+  function poserTypeAudioWod(type) {
+    try { navigator.audioSession.type = type; } catch (e) { /* refus silencieux */ }
+  }
+  /* WAV PCM 8 bits, mono, 8 kHz, 0,5 s de silence (valeur 128), octets écrits à la main (petit-boutiste) */
+  function wavSilenceWod() {
+    var n = 4000, o = new Uint8Array(44 + n);
+    var txt = function (at, t) { for (var i = 0; i < t.length; i++) o[at + i] = t.charCodeAt(i); };
+    var u16 = function (at, x) { o[at] = x & 255; o[at + 1] = (x >> 8) & 255; };
+    var u32 = function (at, x) { u16(at, x & 65535); u16(at + 2, (x >>> 16) & 65535); };
+    txt(0, 'RIFF'); u32(4, 36 + n); txt(8, 'WAVE'); txt(12, 'fmt ');
+    u32(16, 16); u16(20, 1); u16(22, 1); u32(24, 8000); u32(28, 8000); u16(32, 1); u16(34, 8);
+    txt(36, 'data'); u32(40, n);
+    for (var i = 0; i < n; i++) o[44 + i] = 128;
+    return new Blob([o], { type: 'audio/wav' });
+  }
+  function jouerElementSonWod(c) {
+    try {
+      var p = c.sonEl.play();
+      if (p && typeof p.catch === 'function') p.catch(function () { /* refus : nouvel essai au prochain appui */ });
+    } catch (e) { /* rien */ }
+  }
+  /* idempotente : à appeler dans un geste (Start, interrupteur, appui sur l'écran, Reprendre) ; audio : la
+     promesse de reprise du son déjà lancée dans ce geste, s'il y en a une ; forcer : reposer le type même
+     s'il l'est déjà (retour au premier plan), sinon il n'est posé qu'une fois par activation */
+  function activerSonSilencieuxWod(c, audio, forcer) {
+    if (!c || !c.son || c.fini) return;
+    c.sonActif = true;
+    if (audioSessionDispoWod()) {
+      if ((c.typePose || c.typeEnAttente) && !forcer) return;
+      c.typeEnAttente = true;
+      (audio || reveillerAudioWod()).then(function () {
+        c.typeEnAttente = false;
+        if (wodChrono === c && c.sonActif) { poserTypeAudioWod('playback'); c.typePose = true; }
+      });
+      return;
+    }
+    if (!c.sonEl) {
+      try {
+        c.sonUrl = URL.createObjectURL(wavSilenceWod());
+        var el = document.createElement('audio');
+        el.loop = true;
+        el.muted = false;
+        el.playsInline = true;
+        el.setAttribute('playsinline', '');
+        el.src = c.sonUrl;
+        c.sonEl = el;
+      } catch (e) { return; }
+    }
+    if (c.sonEl.paused) jouerElementSonWod(c);
+  }
+  function desactiverSonSilencieuxWod(c) {
+    if (!c || !c.sonActif) return;
+    c.sonActif = false;
+    if (c.typePose) { poserTypeAudioWod('auto'); c.typePose = false; }
+    if (c.sonEl) {
+      try { c.sonEl.pause(); c.sonEl.removeAttribute('src'); c.sonEl.load(); } catch (e) { /* rien */ }
+      c.sonEl = null;
+    }
+    if (c.sonUrl) { try { URL.revokeObjectURL(c.sonUrl); } catch (e) { /* rien */ } c.sonUrl = null; }
   }
   function planifierBipsWod(now) {
     var c = wodChrono;
@@ -25226,13 +25324,18 @@
     pause.textContent = pos.etat === 'pause' ? 'Continuer' : 'Pause';
     document.getElementById('wod-chrono-terminer').hidden = fini;
     document.getElementById('wod-chrono-quitter').textContent = fini ? 'Fermer' : 'Quitter';
+    var ligneSon = document.getElementById('wod-chrono-son-ligne');
+    ligneSon.hidden = pos.etat !== 'prepa';
+    document.getElementById('wod-chrono-son').setAttribute('aria-checked', c.son ? 'true' : 'false');
     if (fini && !c.fini) {
       c.fini = true;
       lacherEcranWod();
       wodEcranRepli(false);
+      desactiverSonSilencieuxWod(c);   /* Terminer, cap, fin du WOD */
     } else if (!fini && c.fini) {
       c.fini = false;
       demanderEcranWod();
+      activerSonSilencieuxWod(c);      /* Reprendre (dans l'appui) */
     }
   }
   function tickChronoWod() {
@@ -25242,7 +25345,7 @@
   }
   function ouvrirChronoWod(w, plan, run, reprise) {
     wodChrono = { w: w, plan: plan, run: run, intervalle: null, bipJusqua: reprise ? Date.now() : run.debut, bipsPlanifies: {}, verrou: null, fini: false, avisMinuteur: null,
-      audioPret: !!reprise };
+      audioPret: !!reprise, son: reprise ? run.son === 1 : wodSonPref, sonActif: false, typePose: false, typeEnAttente: false, sonEl: null, sonUrl: null };
     document.getElementById('wod-chrono-titre').textContent = wodBib().titre(w);
     var avis = document.getElementById('wod-chrono-avis');
     avis.textContent = reprise ? 'Chrono repris. Touche l’écran pour réactiver les bips.' : 'Ne verrouille pas l’écran. Vérifie l’interrupteur de sonnerie.';
@@ -25261,6 +25364,7 @@
     var c = wodChrono;
     if (!c) return;
     lacherEcranWod();
+    desactiverSonSilencieuxWod(c);   /* Quitter, Fermer */
     clearInterval(c.intervalle);
     clearTimeout(c.avisMinuteur);
     wodChrono = null;
@@ -25308,9 +25412,11 @@
     if (!plan) { refusStartWod(bouton, 'Ce WOD ne peut pas être chronométré.'); return; }
     var audio = reveillerAudioWod();   /* appui de l'utilisateur : le son est débloqué ici */
     var run = { v: 1, wodId: w.id, empreinte: M.empreinte(w), debut: Date.now(), evts: [] };
+    if (wodSonPref) run.son = 1;
     wodChrono = null;
     ouvrirChronoWod(w, plan, run, false);
     var c = wodChrono;
+    activerSonSilencieuxWod(c, audio);   /* interrupteur déjà allumé dans cette session de l'app : dans l'appui sur Start */
     /* premier bip planifié seulement quand la reprise du son est finie : les bips dus pendant l'attente (moins
        d'une seconde de retard) sont alors joués, aucun n'est perdu ni joué en rafale */
     audio.then(function () { if (wodChrono === c && !c.audioPret) { c.audioPret = true; tickChronoWod(); } });
@@ -25343,7 +25449,21 @@
   });
   document.getElementById('wod-chrono-annuler').addEventListener('click', function () { evtChronoWod('-'); });
   /* correctif v232 : tout appui sur l'écran du chrono réveille le son (suspendu ou interrompu) */
-  document.getElementById('wod-chrono').addEventListener('pointerdown', function () { if (wodChrono) reveillerAudioWod(); });
+  document.getElementById('wod-chrono').addEventListener('pointerdown', function () {
+    if (!wodChrono) return;
+    var audio = reveillerAudioWod();
+    activerSonSilencieuxWod(wodChrono, audio);   /* reprise après rechargement, élément mis en pause par un appel */
+  });
+  document.getElementById('wod-chrono-son').addEventListener('click', function () {
+    var c = wodChrono;
+    if (!c || c.fini) return;
+    c.son = !c.son;
+    wodSonPref = c.son;
+    if (c.son) { c.run.son = 1; activerSonSilencieuxWod(c); }
+    else { delete c.run.son; desactiverSonSilencieuxWod(c); }
+    ecrireWodRun();
+    this.setAttribute('aria-checked', c.son ? 'true' : 'false');
+  });
   document.getElementById('wod-chrono-pause').addEventListener('click', function () {
     var c = wodChrono;
     if (!c) return;
@@ -25358,7 +25478,12 @@
   });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState && document.visibilityState !== 'visible') return;
-    if (wodChrono) { if (!wodChrono.fini) demanderEcranWod(); reveillerAudioWod(); tickChronoWod(); }
+    if (wodChrono) {
+      if (!wodChrono.fini) demanderEcranWod();
+      var audio = reveillerAudioWod();
+      if (wodChrono.sonActif) activerSonSilencieuxWod(wodChrono, audio, true);   /* type reposé, élément relancé si possible */
+      tickChronoWod();
+    }
     else reprendreChronoWod();
   });
 
@@ -25372,7 +25497,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v232';
+  var APP_VERSION = 'v233';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

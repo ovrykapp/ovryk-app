@@ -59,3 +59,16 @@ Tests prévus pour ce point : suite de phases exacte (nombre de rounds, aucun re
 * Écriture de ovryk.wodRun refusée : « Le chrono ne pourra pas reprendre après un rechargement. » sur l'écran du chrono, qui continue en mémoire.
 * Promesses rejetées de release() (Wake Lock) et resume() (AudioContext) ignorées.
 * Tests : cas fictifs par règle et 4 mutations de plus (moteur et bibliothèque, témoin vert) dans test_wod_chrono_moteur.js et test_wod_chrono_mutations.py ; test_wod_chrono_ecran.py : son suspendu puis interrompu puis repris (premier bip gardé, aucune rafale), refus pendant un EMOM de séance, message sous le bouton, avertissement de stockage.
+
+## v233 : « Bips en silencieux » (plan approuvé par Ruben le 2026-12-29, branche locale wod-son, aucun push)
+
+Problème : sur iPhone, les bips WebAudio sont coupés quand l'interrupteur de sonnerie est sur silencieux (un AudioContext seul donne la catégorie « ambient », coupée par l'interrupteur, documentation Apple AVAudioSession).
+
+* Interrupteur « Bips en silencieux » (« Coupe ta musique ») sur l'écran du chrono, visible pendant la préparation seulement, éteint par défaut. Choix en mémoire seulement : faux à chaque lancement de l'app, gardé d'un chrono à l'autre dans la même session de l'app, jamais dans le stockage permanent ni dans les sauvegardes. Le chrono en cours le note dans son journal temporaire ovryk.wodRun (champ facultatif son = 1, hors DB_KEYS) pour le reposer après un rechargement.
+* Éteint : comportement strictement identique à v232 (aucune écriture de navigator.audioSession.type, aucun élément audio, aucune URL blob).
+* Allumé, niveau 1 (navigator.audioSession existe, Safari 16.4 et suivants d'après MDN) : type = 'playback' posé une fois par activation, seulement quand la reprise de l'AudioContext est finie ; reposé au retour au premier plan.
+* Allumé, niveau 2 (API absente) : élément audio silencieux en boucle (WAV PCM 8 bits, mono, 8 kHz, 0,5 s, généré en JavaScript, URL blob), loop, playsInline, non muet, play dans le geste ; relancé au premier appui s'il a été mis en pause (appel, Siri) ; refus de play ignoré.
+* Sorties : Terminer, Quitter, Fermer, cap, fin du WOD et interrupteur éteint remettent le type à 'auto' et arrêtent l'élément (pause, source retirée, URL révoquée) ; Reprendre repose le contournement ; rechargement avec reprise : reposé au premier appui sur l'écran du chrono.
+* Inchangés : ensureRestTimerAudio, minuteur de repos, EMOM de séance ; aucune vibration ; aucune écriture au démarrage de l'app.
+* Sources vérifiées : MDN (Audio Session API et compatibilité : type depuis Safari 16.4, state et statechange non pris en charge sur Safari iOS), Apple AVAudioSession (playback continue avec l'interrupteur sur silencieux et n'est pas mélangeable par défaut ; ambient est coupé), code source de WebKit (branche main : type 'playback' donne AVAudioSessionCategoryPlayback ; un élément audio non muet de volume non nul compte comme audible). Rien d'officiel ne confirme l'effet sur un iPhone réel : à valider par Ruben.
+* Tests : test_wod_chrono_son.py (API simulée présente et absente, éteint, allumé, ordre contexte puis type, toutes les sorties, rechargement, repli, 15 lancements, interruption, refus de play) et test_wod_chrono_son_mutations.py (5 mutations sur une copie du site, témoin vert).
