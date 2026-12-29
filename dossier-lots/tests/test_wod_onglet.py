@@ -192,6 +192,20 @@ with sync_playwright() as p:
         page.click('#wod-supprimer-btn'); page.wait_for_timeout(150); page.click('#confirm-modal-confirm'); page.wait_for_timeout(250)
         check(cle(page) is None and page.is_visible('#wod-vide'), 'Supprimer : clé retirée, écran vide')
 
+        # ---- v236 : sous-titre, pluriel de la confirmation, étiquette « Mixte » d'une carte multi-modalités ----
+        un_wod = {'version': BASE.get('version', 1), 'wods': [w for w in BASE['wods'] if w['id'] == 'w0001']}
+        importer(page, fichier('un-wod.json', un_wod))
+        check(len(lot(page)) == 1, 'catalogue d’un seul WOD importé (%s)' % lot(page))
+        check(page.eval_on_selector_all('#wod-cartes .wod-etiquette', 'e => e.map(x => x.textContent.trim())').count('Mixte') == 1,
+              'carte multi-modalités : l’étiquette « Mixte » reste')
+        check('Tes WODs importés, tirés dans ton catalogue.' in page.inner_text('#view-wod .view-header') and 'tirés au hasard' not in page.inner_text('#view-wod .view-header'),
+              'sous-titre de l’onglet : « Tes WODs importés, tirés dans ton catalogue. »')
+        page.click('#wod-supprimer-btn'); page.wait_for_timeout(200)
+        msg = page.inner_text('#confirm-modal-message')
+        check('Supprimer ton catalogue de 1 WOD de ce téléphone ?' in msg and '1 WODs' not in msg, 'catalogue de 1 WOD : singulier dans la confirmation (%s)' % msg)
+        page.click('#confirm-modal-confirm'); page.wait_for_timeout(250)
+        check(cle(page) is None, 'catalogue d’un WOD supprimé')
+
         # ---- réinitialisation : la clé est effacée ----
         importer(page, str(FIX))
         check(cle(page) is not None, 'catalogue réimporté avant la réinitialisation')

@@ -190,6 +190,19 @@ with sync_playwright() as p:
           'modalities': ['mixed', 'weightlifting', 'gymnastics', 'bodyweight'], 'bodyParts': ['haut', 'bas', 'abdos', 'corps']}, 'Tout cocher : tous les filtres actifs')
     page.click('#wod-filtres-fermer'); page.wait_for_timeout(200)
     check(len(lot(page)) == 5, 'Tout cocher : de nouveau 5 cartes')
+    # v236 : le filtre de modalité s'affiche « Cardio » ; identifiant interne et valeur stockée restent « mixed »
+    page.click('#wod-filtres-btn'); page.wait_for_timeout(150)
+    mod = page.eval_on_selector_all('#wod-filtres-groupes .wod-choix[data-champ="modalities"]', 'e => e.map(x => [x.getAttribute("data-valeur"), x.textContent.trim()])')
+    check(mod == [['mixed', 'Cardio'], ['weightlifting', 'Haltérophilie'], ['gymnastics', 'Gymnastique'], ['bodyweight', 'Poids du corps']],
+          'filtre de modalité : « Cardio » affiché, identifiant mixed inchangé (%s)' % mod)
+    check('Mixte' not in page.inner_text('#wod-filtres-groupes'), 'filtres : plus aucun libellé « Mixte »')
+    page.click(choix(page, 'modalities', 'mixed')); page.wait_for_timeout(200)
+    k = cle(page)
+    check(json.loads(k)['modalities'] == ['weightlifting', 'gymnastics', 'bodyweight'] and 'Cardio' not in k and 'Mixte' not in k,
+          'décocher Cardio : ovryk.wodSettings garde les identifiants, aucun libellé stocké')
+    page.click(choix(page, 'modalities', 'mixed')); page.wait_for_timeout(200)
+    check(json.loads(cle(page))['modalities'] == ['mixed', 'weightlifting', 'gymnastics', 'bodyweight'], 'recocher Cardio : valeur « mixed » écrite comme avant')
+    page.click('#wod-filtres-fermer'); page.wait_for_timeout(200)
     # matériel : un WOD n'apparaît que si TOUT son matériel est coché
     page.click('#wod-filtres-btn'); page.wait_for_timeout(150)
     page.click(choix(page, 'equipment', 'barre')); page.wait_for_timeout(150)
