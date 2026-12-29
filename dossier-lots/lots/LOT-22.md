@@ -1,6 +1,6 @@
 # LOT 22. Module WOD, lot B : chrono à phases
 
-Statut (2026-12-29) : plan approuvé par Ruben, branche locale wod-b depuis main (v229), aucun push. Livraison B-1 (v230, moteur et tests) faite ; B-2 (v231, écrans) en cours. Lot à risque (minuteur et clé temporaire). Le lot 21 (A2, Modifier) vient après celui-ci (décision de Ruben).
+Statut (2026-12-29) : plan approuvé par Ruben, branche locale wod-b depuis main (v229), aucun push. Livraisons B-1 (v230, moteur et tests) et B-2 (v231, écrans) faites en local ; arrêt pour le rapport, l'audit et l'export de sécurité de Ruben avant tout push. Lot à risque (minuteur et clé temporaire). Le lot 21 (A2, Modifier) vient après celui-ci (décision de Ruben).
 
 ## Décisions et ajouts de Ruben (2026-12-29)
 
@@ -37,3 +37,14 @@ Le catalogue contient des WODs dont les rounds sont séparés par un repos fixe 
 * Créneaux { repos } à l'intérieur d'un round : phase de repos à sa place dans la suite.
 
 Tests prévus pour ce point : suite de phases exacte (nombre de rounds, aucun repos après le dernier), durée totale égale à l'estimation de la bibliothèque, bips aux bonnes minutes avec une horloge simulée.
+
+## B-2 (v231) : écrans
+
+* Carte : bouton Start quand le moteur sait chronométrer le WOD, sinon « Chrono indisponible pour ce WOD. » Start refusé avec un message pendant un repos ou un EMOM de séance.
+* Écran plein (au-dessus de la barre du bas, sous la fenêtre de confirmation) : titre, message de Start « Ne verrouille pas l’écran. Vérifie l’interrupteur de sonnerie. » pendant 5 s, étiquette de phase, grand temps (monte pour une phase ouverte, descend pour une phase fixe), ligne secondaire (time cap, temps total ou temps restant), compteur de rounds (for time : rounds faits ; AMRAP : Round +1 par série), mouvements de la phase ou de la suivante (« Ensuite », pendant la préparation et les repos), quantités de l'échelle résolues.
+* Boutons : Round terminé ou Suite (phase ouverte), Round +1 (AMRAP), Annuler le dernier appui ou Reprendre (après Terminer), Pause et Continuer (for time seulement), Terminer, Quitter avec confirmation (Fermer sans confirmation une fois fini).
+* Tick de 100 ms recalculé depuis Date.now ; bips WebAudio planifiés à l'heure exacte (AudioContext partagé du minuteur de repos, débloqué par Start), jamais playRestTimerAlert ni vibration ; bips de plus d'une seconde de retard jamais rejoués (retour au premier plan).
+* Repère visuel : couleur d'alerte (--orange-fill) sur les 3 dernières secondes d'une phase fixe ou avant le cap, couleur d'accent (--accent) pendant la première seconde d'une nouvelle phase ; posées par-dessus le fond opaque de la page.
+* Écran allumé : Wake Lock demandé au Start et à la reprise, redemandé au retour au premier plan, relâché à la fin, à Quitter et à Fermer ; message de repli s'il est absent, refusé ou relâché écran visible.
+* ovryk.wodRun : hors DB_KEYS, écrite au Start et à chaque appui, jamais à l'ouverture de l'onglet ni pendant le tick ; reprise au démarrage et au retour au premier plan (lecture seule, sans bip passé, message « Chrono repris ») ; périmée, abîmée ou d'un autre WOD : ignorée sans écriture ; effacée par Quitter, Fermer et Réinitialiser l'app. Aucun résultat sauvegardé (lot C éventuel).
+* Test : test_wod_chrono_ecran.py (horloge simulée, AudioContext, Wake Lock et vibrate espionnés ; bips de chaque type de WOD identiques au moteur, repère visuel, reprise, chrono périmé, refus pendant un repos, export, réinitialisation, 390 et 375 px).

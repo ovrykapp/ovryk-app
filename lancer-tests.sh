@@ -86,6 +86,7 @@ suite "WOD : filtres" $PY $T/test_wod_filtres.py
 if [ -n "$WOD_JSON" ]; then suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js --catalogue "$WOD_JSON"
 else suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js; fi
 suite "WOD : mutations du chrono" $PY $T/test_wod_chrono_mutations.py
+suite "WOD : écran du chrono" $PY $T/test_wod_chrono_ecran.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi
