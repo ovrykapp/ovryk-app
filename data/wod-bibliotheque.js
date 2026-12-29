@@ -237,6 +237,107 @@
     return { ok: erreurs.length === 0, erreurs: erreurs };
   }
 
+  /* titre lisible d'une carte : le nom court du WOD s'il en a un, sinon ses deux mouvements principaux
+     (ceux qui pèsent le plus dans le temps estimé), « A et B » ; jamais l'identifiant technique */
+  function titre(w) {
+    if (w.nom) return w.nom;
+    var poids = {}, ordre = [];
+    w.creneaux.forEach(function (c) {
+      if (!c.mouvement || !PAR_NOM[c.mouvement]) return;
+      var m = PAR_NOM[c.mouvement], q = c.quantite;
+      var t = q === 'max' ? TEMPS.creneauMax : q === 'echelle' ? (w.echelle || []).reduce(function (a, b) { return a + b; }, 0) * m.sec
+        : c.unite === 's' ? q : q * m.sec;
+      if (!(c.mouvement in poids)) { poids[c.mouvement] = 0; ordre.push(c.mouvement); }
+      poids[c.mouvement] += t;
+    });
+    var tries = ordre.slice().sort(function (a, b) { return poids[b] - poids[a] || ordre.indexOf(a) - ordre.indexOf(b); });
+    if (!tries.length) return 'WOD';
+    return tries.length === 1 ? tries[0] : tries[0] + ' et ' + tries[1];
+  }
+
+  /* ---- filtres et tirage (lot 20, A-3) : fonctions pures, partagées par l'app et les tests ---- */
+  var DUREES = [{ id: 'moins10', max: 600 }, { id: '10a15', max: 900 }, { id: '15a20', max: 1200 }, { id: '20a30', max: Infinity }];
+  var profils = typeof WeakMap === 'function' ? new WeakMap() : null;
+  /* tranche de durée d'un WOD (estimation, en secondes : < 600, < 900, < 1200, sinon 20 à 30 min) */
+  function tranche(w) {
+    var e = estimer(w);
+    for (var i = 0; i < DUREES.length; i++) if (e < DUREES[i].max) return DUREES[i].id;
+    return '20a30';
+  }
+  /* matériel, modalités et parties du corps de tous les mouvements d'un WOD, format et tranche de durée */
+  function profil(w) {
+    if (profils && profils.has(w)) return profils.get(w);
+    var mat = {}, mod = {}, par = {};
+    w.creneaux.forEach(function (c) {
+      var m = c.mouvement ? PAR_NOM[c.mouvement] : null;
+      if (!m) return;
+      m.materiel.forEach(function (x) { mat[x] = true; });
+      mod[m.modalite] = true;
+      par[m.partie] = true;
+    });
+    var p = { materiel: Object.keys(mat), modalites: Object.keys(mod), parties: Object.keys(par), format: w.format, tranche: tranche(w) };
+    if (profils) profils.set(w, p);
+    return p;
+  }
+  function inclus(liste, permis) { return liste.every(function (x) { return permis.indexOf(x) >= 0; }); }
+  /* un WOD passe si son format et sa tranche sont cochés, et si TOUT son matériel, TOUTES ses modalités
+     et TOUTES ses parties du corps le sont. f : { equipment, formats, durations, modalities, bodyParts } */
+  function filtrer(wods, f) {
+    return wods.filter(function (w) {
+      var p = profil(w);
+      return f.formats.indexOf(p.format) >= 0 && f.durations.indexOf(p.tranche) >= 0 &&
+        inclus(p.materiel, f.equipment) && inclus(p.modalites, f.modalities) && inclus(p.parties, f.bodyParts);
+    });
+  }
+  function melanger(t, alea) {
+    for (var i = t.length - 1; i > 0; i--) {
+      var j = Math.floor(alea() * (i + 1));
+      var x = t[i]; t[i] = t[j]; t[j] = x;
+    }
+    return t;
+  }
+  /* pioche jusqu'à n WODs, un format après l'autre (formats variés quand c'est possible) ; boucle bornée */
+  function piocher(liste, n, alea) {
+    var parFormat = {};
+    liste.forEach(function (w) { (parFormat[w.format] = parFormat[w.format] || []).push(w); });
+    var formats = melanger(Object.keys(parFormat), alea);
+    formats.forEach(function (k) { melanger(parFormat[k], alea); });
+    var out = [];
+    while (out.length < n) {
+      var ajoute = false;
+      for (var i = 0; i < formats.length && out.length < n; i++) {
+        var g = parFormat[formats[i]];
+        if (g.length) { out.push(g.pop()); ajoute = true; }
+      }
+      if (!ajoute) break;
+    }
+    return out;
+  }
+  /* nouveau lot de `taille` WODs pris dans `wods` : jamais un WOD déjà vu tant qu'il en reste ; quand tout a
+     été vu, un nouveau tour commence sans reprendre le lot affiché si la liste le permet. etat = { vus, lot }
+     (mémoire de session, modifiée ici). Renvoie le lot, de longueur min(taille, wods.length). */
+  function tirerLot(wods, etat, taille, alea) {
+    alea = alea || Math.random;
+    var dansLot = {};
+    var lot = piocher(wods.filter(function (w) { return !etat.vus[w.id]; }), taille, alea);
+    lot.forEach(function (w) { dansLot[w.id] = true; });
+    if (lot.length < taille && lot.length < wods.length) {
+      var affiches = {};
+      (etat.lot || []).forEach(function (w) { affiches[w.id] = true; });
+      etat.vus = {};
+      var complement = piocher(wods.filter(function (w) { return !dansLot[w.id] && !affiches[w.id]; }), taille - lot.length, alea);
+      if (lot.length + complement.length < taille) {
+        complement = complement.concat(piocher(wods.filter(function (w) {
+          return !dansLot[w.id] && affiches[w.id];
+        }), taille - lot.length - complement.length, alea));
+      }
+      lot = lot.concat(complement);
+    }
+    lot.forEach(function (w) { etat.vus[w.id] = true; });
+    etat.lot = lot;
+    return lot;
+  }
+
   racine.OVRYK_WOD_BIBLIOTHEQUE = {
     version: 1,
     materiel: MATERIEL, familles: FAMILLES, modalites: MODALITES, parties: PARTIES,
@@ -244,6 +345,11 @@
     temps: TEMPS, limites: LIMITES, mouvements: MOUVEMENTS,
     parNom: function (nom) { return Object.prototype.hasOwnProperty.call(PAR_NOM, nom) ? PAR_NOM[nom] : null; },
     estimer: estimer,
-    valider: valider
+    valider: valider,
+    titre: titre,
+    tranche: tranche,
+    profil: profil,
+    filtrer: filtrer,
+    tirerLot: tirerLot
   };
 })(typeof window !== 'undefined' ? window : globalThis);

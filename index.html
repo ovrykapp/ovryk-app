@@ -6320,6 +6320,30 @@
   .wod-point { width: 6px; height: 6px; border-radius: 3px; background: var(--glass-border); transition: width 0.2s; }
   .wod-point.is-actif { width: 18px; background: var(--accent); }
   .wod-actions { display: flex; gap: 10px; }
+  .wod-barre-boutons { display: flex; gap: 8px; flex: 0 0 auto; }
+  .wod-bouton-sec {
+    min-height: 44px; padding: 0 14px; border-radius: var(--r-chip);
+    background: var(--glass-2); border: 1px solid var(--glass-border); color: var(--text);
+    font: 600 15px var(--font-ui); cursor: pointer;
+  }
+  .wod-filtres, .wod-aucun {
+    box-sizing: border-box; padding: 18px; margin-bottom: 14px; border-radius: var(--r-hero);
+    background: var(--glass); border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 12px;
+  }
+  .wod-filtres-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .wod-filtres-tete h2 { margin: 0; font-size: 18px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .wod-groupe { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+  .wod-groupe h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+  .wod-choix-liste { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wod-choix {
+    min-height: 40px; padding: 0 14px; border-radius: var(--r-chip); cursor: pointer;
+    background: var(--glass-faint); border: 1px solid var(--glass-border-2); color: var(--text-2);
+    font: 500 14px var(--font-ui);
+  }
+  .wod-choix[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-line); color: var(--accent-text); }
+  .wod-choix:disabled { cursor: default; opacity: 0.75; }
+  .wod-aucun p { margin: 0; font-size: 15px; color: var(--text); }
+  .wod-aucun .btn-primary { margin-top: 0; }
   .wod-actions .btn-back { flex: 1 1 0; min-height: 44px; }
 </style>
 </head>
@@ -6606,7 +6630,23 @@
       <div class="wod-liste" id="wod-liste" hidden>
         <div class="wod-barre">
           <span class="wod-compte" id="wod-compte"></span>
-          <button type="button" class="wod-regenerer" id="wod-regenerer-btn">Régénérer</button>
+          <div class="wod-barre-boutons">
+            <button type="button" class="wod-bouton-sec" id="wod-filtres-btn" aria-expanded="false" aria-controls="wod-filtres">Filtres</button>
+            <button type="button" class="wod-regenerer" id="wod-regenerer-btn">Régénérer</button>
+          </div>
+        </div>
+        <div class="wod-filtres" id="wod-filtres" hidden>
+          <div class="wod-filtres-tete">
+            <h2>Filtres</h2>
+            <button type="button" class="wod-regenerer" id="wod-filtres-fermer">Terminé</button>
+          </div>
+          <p class="wod-note">Un WOD n’apparaît que si tout son matériel et toutes ses catégories sont cochés. Le dernier choix d’une catégorie reste coché.</p>
+          <div id="wod-filtres-groupes"></div>
+          <button type="button" class="btn-back" id="wod-filtres-tout">Tout cocher</button>
+        </div>
+        <div class="wod-aucun" id="wod-aucun" hidden>
+          <p>Aucun WOD ne correspond à tes filtres.</p>
+          <button type="button" class="btn-primary" id="wod-aucun-filtres">Modifier les filtres</button>
         </div>
         <div class="wod-cartes" id="wod-cartes"></div>
         <div class="wod-points" id="wod-points" aria-hidden="true"></div>
@@ -7463,8 +7503,43 @@
     SESSIONS: 'ovryk.sessions',
     SETTINGS: 'ovryk.settings',
     FORCE_CYCLES: 'ovryk.forceCycles',
-    META: 'ovryk.meta'
+    META: 'ovryk.meta',
+    /* lot 20, A-3 : filtres du module WOD. Facultative (absente = valeurs par défaut), exportée seulement si
+       elle existe, jamais bloquante (une valeur abîmée retombe sur les défauts). Le catalogue WOD privé
+       (ovryk.wodCatalog) reste, lui, hors de DB_KEYS. */
+    WOD_SETTINGS: 'ovryk.wodSettings'
   };
+
+  /* lot 20, A-3 : filtres WOD. Listes fixes ici (indépendantes de data/wod-bibliotheque.js, pour que
+     l'export et la restauration n'en dépendent jamais) ; outils/verifier-wod.js contrôle qu'elles sont
+     identiques à celles de la bibliothèque. Rien de décoché par défaut. */
+  var WOD_FILTRES = {
+    equipment: ['barre', 'halteres', 'kettlebell', 'traction', 'corde', 'course', 'rameur', 'box', 'airbike'],
+    formats: ['for_time', 'amrap', 'emom', 'every_x'],
+    durations: ['moins10', '10a15', '15a20', '20a30'],
+    modalities: ['mixed', 'weightlifting', 'gymnastics', 'bodyweight'],
+    bodyParts: ['haut', 'bas', 'abdos', 'corps']
+  };
+  var WOD_FILTRES_CHAMPS = ['equipment', 'formats', 'durations', 'modalities', 'bodyParts'];
+  function wodSettingsDefaut() {
+    var o = { v: 1 };
+    WOD_FILTRES_CHAMPS.forEach(function (k) { o[k] = WOD_FILTRES[k].slice(); });
+    return o;
+  }
+  /* { settings, valide } : chaque champ invalide (pas une liste, liste vide, valeur inconnue) retombe sur son
+     défaut ; valide = aucun champ corrigé, v = 1 et aucune clé inconnue. Ne lève jamais d'exception. */
+  function normaliserWodSettings(obj) {
+    var out = wodSettingsDefaut();
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { settings: out, valide: false };
+    var valide = obj.v === 1 && Object.keys(obj).every(function (k) { return k === 'v' || WOD_FILTRES_CHAMPS.indexOf(k) >= 0; });
+    WOD_FILTRES_CHAMPS.forEach(function (k) {
+      var l = obj[k];
+      var ok = Array.isArray(l) && l.length > 0 && l.every(function (x) { return WOD_FILTRES[k].indexOf(x) >= 0; });
+      if (ok) out[k] = WOD_FILTRES[k].filter(function (x) { return l.indexOf(x) >= 0; });
+      else valide = false;
+    });
+    return { settings: out, valide: valide };
+  }
 
   var DEFAULT_SETTINGS = {
     unit: 'kg',
@@ -7512,6 +7587,20 @@
       console.error('OvrykDB: failed to read', key, err);
       return fallback;
     }
+  }
+
+  /* lot 20, A-3 : filtres WOD lus et validés, jamais d'exception ni d'écriture */
+  function lireWodSettings() {
+    var raw;
+    try {
+      raw = Object.prototype.hasOwnProperty.call(pendingWrites, DB_KEYS.WOD_SETTINGS) ? pendingWrites[DB_KEYS.WOD_SETTINGS] : localStorage.getItem(DB_KEYS.WOD_SETTINGS);
+    } catch (e) { raw = null; }
+    if (raw === null || raw === undefined) return wodSettingsDefaut();
+    try { return normaliserWodSettings(JSON.parse(raw)).settings; } catch (e) { return wodSettingsDefaut(); }
+  }
+  function wodSettingsExiste() {
+    try { return Object.prototype.hasOwnProperty.call(pendingWrites, DB_KEYS.WOD_SETTINGS) || localStorage.getItem(DB_KEYS.WOD_SETTINGS) !== null; }
+    catch (e) { return false; }
   }
 
   function writeJSON(key, value) {
@@ -7607,7 +7696,8 @@
     'ovryk.routines': 'tes routines',
     'ovryk.settings': 'tes réglages',
     'ovryk.forceCycles': 'tes cycles',
-    'ovryk.meta': 'la version de tes données'
+    'ovryk.meta': 'la version de tes données',
+    'ovryk.wodSettings': 'tes filtres WOD'
   };
 
   function storageProblemText() {
@@ -22326,6 +22416,8 @@
       forceCycles: OvrykDB.getForceCycles(),
       meta: OvrykDB.getMeta()
     };
+    /* lot 20, A-3 : filtres WOD seulement s'ils existent (un export sans filtres reste identique, empreinte comprise) */
+    if (wodSettingsExiste()) data.wodSettings = lireWodSettings();
     var summary = summarizeOvrykData(data);
     summary.checksum = hashBackupString(JSON.stringify(data));
     return {
@@ -22500,7 +22592,8 @@
   var RESTORE_COPY_TIMEOUT_MS = 10000;
   var BACKUP_KEY_LABELS = {
     'ovryk.exercises': 'exercices', 'ovryk.routines': 'routines', 'ovryk.sessions': 'séances',
-    'ovryk.settings': 'réglages', 'ovryk.forceCycles': 'cycles de force', 'ovryk.meta': 'données de version de schéma'
+    'ovryk.settings': 'réglages', 'ovryk.forceCycles': 'cycles de force', 'ovryk.meta': 'données de version de schéma',
+    'ovryk.wodSettings': 'filtres WOD'
   };
 
   /* empreinte FNV-1a 32 bits du contenu (data), en hexadécimal : détecte
@@ -22610,6 +22703,7 @@
     nothingDone = nothingDone || 'Rien n’a été exporté.';
     var keys = Object.keys(BACKUP_KEY_LABELS);
     for (var i = 0; i < keys.length; i++) {
+      if (keys[i] === DB_KEYS.WOD_SETTINGS) continue;   /* lot 20 : des filtres WOD abîmés ne bloquent jamais un export (ils retombent sur les défauts) */
       var rawValue = localStorage.getItem(keys[i]);
       if (rawValue === null) continue;
       try { JSON.parse(rawValue); } catch (e) {
@@ -22825,6 +22919,8 @@
           (ex.oneRepMaxEstimated !== true || !(toFiniteNumberOrNaN(ex.oneRepMax) > 0))) delete ex.oneRepMaxEstimated;
     });
     if (getBackupShapeError(data) === 'vide') return { error: 'cette sauvegarde ne contient que de la muscu, rien à restaurer. Rien n’a été importé.' };
+    /* lot 20, A-3 : filtres WOD invalides retirés sans bloquer l'import (les filtres actuels restent) */
+    if (data.wodSettings !== undefined && !normaliserWodSettings(data.wodSettings).valide) delete data.wodSettings;
     return {
       data: data,
       fileSummary: summarizeOvrykData(data),
@@ -23006,6 +23102,7 @@
       var key = DB_KEYS[keys[i]];
       var v = raw[key];
       if (v === null || v === undefined) continue;
+      if (key === DB_KEYS.WOD_SETTINGS) continue;   /* lot 20 : filtres WOD jamais bloquants (lus avec repli sur les défauts) */
       if (typeof v !== 'string') return 'les ' + BACKUP_KEY_LABELS[key] + ' de la copie sont abîmés';
       try { parsed[key] = JSON.parse(v); } catch (e) { return 'les ' + BACKUP_KEY_LABELS[key] + ' de la copie sont illisibles'; }
     }
@@ -23070,6 +23167,11 @@
       ok = ok && OvrykDB.saveSettings(isPlainObject(data.settings) ? data.settings : DEFAULT_SETTINGS) !== false;
       ok = ok && OvrykDB.saveForceCycles(isPlainObject(data.forceCycles) ? data.forceCycles : {}) !== false;
       if (ok && isPlainObject(data.meta)) ok = OvrykDB.saveMeta(data.meta) !== false;
+      /* lot 20, A-3 : filtres WOD écrits seulement s'ils sont valides ; absents ou invalides, les filtres actuels restent */
+      if (ok && data.wodSettings !== undefined) {
+        var filtresWod = normaliserWodSettings(data.wodSettings);
+        if (filtresWod.valide) ok = writeJSON(DB_KEYS.WOD_SETTINGS, filtresWod.settings) !== false;
+      }
       return ok;
     } finally { pendingTxn--; }
   }
@@ -24477,6 +24579,14 @@
   var WOD_FORMATS = { for_time: 'For time', amrap: 'AMRAP', emom: 'EMOM', every_x: 'Every X' };
   var WOD_MODALITES = { mixed: 'Mixte', weightlifting: 'Haltérophilie', gymnastics: 'Gymnastique', bodyweight: 'Poids du corps' };
   var WOD_CATEGORIES = { nomme: 'Benchmark', competition: 'Compétition', competitor: 'Competitor' };
+  /* lot 20, A-3 : libellés des filtres (les identifiants sont ceux de WOD_FILTRES) */
+  var WOD_FILTRES_GROUPES = [
+    { champ: 'equipment', titre: 'Matériel', libelles: { barre: 'Barre', halteres: 'Haltères', kettlebell: 'Kettlebell', traction: 'Barre de traction', corde: 'Corde à sauter', course: 'Course', rameur: 'Rameur', box: 'Box', airbike: 'Air bike' } },
+    { champ: 'formats', titre: 'Format', libelles: { for_time: 'For time', amrap: 'AMRAP', emom: 'EMOM', every_x: 'Every X' } },
+    { champ: 'durations', titre: 'Durée', libelles: { moins10: 'Moins de 10 min', '10a15': '10 à 15 min', '15a20': '15 à 20 min', '20a30': '20 à 30 min' } },
+    { champ: 'modalities', titre: 'Modalité', libelles: { mixed: 'Mixte', weightlifting: 'Haltérophilie', gymnastics: 'Gymnastique', bodyweight: 'Poids du corps' } },
+    { champ: 'bodyParts', titre: 'Partie du corps', libelles: { haut: 'Haut du corps', bas: 'Bas du corps', abdos: 'Abdos', corps: 'Tout le corps' } }
+  ];
   /* icônes de matériel dessinées pour Ovryk (traits simples, couleur du texte) */
   var WOD_ICONES = {
     barre: '<path d="M2 12h20M5 8v8M8 6.5v11M16 6.5v11M19 8v8"/>',
@@ -24510,52 +24620,9 @@
     return res;
   }
 
-  function melangerWod(t) {
-    for (var i = t.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var x = t[i]; t[i] = t[j]; t[j] = x;
-    }
-    return t;
-  }
-  /* pioche jusqu'à n WODs de la liste, un format après l'autre (formats variés quand c'est possible) */
-  function piocherWod(liste, n) {
-    var parFormat = {};
-    liste.forEach(function (w) { (parFormat[w.format] = parFormat[w.format] || []).push(w); });
-    var formats = melangerWod(Object.keys(parFormat));
-    formats.forEach(function (f) { melangerWod(parFormat[f]); });
-    var out = [];
-    while (out.length < n) {
-      var ajoute = false;
-      for (var i = 0; i < formats.length && out.length < n; i++) {
-        var g = parFormat[formats[i]];
-        if (g.length) { out.push(g.pop()); ajoute = true; }
-      }
-      if (!ajoute) break;
-    }
-    return out;
-  }
-  /* nouveau lot sans répéter un WOD déjà vu tant qu'il en reste ; quand tout a été vu, un nouveau tour
-     commence (sans reprendre les cartes du lot affiché si le catalogue le permet) */
+  /* tirage : règle de la bibliothèque (formats variés, jamais un WOD déjà vu tant qu'il en reste) */
   function tirerLotWod(wods) {
-    var dansLot = {};
-    var lot = piocherWod(wods.filter(function (w) { return !wodEtat.vus[w.id]; }), WOD_TAILLE_LOT);
-    lot.forEach(function (w) { dansLot[w.id] = true; });
-    if (lot.length < WOD_TAILLE_LOT && lot.length < wods.length) {
-      var affiches = {};
-      wodEtat.lot.forEach(function (w) { affiches[w.id] = true; });
-      wodEtat.vus = {};
-      var reste = wods.filter(function (w) { return !dansLot[w.id] && !affiches[w.id]; });
-      var complement = piocherWod(reste, WOD_TAILLE_LOT - lot.length);
-      if (lot.length + complement.length < WOD_TAILLE_LOT) {
-        complement = complement.concat(piocherWod(wods.filter(function (w) {
-          return !dansLot[w.id] && affiches[w.id];
-        }), WOD_TAILLE_LOT - lot.length - complement.length));
-      }
-      lot = lot.concat(complement);
-    }
-    lot.forEach(function (w) { wodEtat.vus[w.id] = true; });
-    wodEtat.lot = lot;
-    return lot;
+    return wodBib().tirerLot(wods, wodEtat, WOD_TAILLE_LOT, Math.random);
   }
 
   function wodMinutes(s) { return Math.max(1, Math.round(s / 60)); }
@@ -24628,13 +24695,14 @@
   function construireCarteWod(w) {
     var carte = wodEl('article', 'wod-carte');
     carte.setAttribute('data-wod-id', w.id);
-    carte.appendChild(wodEl('h2', null, w.nom || wodEntete(w)));
+    /* lot 20 : nom court, sinon les deux mouvements principaux (jamais l'identifiant technique) */
+    carte.appendChild(wodEl('h2', null, wodBib().titre(w)));
     var et = wodEl('div', 'wod-etiquettes');
     et.appendChild(wodEl('span', 'wod-etiquette is-format', WOD_FORMATS[w.format]));
     et.appendChild(wodEl('span', 'wod-etiquette', WOD_MODALITES[wodModalite(w)]));
     if (WOD_CATEGORIES[w.categorie]) et.appendChild(wodEl('span', 'wod-etiquette', WOD_CATEGORIES[w.categorie]));
     carte.appendChild(et);
-    if (w.nom) carte.appendChild(wodEl('p', 'wod-entete', wodEntete(w)));
+    carte.appendChild(wodEl('p', 'wod-entete', wodEntete(w)));
     var ul = wodEl('ul', 'wod-lignes');
     w.creneaux.forEach(function (c) { ul.appendChild(wodEl('li', c.repos !== undefined ? 'wod-repos' : null, wodLigne(c, w))); });
     carte.appendChild(ul);
@@ -24703,13 +24771,77 @@
       return;
     }
     vide.hidden = true; liste.hidden = false;
-    var wods = lu.catalogue.wods;
+    var tous = lu.catalogue.wods;
+    var filtres = lireWodSettings();
+    var wods = wodBib().filtrer(tous, filtres);
     var ids = {};
     wods.forEach(function (w) { ids[w.id] = w; });
-    var lotValide = wodEtat.lot.length && wodEtat.lot.every(function (w) { return ids[w.id] === w; });
-    if (!lotValide) tirerLotWod(wods);
-    document.getElementById('wod-compte').textContent = wods.length + (wods.length > 1 ? ' WODs dans ton catalogue' : ' WOD dans ton catalogue');
+    var lotValide = wodEtat.lot.length > 0 && wodEtat.lot.every(function (w) { return ids[w.id] === w; });
+    if (!lotValide && wods.length) tirerLotWod(wods);
+    if (!wods.length) wodEtat.lot = [];
+    var compte = document.getElementById('wod-compte');
+    if (wods.length === tous.length) compte.textContent = tous.length + (tous.length > 1 ? ' WODs dans ton catalogue' : ' WOD dans ton catalogue');
+    else if (wods.length > 0 && wods.length < WOD_TAILLE_LOT) compte.textContent = 'Seulement ' + wods.length + ' sur ' + tous.length + ' correspondent à tes filtres';
+    else compte.textContent = wods.length + ' sur ' + tous.length + ' correspondent à tes filtres';
+    var panneauOuvert = !document.getElementById('wod-filtres').hidden;
+    document.getElementById('wod-aucun').hidden = wods.length > 0 || panneauOuvert;
+    document.getElementById('wod-cartes').hidden = !wods.length || panneauOuvert;
+    document.getElementById('wod-points').hidden = !wods.length || panneauOuvert;
+    document.getElementById('wod-regenerer-btn').disabled = !wods.length;
+    if (panneauOuvert) afficherFiltresWod(filtres);
     if (!lotValide) afficherLotWod();
+  }
+
+  /* lot 20, A-3 : panneau des filtres. Un appui écrit la clé et régénère ; le dernier choix d'une catégorie
+     ne peut pas être décoché (son bouton est désactivé). Ouvrir le panneau n'écrit rien. */
+  function afficherFiltresWod(filtres) {
+    var box = document.getElementById('wod-filtres-groupes');
+    box.textContent = '';
+    WOD_FILTRES_GROUPES.forEach(function (g) {
+      var groupe = wodEl('div', 'wod-groupe');
+      groupe.setAttribute('role', 'group');
+      groupe.setAttribute('aria-label', g.titre);
+      groupe.appendChild(wodEl('h3', null, g.titre));
+      var listeChoix = wodEl('div', 'wod-choix-liste');
+      var coches = filtres[g.champ];
+      WOD_FILTRES[g.champ].forEach(function (id) {
+        var actif = coches.indexOf(id) >= 0;
+        var b = wodEl('button', 'wod-choix', g.libelles[id]);
+        b.type = 'button';
+        b.setAttribute('data-champ', g.champ);
+        b.setAttribute('data-valeur', id);
+        b.setAttribute('aria-pressed', actif ? 'true' : 'false');
+        b.disabled = actif && coches.length === 1;
+        listeChoix.appendChild(b);
+      });
+      groupe.appendChild(listeChoix);
+      box.appendChild(groupe);
+    });
+  }
+  function ecrireFiltresWod(filtres) {
+    writeJSON(DB_KEYS.WOD_SETTINGS, filtres);
+    wodEtat.lot = [];
+    wodEtat.vus = {};
+    wodMessage(null);
+    renderWod();
+  }
+  function basculerFiltreWod(champ, valeur) {
+    if (WOD_FILTRES_CHAMPS.indexOf(champ) < 0 || WOD_FILTRES[champ].indexOf(valeur) < 0) return;
+    var filtres = lireWodSettings();
+    var l = filtres[champ];
+    var i = l.indexOf(valeur);
+    if (i >= 0) {
+      if (l.length === 1) return;   /* dernier choix de la catégorie : il reste coché */
+      l.splice(i, 1);
+    } else {
+      filtres[champ] = WOD_FILTRES[champ].filter(function (x) { return x === valeur || l.indexOf(x) >= 0; });
+    }
+    ecrireFiltresWod(filtres);
+  }
+  function ouvrirFiltresWod(ouvrir) {
+    document.getElementById('wod-filtres').hidden = !ouvrir;
+    document.getElementById('wod-filtres-btn').setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+    renderWod();
   }
   function ecrireCatalogueWod(obj, nbAvant) {
     var brut = JSON.stringify(obj);
@@ -24774,11 +24906,24 @@
   document.getElementById('wod-regenerer-btn').addEventListener('click', function () {
     var lu = lireCatalogueWod();
     if (lu.etat !== 'ok') return;
+    var wods = wodBib().filtrer(lu.catalogue.wods, lireWodSettings());   /* toujours dans la liste filtrée */
+    if (!wods.length) return;
     wodMessage(null);
-    tirerLotWod(lu.catalogue.wods);
+    tirerLotWod(wods);
     afficherLotWod();
   });
   document.getElementById('wod-cartes').addEventListener('scroll', majPointsWod, { passive: true });
+  document.getElementById('wod-filtres-btn').addEventListener('click', function () {
+    ouvrirFiltresWod(document.getElementById('wod-filtres').hidden);
+  });
+  document.getElementById('wod-filtres-fermer').addEventListener('click', function () { ouvrirFiltresWod(false); });
+  document.getElementById('wod-aucun-filtres').addEventListener('click', function () { ouvrirFiltresWod(true); });
+  document.getElementById('wod-filtres-tout').addEventListener('click', function () { ecrireFiltresWod(wodSettingsDefaut()); });
+  document.getElementById('wod-filtres-groupes').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.wod-choix') : null;
+    if (!b || b.disabled) return;
+    basculerFiltreWod(b.getAttribute('data-champ'), b.getAttribute('data-valeur'));
+  });
 
   setActiveView(initialTarget);
 
@@ -24788,7 +24933,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v228';
+  var APP_VERSION = 'v229';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

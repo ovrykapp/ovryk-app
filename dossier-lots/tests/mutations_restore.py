@@ -55,6 +55,8 @@ MUTATIONS = [
        "    settings.lastExportAt = new Date().toISOString();\n"
        "    OvrykDB.saveSettings(settings);\n"
        "    navigator.share({ files: [file], title: 'Sauvegarde Ovryk' }).then(function () {", 1)]),
+    (15, 'lot 20 : filtres WOD du fichier jamais écrits à la restauration', 'wod',
+     [('if (filtresWod.valide) ok = writeJSON(DB_KEYS.WOD_SETTINGS, filtresWod.settings) !== false;', 'void filtresWod;', 1)]),
 ]
 
 def free_port():

@@ -1,6 +1,6 @@
 # LOT 20. Module WOD
 
-Statut (2026-12-29) : livraisons A-1 (v227) et A-2 (v228) faites en local sur la branche wod-a, non fusionnées, non poussées. A-3 attend le go de Ruben. Le lot A2 (Modifier) est repoussé après B (décision de Ruben).
+Statut (2026-12-29) : livraisons A-1 (v227), A-2 (v228) et A-3 (v229) faites en local sur la branche wod-a, non fusionnées, non poussées. Arrêt pour l'audit Opus et l'export de sécurité de Ruben, avant tout push. Le lot A2 (Modifier) est repoussé après B (décision de Ruben).
 
 Règles de livraison propres à ce lot (décision de Ruben) : branche locale, pas de PR, fusion dans main en local après son go, aucun push à aucun moment sans son accord ; arrêt après A-3 pour l'audit Opus et son export de sécurité.
 
@@ -23,7 +23,7 @@ node outils/construire-catalogue-wod.js <programme .txt> <catalogue .json>, lect
 * Hors périmètre : pre workout, post workout, skill work, accessoires, séries de force, séances enfants ou ados.
 * Écartés : partner, team, synchro, relais ; plusieurs parties ; mouvement hors bibliothèque (le nom est refusé, le WOD compté) ; mouvements qui font écarter le WOD (bench press, sandbag, bear crawl, L-sit, goblet hold, disque, sac ou gilet lesté, charge au poids de corps, med-ball) ; quantité absente ; format non reconnu (progressions ouvertes, tabata) ; plus de 30 minutes estimées ; doublons.
 * Le JSON (version 1) ne contient que : noms exacts de mouvements de la bibliothèque, nombres (rounds, minutes, intervalle, horloge, repos, cap, échelle, répétitions, distances, calories, charges en kg Rx homme), format, type, catégorie, et le nom court des WODs nommés ou de compétition. Aucune date, aucun autre texte. Il est validé par la fonction de l'import avant d'être écrit.
-* Charges : la valeur homme (la plus haute des deux), en kg (livres et pood convertis). Pas de pourcentage du 1RM. Charge absente de la ligne (décision de Ruben, 2026-12-29), cherchée dans le WOD dans cet ordre : charge déjà écrite pour le même mouvement ; charge homme d'une ligne femme/homme, selon le matériel cité ; charge de la barre quand une note dit « même barre ». Ensuite, un mouvement lourd à la barre (deadlift, squat, clean, snatch, jerk, press, thruster) toujours sans charge fait écarter le WOD (motif « charge manquante sur un mouvement lourd ») ; un mouvement léger ou au poids de corps garde la charge Rx de la bibliothèque.
+* Charges : la valeur homme (la plus haute des deux), en kg (livres et pood convertis). Pas de pourcentage du 1RM. Charge absente de la ligne (décision de Ruben, 2026-12-29), cherchée dans le WOD dans cet ordre : charge déjà écrite pour le même mouvement ; charge homme d'une ligne femme/homme, selon le matériel cité ; charge de la barre quand une note dit « même barre ». Ensuite, tout mouvement chargé à la barre (deadlift, squats, fentes à la barre, push press, etc.) toujours sans charge fait écarter le WOD (motif « charge manquante sur un mouvement lourd »), jamais de repli sur la bibliothèque ; un mouvement aux haltères, au kettlebell ou au poids de corps garde la charge Rx de la bibliothèque.
 
 ## Table de remplacement (validée par Ruben le 2026-12-29)
 
@@ -73,9 +73,27 @@ Secondes par unité de chaque mouvement, 8 s de transition par créneau, 10 s pa
 * A-3 (v229) : filtres et ovryk.wodSettings (matériel, format, durée, modalité, partie du corps), dans DB_KEYS, exportée ; une sauvegarde sans la clé garde les filtres actuels. Puis arrêt pour l'audit Opus.
 * A2 : Modifier. B : chrono à phases (for time, AMRAP, EMOM, every X, intervalles), Date.now, bips débloqués au premier appui, écran maintenu allumé avec repli, aucune vibration, ovryk.wodRun hors DB_KEYS.
 
+## Filtres et clé ovryk.wodSettings (A-3)
+
+* Filtres : matériel, format, durée (moins de 10, 10 à 15, 15 à 20, 20 à 30 minutes), modalité, partie du corps. Pas de filtre compétences. Rien de décoché par défaut. Un WOD n'apparaît que si son format et sa tranche de durée sont cochés et si tout son matériel, toutes ses modalités et toutes ses parties du corps le sont. Le dernier choix d'une catégorie reste coché. Chaque appui écrit la clé et relance le tirage ; ouvrir le panneau n'écrit rien. Aucun WOD : message « Aucun WOD ne correspond à tes filtres » et bouton vers les filtres ; moins de 5 : autant de cartes que de WODs.
+* Filtrage et tirage : fonctions pures de data/wod-bibliotheque.js (filtrer, tirerLot), testées en Node.
+* Clé ovryk.wodSettings, forme { v: 1, equipment, formats, durations, modalities, bodyParts }, facultative, dans DB_KEYS. Lue par lireWodSettings : jamais d'exception, jamais d'écriture, chaque champ invalide retombe sur son défaut (normaliserWodSettings). Listes fixes WOD_FILTRES dans index.html, contrôlées identiques à la bibliothèque par verifier-wod.js.
+* Chemins de sauvegarde touchés (index.html) :
+  * DB_KEYS : WOD_SETTINGS. Par là, sans autre changement : readRawOvrykState et sameRawState (copies de restauration et annulation), writeRawOvrykState (retour arrière et annulation), wipeAppDataAndReload (réinitialisation).
+  * collectAllOvrykData : data.wodSettings seulement si la clé existe (export, partage et sauvegarde en ligne passent par cette fonction ; un export sans filtres reste identique, empreinte comprise).
+  * getBackupBlocker : la clé ne bloque jamais un export (valeur abîmée = défauts).
+  * getRawStateError : la clé ne rend jamais une copie de restauration inutilisable.
+  * validateBackupFile : clé invalide retirée, sans bloquer l'import.
+  * applyBackupData : clé écrite seulement si valide ; absente ou invalide, les filtres actuels restent.
+  * BACKUP_KEY_LABELS et STORAGE_KEY_LABELS : libellés « filtres WOD » et « tes filtres WOD ».
+  * Non touchés : migrateSchema (schemaVersion reste 2), copie quotidienne locale, ovryk.wodCatalog (toujours hors DB_KEYS).
+* Tests : test_restore_wod.py (W1 à W9 : lecture abîmée, export avec et sans clé, aller-retour, fichier sans clé, clé invalide, annulation, copie quotidienne, sauvegarde en ligne simulée, réinitialisation), mutation 15 de mutations_restore.py, test_wod_filtres.py (combinaisons impossibles, 2304 combinaisons à un seul choix, 500 combinaisons tirées par graine sur un catalogue synthétique fictif, interface).
+
 ## Avancement
 
 * 2026-12-29 : commit local d'une première version (données dérivées de la programmation) purgé avant tout push, puis A-1 refaite selon le principe ci-dessus.
 * A-1 faite le 2026-12-29 (v227), branche wod-a.
 * A-2 faite le 2026-12-29 (v228) : onglet WOD, import du catalogue (une seule écriture de ovryk.wodCatalog, hors DB_KEYS), cartes, Régénérer. Test test_wod_onglet.py sur le catalogue fictif. Les boutons Start et Modifier arriveront avec B et A2 (aucun bouton sans effet).
+* A-3 faite le 2026-12-29 (v229) : filtres et ovryk.wodSettings. Correction au passage : Régénérer tire dans la liste filtrée.
+* A-3, compléments validés par Ruben : tout mouvement chargé à la barre entre dans le garde-fou (charge trouvée par les trois règles, sinon le WOD est écarté ; haltères et kettlebells restent légers) ; titre lisible des cartes sans nom, tiré de leurs deux mouvements principaux (« A et B »), jamais l'identifiant. Le lot B est décrit dans LOT-22.md (rounds séparés par un repos).
 * Outil, après validation de A-1 : les ratios de remplacement ne portent que sur des répétitions (une station au temps garde sa durée) ; le rapport compte les créneaux dont la charge vient de la bibliothèque faute de charge dans le fichier. Aucune règle pour les fentes en mètres, le bike en mètres et les séries de force : ces WODs restent écartés (décision de Ruben).

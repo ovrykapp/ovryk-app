@@ -53,12 +53,12 @@ const CHARGE = /(\d+(?:[.,]\d+)?)\s*(?:\/\s*(\d+(?:[.,]\d+)?))?\s*(-?kgs?\b|-?lb
    1. la charge déjà écrite pour le même mouvement ailleurs dans le WOD ;
    2. la charge homme d'une ligne femme/homme (♀ … ♂ …), selon le matériel qu'elle cite ;
    3. la charge de la barre quand une note dit « même barre ».
-   Après ces règles, un mouvement lourd à la barre (deadlift, squat, clean, snatch, jerk, press, thruster)
-   sans charge fait écarter le WOD ; un mouvement léger garde la charge Rx de la bibliothèque. */
-const LOURD = /deadlift|squat|clean|snatch|jerk|press|thruster|cluster|shoulder-to-overhead/i;
+   Après ces règles, tout mouvement chargé à la barre (deadlift, squats, fentes à la barre, push press, etc.)
+   sans charge fait écarter le WOD, jamais de repli sur la bibliothèque (décision de Ruben, 2026-12-29) ;
+   un mouvement aux haltères ou au kettlebell reste léger et garde la charge Rx de la bibliothèque. */
 function estLourd(nom) {
   const m = BIB.parNom(nom);
-  return !!m && m.modalite === 'weightlifting' && m.materiel.indexOf('barre') >= 0 && LOURD.test(nom);
+  return !!m && m.modalite === 'weightlifting' && m.materiel.indexOf('barre') >= 0;
 }
 /* charges homme d'une ligne femme/homme : { barre, kettlebell, halteres } en kg */
 function chargesHomme(lignes) {

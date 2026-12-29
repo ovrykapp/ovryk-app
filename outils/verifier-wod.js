@@ -50,6 +50,18 @@ const texte = fs.readFileSync(fixture, 'utf8');
 const v = B.valider(JSON.parse(texte), texte);
 if (!v.ok) ko('catalogue fictif refusé : ' + v.erreurs.slice(0, 3).join(' ; '));
 
+/* listes des filtres de index.html (ovryk.wodSettings) identiques à celles de la bibliothèque */
+const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
+const blocFiltres = /var WOD_FILTRES = (\{[\s\S]*?\n  \});/.exec(html);
+if (!blocFiltres) ko('WOD_FILTRES introuvable dans index.html');
+else {
+  const F = require('vm').runInNewContext('(' + blocFiltres[1] + ')');
+  const attendu = { equipment: MATERIEL, formats: B.formats, durations: ['moins10', '10a15', '15a20', '20a30'], modalities: B.modalites, bodyParts: B.parties };
+  Object.keys(attendu).forEach(function (k) {
+    if (JSON.stringify(F[k]) !== JSON.stringify(attendu[k])) ko('filtre ' + k + ' : liste de index.html différente de la bibliothèque');
+  });
+}
+
 const sw = fs.readFileSync(path.join(RACINE, 'sw.js'), 'utf8');
 const liste = /var PRECACHE_URLS = \[([\s\S]*?)\];/.exec(sw);
 if (!liste) ko('PRECACHE_URLS introuvable');

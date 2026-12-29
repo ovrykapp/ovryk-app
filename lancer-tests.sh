@@ -63,7 +63,7 @@ custom "check.sh (syntaxe, cycles, smoke)" "SMOKE_OK" "FAIL" bash $T/check.sh
 custom "undef.py (références)" "UNDEF_OK" "UNDEF_FAIL" $PY $T/undef.py
 
 # restauration locale (147 contrôles)
-for t in refus ecriture annulation reinit export gardes cloud; do suite "restauration : $t" $PY $T/test_restore_$t.py "$OUT"; done
+for t in refus ecriture annulation reinit export gardes cloud wod; do suite "restauration : $t" $PY $T/test_restore_$t.py "$OUT"; done
 
 # cycles
 for t in cycles_seance cleanup auto_upload disques_jour ecart_cumule; do suite "$t" $PY $T/test_$t.py "$OUT"; done
@@ -81,6 +81,7 @@ suite "contrôle des 1RM" $PY $T/test_controle_1rm.py index.html
 suite "WOD : construction" $PY $T/test_wod_construction.py
 suite "WOD : validation de l'import" $PY $T/test_wod_validation.py
 suite "WOD : onglet et import" $PY $T/test_wod_onglet.py
+suite "WOD : filtres" $PY $T/test_wod_filtres.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi

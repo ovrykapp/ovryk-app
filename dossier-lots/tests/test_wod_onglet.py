@@ -93,6 +93,17 @@ with sync_playwright() as p:
         check(len(l1) == 5 and len(set(l1)) == 5, '5 cartes, toutes différentes')
         check(page.eval_on_selector_all('#wod-points .wod-point', 'e => e.length') == 5, '5 points d’indicateur')
         check(len(set(formats_du_lot(page))) == 4, 'formats variés : les 4 formats du catalogue fictif sont dans le lot (%s)' % formats_du_lot(page))
+        # titres lisibles : nom court, sinon « A et B » tiré des mouvements du WOD, jamais l'identifiant
+        par_id = {w['id']: w for w in BASE['wods']}
+        titres = page.eval_on_selector_all('#wod-cartes .wod-carte', 'e => e.map(c => [c.getAttribute("data-wod-id"), c.querySelector("h2").textContent])')
+        def titre_ok(i, t):
+            w = par_id[i]
+            if w.get('nom'): return t == w['nom']
+            mv = [c['mouvement'] for c in w['creneaux'] if 'mouvement' in c]
+            parts = t.split(' et ')
+            return not re.search(r'\bw\d{4}\b', t) and len(parts) == min(2, len(set(mv))) and all(x in mv for x in parts) and len(set(parts)) == len(parts)
+        check(titres and all(titre_ok(i, t) for i, t in titres), 'titres lisibles : nom court ou deux mouvements principaux, jamais l’identifiant (%s)' % [t for _, t in titres])
+        check(page.eval_on_selector_all('#wod-cartes .wod-carte', 'e => e.every(c => c.querySelector(".wod-entete"))'), 'chaque carte garde son en-tête (format, rounds) sous le titre')
         carte = page.inner_text('#wod-cartes .wod-carte')
         check('Estimation' in carte and 'Time cap' in carte, 'carte : temps marqué « estimation » et time cap')
         check(page.eval_on_selector_all('#wod-cartes .wod-carte', 'e => e.every(c => c.querySelector("h2") && c.querySelector(".wod-lignes li") && c.querySelector(".wod-etiquette"))'),
@@ -164,7 +175,7 @@ with sync_playwright() as p:
         check('wodCatalog' not in export_txt and 'Essai Alpha' not in export_txt and 'Thruster à un haltère' not in export_txt, 'export : aucune trace du catalogue WOD')
         html = (RACINE / 'index.html').read_text(encoding='utf-8')
         bloc = re.search(r'var DB_KEYS = \{(.*?)\};', html, re.S).group(1)
-        check('wodCatalog' not in bloc, 'ovryk.wodCatalog hors DB_KEYS (sauvegarde en ligne, copies et restauration ne la voient pas)')
+        check("'ovryk.wodCatalog'" not in bloc and "'ovryk.wodSettings'" in bloc, 'ovryk.wodCatalog hors DB_KEYS (sauvegarde en ligne, copies et restauration ne la voient pas)')
         autre = R.dataset('b', 3)
         chemin = R.write_file(TMP, 'sauvegarde.json', R.envelope(autre))
         R.import_file(page, chemin, 800)

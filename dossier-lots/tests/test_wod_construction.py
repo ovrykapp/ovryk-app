@@ -32,11 +32,11 @@ try:
     W = cat['wods']
 
     # rapport : uniquement des comptes
-    check('entrées du fichier : 27' in out and 'WODs gardés : 15' in out, 'rapport : 27 entrées, 15 WODs gardés')
+    check('entrées du fichier : 28' in out and 'WODs gardés : 15' in out, 'rapport : 28 entrées, 15 WODs gardés')
     check('"pre ou post workout":2' in out and '"skill work":1' in out and '"série de force":1' in out and '"accessoire":1' in out,
           'hors périmètre : pre et post, skill, force, accessoire')
     for motif in ('partner, team, synchro ou relais', 'plusieurs parties', 'mouvement hors bibliothèque',
-                  'mouvement exclu : bench press', 'doublon', 'plus de 30 minutes', 'charge manquante sur un mouvement lourd'):
+                  'mouvement exclu : bench press', 'doublon', 'plus de 30 minutes'):
         check('"%s":1' % motif in out, 'écarté et compté : ' + motif)
     check('zorbing' not in out and 'Salle Imaginaire' not in out and 'commentaire' not in out, 'le rapport ne contient aucun texte du programme')
     check('perdent leur nom : 1' in out, 'rapport : 1 WOD nommé perd son nom')
@@ -99,6 +99,8 @@ try:
     r3 = wod(lambda w: w['format'] == 'every_x' and w.get('intervalle') == 150)
     check(r3 and [cr(r3, n)[0]['kg'] for n in ('Deadlift', 'Hang power clean', 'Push jerk')] == [80, 80, 80], 'règle 3 : « même barre » donne 80 kg aux trois mouvements')
     check(not wod(lambda w: cr(w, 'Front squat') and cr(w, 'Burpee') and w.get('rounds') == 3), 'garde-fou : un front squat sans charge fait écarter le WOD')
+    check(not wod(lambda w: cr(w, 'Fente en front rack')) and '"charge manquante sur un mouvement lourd":2' in out,
+          'garde-fou : une fente à la barre sans charge fait aussi écarter le WOD (2 WODs écartés par ce motif)')
     leger = wod(lambda w: cr(w, 'Kettlebell swing') and cr(w, 'Sit-up') and w['type'] == 'simple')
     check(leger and cr(leger, 'Kettlebell swing')[0]['kg'] == 24, 'repli permis pour un mouvement léger : kettlebell de la bibliothèque (24 kg)')
     alpha = wod(lambda w: w.get('nom') == 'Essai Alpha')
