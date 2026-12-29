@@ -87,6 +87,9 @@ if [ -n "$WOD_JSON" ]; then suite "WOD : moteur du chrono" node $T/test_wod_chro
 else suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js; fi
 suite "WOD : mutations du chrono" $PY $T/test_wod_chrono_mutations.py
 suite "WOD : écran du chrono" $PY $T/test_wod_chrono_ecran.py
+# v233 : « Bips en silencieux » (audioSession, élément audio de repli) et ses mutations
+suite "WOD : bips en silencieux" $PY $T/test_wod_chrono_son.py
+suite "WOD : mutations bips en silencieux" $PY $T/test_wod_chrono_son_mutations.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi
