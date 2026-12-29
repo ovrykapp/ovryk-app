@@ -1,7 +1,7 @@
 /* Ovryk — service worker: cache-first for the app shell so it loads with no
    network after the first visit. Bump CACHE_VERSION whenever a static asset
    listed in PRECACHE_URLS changes shape; the old cache is dropped on activate. */
-var CACHE_VERSION = 'v226';
+var CACHE_VERSION = 'v229';
 var CACHE_NAME = 'ovryk-static-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
@@ -12,6 +12,7 @@ var PRECACHE_URLS = [
   './icon-512.png',
   './favicon.png',
   './apple-touch-icon.png',
+  './data/wod-bibliotheque.js',
   './assets/fonts/inter-var.woff2',
   './assets/fonts/space-grotesk-var.woff2',
   './assets/fonts/barlow-400.woff2',
