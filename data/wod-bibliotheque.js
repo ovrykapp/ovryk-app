@@ -145,6 +145,22 @@
     return q * PAR_NOM[c.mouvement].sec + TEMPS.transitionCreneau;
   }
 
+  /* lot 22, correctif v232 (décisions de Ruben, 2026-12-29), partagé par l'estimation et le chrono :
+     - EMOM : repos entre deux rounds = le repos du WOD, sinon la somme de ses créneaux de repos ; jamais
+       après le dernier round ;
+     - every X « fenêtres » : les créneaux de repos qui terminent un round ne sont pas faits après le dernier. */
+  function reposEntreRounds(w) {
+    if (w.format === 'emom' && w.repos === undefined) {
+      return w.creneaux.reduce(function (s, c) { return s + (c.repos !== undefined ? c.repos : 0); }, 0);
+    }
+    return w.repos || 0;
+  }
+  function reposFinal(w) {
+    var t = 0;
+    for (var i = w.creneaux.length - 1; i >= 0 && w.creneaux[i].repos !== undefined; i--) t += w.creneaux[i].repos;
+    return t;
+  }
+
   /* durée estimée en secondes d'un WOD (structure du catalogue) */
   function estimer(w) {
     var r = w.rounds || 1;
@@ -153,10 +169,10 @@
     };
     if (w.format === 'amrap' && w.type === 'amrap') return w.minutes * 60 * r + (w.repos || 0) * (r - 1);
     if (w.format === 'amrap') return w.horloge || w.minutes * 60;
-    if (w.format === 'emom') return w.minutes * 60 + (w.repos || 0) * Math.max(0, r - 1);
+    if (w.format === 'emom') return w.minutes * 60 + reposEntreRounds(w) * Math.max(0, r - 1);
     if (w.format === 'every_x') {
       if (w.intervalle) return w.intervalle * r;
-      return somme() * r + (w.repos || 0) * (r - 1);
+      return somme() * r - reposFinal(w) + (w.repos || 0) * (r - 1);
     }
     var travail;
     if (w.type === 'echelle') {
@@ -345,6 +361,8 @@
     temps: TEMPS, limites: LIMITES, mouvements: MOUVEMENTS,
     parNom: function (nom) { return Object.prototype.hasOwnProperty.call(PAR_NOM, nom) ? PAR_NOM[nom] : null; },
     estimer: estimer,
+    reposEntreRounds: reposEntreRounds,
+    reposFinal: reposFinal,
     valider: valider,
     titre: titre,
     tranche: tranche,

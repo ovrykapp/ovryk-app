@@ -39,11 +39,15 @@ ESPIONS = """
   window.__bips = []; window.__vibrations = 0; window.__wl = { demandes: 0, sentinelles: [] }; window.__vis = 'visible';
   navigator.vibrate = function () { window.__vibrations++; return true; };
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => window.__vis });
+  /* faux AudioContext pilotable : état de départ window.__etatAudio (running par défaut), reprise immédiate ou
+     après window.__repriseDelai ms ; chaque start() est noté avec l'état du contexte à cet instant */
+  window.__etatAudio = 'running'; window.__repriseDelai = 0; window.__reprises = 0;
   class FauxCtx {
-    constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
-    resume() { return Promise.resolve(); }
-    createOscillator() { const o = { type: '', frequency: { value: 0 }, connect() {}, stop() {},
-      start(t) { window.__bips.push({ at: Date.now() + Math.round(t * 1000), f: o.frequency.value }); } }; return o; }
+    constructor() { this.state = window.__etatAudio; this.currentTime = 0; this.destination = {}; window.__ctx = this; }
+    resume() { window.__reprises++; const c = this;
+      return new Promise(ok => { const fin = () => { c.state = 'running'; ok(); }; if (window.__repriseDelai > 0) setTimeout(fin, window.__repriseDelai); else fin(); }); }
+    createOscillator() { const ctx = this; const o = { type: '', frequency: { value: 0 }, connect() {}, stop() {},
+      start(t) { window.__bips.push({ at: Date.now() + Math.round(t * 1000), f: o.frequency.value, etat: ctx.state }); } }; return o; }
     createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
   }
   window.AudioContext = FauxCtx; window.webkitAudioContext = FauxCtx;
@@ -281,7 +285,47 @@ with sync_playwright() as p:
         page.evaluate("() => { window.__vis = 'visible'; document.dispatchEvent(new Event('visibilitychange')); }"); page.clock.run_for(200)
         check(not visible(page, '#wod-chrono-ecran'), 'retour au premier plan : écran allumé réacquis, message retiré')
 
+        page.click('#wod-chrono-quitter'); page.clock.run_for(200); page.click('#confirm-modal-confirm'); page.clock.run_for(200)
+
+        # ---- son : contexte suspendu au Start, premier bip gardé ----
+        poser_catalogue(page, WODS['amrap']); page.reload(); page.clock.run_for(400); ouvrir_wod(page)
+        page.evaluate("() => { window.__bips = []; window.__etatAudio = 'suspended'; window.__repriseDelai = 7200; }")
+        page.click('#wod-cartes .wod-start'); page.clock.run_for(6000)
+        check(page.evaluate('() => window.__ctx.state') == 'suspended' and page.evaluate('() => window.__bips.length') == 0, 'son suspendu : aucun bip planifié tant que la reprise n’est pas finie')
+        page.clock.run_for(4500)
+        bp = bips(page)
+        prep = [b for b in bp if b['at'] - run(page)['debut'] <= 9500]
+        check(len(prep) == 3 and all(b['etat'] == 'running' for b in bp), 'reprise du son finie à 7,2 s : les 3 bips de la préparation joués, le premier gardé (%s)' % [b['at'] - run(page)['debut'] for b in prep])
+        check(len([b for b in bp if abs(b['at'] - prep[0]['at']) < 300]) == 1 if prep else False, 'premier bip joué seul, sans rafale')
+        # ---- son interrompu (iOS, appel) en cours de WOD, puis repris : aucune rafale ----
+        page.evaluate("() => { window.__bips = []; window.__repriseDelai = 0; window.__ctx.state = 'interrupted'; }")
+        debut_coupure = page.evaluate('() => Date.now()')
+        page.clock.run_for(185 * S)   # coupure de 10,5 s à 195,5 s : fin de la première série (3-2-1, début du repos)
+        check(page.evaluate('() => window.__bips.length') == 0, 'son interrompu : aucun bip planifié pendant la coupure (rien ne part en rafale à la reprise)')
+        page.mouse.click(10, 300); page.clock.run_for(300)
+        fin_coupure = page.evaluate('() => Date.now()')
+        check(page.evaluate('() => window.__ctx.state') == 'running', 'appui sur l’écran du chrono : son interrompu relancé')
+        page.clock.run_for(70 * S)
+        bp = bips(page)
+        check(all(b['etat'] == 'running' for b in bp) and all(b['at'] >= fin_coupure - 1000 for b in bp), 'après la reprise : seulement des bips à venir, aucun bip de la coupure')
+        rafale = max([len([x for x in bp if 0 <= x['at'] - b['at'] < 500]) for b in bp] or [0])
+        check(bp and rafale == 1, 'après la reprise : bips joués un par un (%d bips, au plus %d en 0,5 s)' % (len(bp), rafale))
+        page.click('#wod-chrono-quitter'); page.clock.run_for(200); page.click('#confirm-modal-confirm'); page.clock.run_for(200)
+        page.evaluate("() => { window.__etatAudio = 'running'; }")
+
+        # ---- écriture de ovryk.wodRun refusée : avertissement, le chrono continue ----
+        poser_catalogue(page, WODS['amrap']); page.reload(); page.clock.run_for(400); ouvrir_wod(page)
+        page.evaluate("""() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+            if (k === 'ovryk.wodRun') throw new DOMException('plein', 'QuotaExceededError'); return o.call(this, k, v); }; }""")
+        page.click('#wod-cartes .wod-start'); page.clock.run_for(15 * S)
+        check(visible(page, '#wod-chrono') and texte(page, '#wod-chrono-stockage') == 'Le chrono ne pourra pas reprendre après un rechargement.' and run(page) is None,
+              'stockage plein au Start : avertissement sur l’écran du chrono, le chrono tourne')
+        check(texte(page, '#wod-chrono-phase').lower().startswith('amrap'), 'stockage plein : le chrono continue en mémoire')
+        page.reload(); page.clock.run_for(400)
+
         # ---- largeur 390 et 375 px ----
+        poser_catalogue(page, WODS['max']); page.reload(); page.clock.run_for(400); ouvrir_wod(page)
+        page.click('#wod-cartes .wod-start'); page.clock.run_for(200)
         for (lw, lh) in ((390, 844), (375, 667)):
             page.set_viewport_size({'width': lw, 'height': lh}); page.clock.run_for(200)
             deb = page.evaluate("() => { const e = document.getElementById('wod-chrono'); return e.scrollWidth > e.clientWidth || document.scrollingElement.scrollWidth > innerWidth; }")
@@ -316,8 +360,26 @@ with sync_playwright() as p:
         poser_catalogue(page, WODS['max'])
         page.reload(); page.clock.run_for(600); ouvrir_wod(page)
         page.click('#wod-cartes .wod-start'); page.clock.run_for(200)
-        check(not visible(page, '#wod-chrono') and 'repos ou un EMOM de séance' in texte(page, '#wod-message') and run(page) is None,
-              'Start refusé pendant un repos de séance (%s)' % texte(page, '#wod-message'))
+        refus = texte(page, '#wod-cartes .wod-carte .wod-start-refus')
+        check(not visible(page, '#wod-chrono') and 'repos ou un EMOM de séance' in refus and run(page) is None,
+              'Start refusé pendant un repos de séance, message sous le bouton Start (%s)' % refus)
+        pos = page.evaluate("() => { const b = document.querySelector('.wod-start').getBoundingClientRect(), m = document.querySelector('.wod-start-refus').getBoundingClientRect(); return [b.bottom <= m.top + 1, m.top >= 0, m.bottom <= innerHeight]; }")
+        check(all(pos), 'message de refus juste sous le bouton et visible à l’écran (%s)' % pos)
+        page.click('#wod-cartes .wod-start'); page.clock.run_for(200)
+        check(page.eval_on_selector_all('.wod-start-refus', 'e => e.length') == 1, 'deuxième appui : un seul message de refus')
+
+        # ---- Start refusé pendant un EMOM de séance ----
+        page.evaluate("() => localStorage.removeItem('ovryk.restTimer')")
+        now = page.evaluate('() => Date.now()')
+        R.jset(page, 'ovryk.emom', {'seanceId': 'live-1', 'nom': 'Mouvement fabriqué', 'secondes': 60, 'minutes': 10, 'debutLe': now + 5 * S})
+        page.reload(); page.clock.run_for(600)
+        check(page.evaluate("() => localStorage.getItem('ovryk.emom') !== null"), 'EMOM de séance repris après le rechargement')
+        ouvrir_wod(page)
+        page.click('#wod-cartes .wod-start'); page.clock.run_for(200)
+        refus = texte(page, '#wod-cartes .wod-carte .wod-start-refus')
+        check(not visible(page, '#wod-chrono') and 'repos ou un EMOM de séance' in refus and run(page) is None,
+              'Start refusé pendant un EMOM de séance (%s)' % refus)
+        check(page.evaluate("() => localStorage.getItem('ovryk.emom') !== null"), 'refus : l’EMOM de séance continue, sa clé est intacte')
         check(not errors, 'aucune erreur JavaScript (%s)' % errors[:2])
     finally:
         ctx.close()

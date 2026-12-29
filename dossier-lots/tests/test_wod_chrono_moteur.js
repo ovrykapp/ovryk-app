@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Lot 22, B-1 : moteur du chrono WOD (data/wod-chrono.js), sur des WODs fictifs inventés pour le test.
-   Usage : node dossier-lots/tests/test_wod_chrono_moteur.js [--moteur <fichier>] [--catalogue <catalogue privé .json>]
-   --moteur : autre copie du moteur (tests de mutation). --catalogue : contrôle de cohérence sur un catalogue
+   Usage : node dossier-lots/tests/test_wod_chrono_moteur.js [--moteur <fichier>] [--bibliotheque <fichier>] [--catalogue <catalogue privé .json>]
+   --moteur, --bibliotheque : autre copie du moteur ou de la bibliothèque (tests de mutation). --catalogue : contrôle de cohérence sur un catalogue
    lu en argument (jamais copié) ; n'affiche que des comptes. Dernières lignes : « 0 échec(s) sur N contrôles »
    et CHRONO_OK, sinon CHRONO_FAIL et code 1. Horloge : toujours un nombre passé aux fonctions (aucun Date.now). */
 'use strict';
@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const RACINE = path.join(__dirname, '..', '..');
 function arg(nom) { const i = process.argv.indexOf(nom); return i > 0 ? process.argv[i + 1] : null; }
-require(path.join(RACINE, 'data', 'wod-bibliotheque.js'));
+require(path.resolve(arg('--bibliotheque') || path.join(RACINE, 'data', 'wod-bibliotheque.js')));
 require(path.resolve(arg('--moteur') || path.join(RACINE, 'data', 'wod-chrono.js')));
 const B = globalThis.OVRYK_WOD_BIBLIOTHEQUE, C = globalThis.OVRYK_WOD_CHRONO;
 
@@ -41,6 +41,12 @@ const W = {
   emomBancal: wod({ format: 'emom', type: 'stations_max', minutes: 10, rounds: 3, repos: 60, creneaux: [mv('Burpee', 60, 's', { station: 0 }), mv('Sit-up', 60, 's', { station: 1 })] }),
   intervalles: wod({ format: 'every_x', type: 'intervalles', intervalle: 120, rounds: 6, repos: 60, creneaux: [mv('Rameur', 300, 'm'), mv('Pompe', 10)] }),
   fenetres: wod({ format: 'every_x', type: 'fenetres', rounds: 2, repos: 120, creneaux: [mv('Course', 180, 's'), { repos: 60 }, mv('Rameur', 180, 's')] }),
+  /* correctif v232 */
+  emomCreneauRepos: wod({ format: 'emom', type: 'stations_max', minutes: 12, rounds: 4, creneaux: [mv('Jumping jack', 60, 's', { station: 0 }), mv('Mountain climber', 60, 's', { station: 1 }), mv('Corde à sauter', 60, 's', { station: 2 }), { repos: 60 }] }),
+  emomCreneauRepos1: wod({ format: 'emom', type: 'stations', minutes: 6, creneaux: [mv('Burpee', 8, 'reps', { station: 0 }), mv('Sit-up', 12, 'reps', { station: 1 }), { repos: 90 }] }),
+  emomDeuxRepos: wod({ format: 'emom', type: 'stations_max', minutes: 4, rounds: 2, repos: 30, creneaux: [mv('Burpee', 60, 's', { station: 0 }), mv('Sit-up', 60, 's', { station: 1 }), { repos: 120 }] }),
+  fenetresReposFinal: wod({ format: 'every_x', type: 'fenetres', rounds: 3, creneaux: [mv('Burpee', 15, 's'), { repos: 45 }, mv('Air squat', 15, 's'), { repos: 45 }] }),
+  fenetresReposFinal1: wod({ format: 'every_x', type: 'fenetres', creneaux: [mv('Course', 120, 's'), { repos: 60 }, mv('Rameur', 120, 's'), { repos: 30 }, { repos: 30 }] }),
   fenetresOuvertes: wod({ format: 'every_x', type: 'fenetres', creneaux: [mv('Burpee', 10), mv('Air squat', 20), mv('Planche', 60, 's'), mv('Sit-up', 'max')] })
 };
 /* les WODs fictifs (sauf horlogeSans, emomBancal : formes que la validation accepte mais que le moteur refuse) sont des catalogues valides */
@@ -80,7 +86,24 @@ egal(forme(P.intervalles), Array(6).fill('T120'), 'every 2:00 x 6 : repos écrit
 egal(forme(P.fenetres), ['T180', 'R60', 'T180', 'R120', 'T180', 'R60', 'T180'], 'fenêtres : créneaux au temps, repos interne, repos entre les rounds');
 egal(forme(P.fenetresOuvertes), ['T', 'T60', 'T60'], 'fenêtres : répétitions regroupées en une phase ouverte, maximum compté 60 s');
 check(P.fenetresOuvertes.ouvert && !P.fenetresOuvertes.pause, 'fenêtres ouvertes : limite fixe, pas de pause');
-['amrap', 'amrapSeries', 'max', 'emom', 'emomRepos', 'intervalles', 'fenetres'].forEach(k => {
+/* correctif v232, règle 1 : un créneau de repos d'EMOM devient un repos entre les rounds, jamais après le dernier */
+egal(forme(P.emomCreneauRepos), [].concat(...Array(4).fill(0).map((_, i) => i < 3 ? ['T60', 'T60', 'T60', 'R60'] : ['T60', 'T60', 'T60'])),
+  'EMOM 4 rounds de 3 stations et créneau de repos de 60 s : repos entre les rounds, jamais après le dernier');
+check(B.estimer(W.emomCreneauRepos) === 12 * 60 + 3 * 60, 'EMOM, créneau de repos : estimation 15 min (' + B.estimer(W.emomCreneauRepos) + ' s)');
+egal(forme(P.emomCreneauRepos1), Array(6).fill('T60'), 'EMOM d’un seul round : créneau de repos jamais fait (après le dernier)');
+check(B.estimer(W.emomCreneauRepos1) === 360, 'EMOM d’un seul round, créneau de repos : estimation inchangée (6 min)');
+egal(forme(P.emomDeuxRepos), ['T60', 'T60', 'R30', 'T60', 'T60'], 'EMOM avec repos du WOD et créneau de repos : le repos du WOD prime');
+check(B.estimer(W.emomDeuxRepos) === 4 * 60 + 30, 'EMOM, repos du WOD prioritaire : estimation 4:30');
+/* règle 2 : every X fenêtres, repos final du dernier round retiré */
+egal(forme(P.fenetresReposFinal), ['T15', 'R45', 'T15', 'R45', 'T15', 'R45', 'T15', 'R45', 'T15', 'R45', 'T15'], 'fenêtres 3 rounds finissant par un repos : pas de repos après le dernier round');
+check(B.estimer(W.fenetresReposFinal) === 3 * 120 - 45, 'fenêtres, repos final retiré : estimation 5:15 (' + B.estimer(W.fenetresReposFinal) + ' s)');
+egal(forme(P.fenetresReposFinal1), ['T120', 'R60', 'T120'], 'fenêtres d’un seul round : tous les repos qui suivent le dernier créneau de travail sont retirés');
+check(B.estimer(W.fenetresReposFinal1) === 300, 'fenêtres d’un seul round : estimation 5:00 (' + B.estimer(W.fenetresReposFinal1) + ' s)');
+check(P.fenetres.phases.length === 7 && B.estimer(W.fenetres) === 960, 'fenêtres sans repos final : inchangées');
+['emomCreneauRepos', 'emomDeuxRepos', 'fenetresReposFinal', 'fenetresReposFinal1'].forEach(k => {
+  check(P[k].phases[P[k].phases.length - 1].type === 'travail', k + ' : le plan finit par du travail');
+});
+['amrap', 'amrapSeries', 'max', 'emom', 'emomRepos', 'intervalles', 'fenetres', 'emomCreneauRepos', 'emomCreneauRepos1', 'emomDeuxRepos', 'fenetresReposFinal', 'fenetresReposFinal1'].forEach(k => {
   check(Math.abs(somme(P[k]) - B.estimer(W[k])) < 1e-6 && P[k].limite === somme(P[k]), k + ' : durée totale égale à l’estimation de la bibliothèque');
 });
 check(['amrap', 'emom', 'intervalles', 'max'].every(k => !P[k].pause), 'pause seulement pour un for time');

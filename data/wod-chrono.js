@@ -13,7 +13,8 @@
    Règles (LOT-22.md, décisions de Ruben) : repos entre deux rounds seulement, jamais après le dernier, et
    seulement quand le WOD a plusieurs rounds et un repos (comme l'estimation de la bibliothèque) ; échelle sans
    repos entre les rounds ; every X « intervalles » : le repos écrit est ignoré, comme dans l'estimation ;
-   le repos compte dans le temps total et dans le cap. */
+   le repos compte dans le temps total et dans le cap. Correctif v232 : un créneau de repos d'EMOM devient un
+   repos entre les rounds ; every X « fenêtres » sans les créneaux de repos qui terminent le dernier round. */
 (function (racine) {
   'use strict';
 
@@ -63,8 +64,10 @@
       if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
       phases.push(p);
     }
-    function reposEntre(r, total) {
-      if (w.repos && total > 1 && r < total - 1) ph('repos', w.repos, 'Repos', { round: r + 1, rounds: total });
+    /* valeur : repos entre les rounds (par défaut celui du WOD) ; jamais après le dernier round */
+    function reposEntre(r, total, valeur) {
+      var v = valeur === undefined ? w.repos : valeur;
+      if (v && total > 1 && r < total - 1) ph('repos', v, 'Repos', { round: r + 1, rounds: total });
     }
     var r, total;
     if (w.format === 'for_time') {
@@ -121,7 +124,8 @@
           w.creneaux.forEach(function (c, i) { if (c.repos === undefined && c.station === st) cr.push(i); });
           ph('travail', 60, 'Minute ' + (k + 1) + ' sur ' + w.minutes, { round: r + 1, rounds: total, minute: k + 1, creneaux: cr });
         }
-        reposEntre(r, total);
+        /* correctif v232 : un créneau de repos d'EMOM devient un repos entre les rounds (bibliothèque) */
+        reposEntre(r, total, bib().reposEntreRounds(w));
       }
     } else if (w.format === 'every_x') {
       total = w.rounds || 1;
@@ -131,6 +135,9 @@
         for (r = 0; r < total; r++) ph('travail', w.intervalle, 'Round ' + (r + 1) + ' sur ' + total, { round: r + 1, rounds: total, creneaux: tous });
       } else {
         var tm = bib().temps;
+        /* correctif v232 : les créneaux de repos qui terminent le round ne sont pas faits après le dernier */
+        var dernierMvt = -1;
+        w.creneaux.forEach(function (c, i) { if (c.repos === undefined) dernierMvt = i; });
         for (r = 0; r < total; r++) {
           var ouverts = [];
           var vider = function () {
@@ -138,6 +145,7 @@
             ouverts = [];
           };
           w.creneaux.forEach(function (c, i) {
+            if (r === total - 1 && i > dernierMvt) return;
             if (c.repos !== undefined) { vider(); ph('repos', c.repos, 'Repos', { round: r + 1, rounds: total }); }
             else if (c.quantite === 'max') { vider(); ph('travail', tm.creneauMax, 'Maximum', { round: r + 1, rounds: total, creneaux: [i] }); }
             else if (c.unite === 's') { vider(); ph('travail', c.quantite, total > 1 ? 'Round ' + (r + 1) + ' sur ' + total : 'Au temps', { round: r + 1, rounds: total, creneaux: [i] }); }

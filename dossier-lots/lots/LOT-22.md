@@ -1,6 +1,6 @@
 # LOT 22. Module WOD, lot B : chrono à phases
 
-Statut (2026-12-29) : plan approuvé par Ruben, branche locale wod-b depuis main (v229), aucun push. Livraisons B-1 (v230, moteur et tests) et B-2 (v231, écrans) faites en local ; arrêt pour le rapport, l'audit et l'export de sécurité de Ruben avant tout push. Lot à risque (minuteur et clé temporaire). Le lot 21 (A2, Modifier) vient après celui-ci (décision de Ruben).
+Statut (2026-12-29) : plan approuvé par Ruben, branche locale wod-b depuis main (v229), aucun push. Livraisons B-1 (v230, moteur et tests) et B-2 (v231, écrans) faites en local, auditées par Opus (SÛR POUR PUSH, aucun critique) ; correctif v232 fait en local ; aucun push avant le go de Ruben. Lot à risque (minuteur et clé temporaire). Le lot 21 (A2, Modifier) vient après celui-ci (décision de Ruben).
 
 ## Décisions et ajouts de Ruben (2026-12-29)
 
@@ -48,3 +48,14 @@ Tests prévus pour ce point : suite de phases exacte (nombre de rounds, aucun re
 * Écran allumé : Wake Lock demandé au Start et à la reprise, redemandé au retour au premier plan, relâché à la fin, à Quitter et à Fermer ; message de repli s'il est absent, refusé ou relâché écran visible.
 * ovryk.wodRun : hors DB_KEYS, écrite au Start et à chaque appui, jamais à l'ouverture de l'onglet ni pendant le tick ; reprise au démarrage et au retour au premier plan (lecture seule, sans bip passé, message « Chrono repris ») ; périmée, abîmée ou d'un autre WOD : ignorée sans écriture ; effacée par Quitter, Fermer et Réinitialiser l'app. Aucun résultat sauvegardé (lot C éventuel).
 * Test : test_wod_chrono_ecran.py (horloge simulée, AudioContext, Wake Lock et vibrate espionnés ; bips de chaque type de WOD identiques au moteur, repère visuel, reprise, chrono périmé, refus pendant un repos, export, réinitialisation, 390 et 375 px).
+
+## Correctif v232 (après l'audit Opus, décisions de Ruben du 2026-12-29)
+
+* Règle 1 : un créneau de repos dans un EMOM devient un repos entre les rounds, jamais après le dernier, dans le chrono et dans l'estimation (bibliothèque : reposEntreRounds ; le repos du WOD, s'il existe, prime ; un EMOM d'un seul round n'a pas de repos).
+* Règle 2 : every X « fenêtres » : les créneaux de repos qui terminent le dernier round ne sont pas faits, chrono et estimation (bibliothèque : reposFinal).
+* Effet sur le catalogue privé (comptes seulement) : 460 WODs valides, chacun a un plan, durée du chrono égale à l'estimation pour les 163 WODs à durée fixe ; 5 WODs changent de durée (2 EMOM, 3 fenêtres), dont 3 changent de tranche de durée dans les filtres.
+* Son : bip planifié seulement si l'AudioContext est en état running (jamais de file d'attente qui partirait en rafale) ; réveil propre au chrono des états suspendu et interrompu (Start, appui sur l'écran du chrono, retour au premier plan) ; au Start, premier bip planifié seulement quand resume() est fini ; ensureRestTimerAudio du minuteur de repos inchangé, sauf le rejet de resume() désormais géré.
+* Refus de Start (repos ou EMOM de séance) affiché sous le bouton Start de la carte, qui défile jusqu'à lui.
+* Écriture de ovryk.wodRun refusée : « Le chrono ne pourra pas reprendre après un rechargement. » sur l'écran du chrono, qui continue en mémoire.
+* Promesses rejetées de release() (Wake Lock) et resume() (AudioContext) ignorées.
+* Tests : cas fictifs par règle et 4 mutations de plus (moteur et bibliothèque, témoin vert) dans test_wod_chrono_moteur.js et test_wod_chrono_mutations.py ; test_wod_chrono_ecran.py : son suspendu puis interrompu puis repris (premier bip gardé, aucune rafale), refus pendant un EMOM de séance, message sous le bouton, avertissement de stockage.
