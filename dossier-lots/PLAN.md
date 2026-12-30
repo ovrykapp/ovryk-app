@@ -213,6 +213,17 @@ Décision de Ruben : plus aucun son dans le chrono WOD (il utilise une autre app
 
 * Étape 7 de la refonte (v194) : routines et onglet Exercices retirés de l'interface (ROUTINES_UI_VISIBLE = false), données, export, import et restauration inchangés. Six tests qui pilotaient ces écrans ont été rangés dans dossier-lots/tests/retires/, puis supprimés (commit 35b6bc7, note dans docs/TESTS-RETIRES.md), remplacés par dossier-lots/tests/test_etape7.py. Les notes des lignes 53 et 54 sur ces tests sont donc closes.
 
-## Retouches-3 (2026-12-30, branche locale retouches-3, aucun push)
+* Retouches-3 (v240), mineurs et remarques de l'audit Opus du 2026-12-30 (SÛR POUR PUSH), non traités :
+  * M1 : outils/construire-catalogue-wod.js valide le catalogue entier d'un coup ; un seul WOD avec une quantité non entière (mètres non arrondis, « 12.5 cal », secondes décimales) fait refuser toute la construction (code 4, rien n'est écrit). À écarter WOD par WOD (motif compté) ou à arrondir. Outil seulement, fichier actuel non concerné.
+  * M2 : dans storageStateChanged, l'appel de majStockageResultatsWod est placé avant la gestion du minuteur de réessai, sans try/catch : une exception (aucun déclencheur connu) empêcherait de démarrer ou d'arrêter ce minuteur. À déplacer en fin de fonction avec try/catch, à traiter avec le lot de retrait du chrono.
+  * M3 : le test B4 de test_wod_onglet.py tourne sans ovryk.wodSettings, ovryk.wodRun ni séance en cours : « aucune autre clé touchée » n'est prouvé que par la lecture du code pour ces clés.
+  * R1 : si removeItem échoue en supprimant le dernier résultat WOD, rien n'est mis en attente et l'alerte « suppression PAS enregistrée » disparaît au prochain storageStateChanged (liste exacte, cas pratiquement impossible).
+  * R2 : un double tap sur « Supprimer le catalogue illisible » peut tomber sur la confirmation (même cas que le constat 5) ; le catalogue se réimporte.
+  * R3 : deux mutations d'interface (bouton jamais affiché, sans confirmation) sont détectées par un plantage du test (clic expiré) et non par un contrôle explicite.
+  * R4 : course théorique entre lstat et l'écriture dans l'outil (outil local, un seul utilisateur).
+  * R5 : un chrono en cours au moment d'une mise à jour qui rendrait le catalogue illisible ne reprendrait pas (ovryk.wodRun gardé, pas effacé).
+  * R6 : majStockageResultatsWod tourne à chaque écriture de n'importe quelle clé (coût négligeable, rendu seulement si l'alerte ou une pastille est affichée).
+
+## Retouches-3 (2026-12-30) : livrées en v240, fusion 9ce2f48, tag v240-stable, poussées
 
 Plan approuvé par Ruben le 2026-12-30. L-1 (outils, tests, documentation, aucun fichier servi, pas de changement de version) : liens symboliques refusés par l'outil de construction, .gitignore, notes de tests. L-2 (v240) : validation du catalogue (points 2, 3, 4 du lot 20), bouton de suppression d'un catalogue illisible (point 8), et alerte de stockage plein des résultats WOD retirée après un réessai réussi (majStockageResultatsWod, appelée par storageStateChanged, affichage seulement ; avant, le panneau « Mes résultats » et le message de l'onglet restaient affichés jusqu'au prochain rendu). L-3 (ligne « Annuler la dernière restauration ») abandonnée : limite connue (point 7 ci-dessus). Points du lot 22 (7, 9, 10, 11) laissés, décision déjà prise. Tests : test_wod_validation.py (refus et témoins verts), mutations_wod_validation.py (8 / 8), test_wod_onglet.py et test_wod_resultats.py (U9), mutations_wod_interface.py (9 / 9). Vérifié sur les fichiers privés de Ruben (comptes seulement) : 0 WOD refusé sur 460, catalogue reconstruit identique. À auditer (Opus, ciblé) avant tout push.
