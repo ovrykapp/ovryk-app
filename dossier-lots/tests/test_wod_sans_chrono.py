@@ -13,6 +13,7 @@ libre depuis git show (index.html et data/, dans un dossier temporaire). Donnée
   S8 aucune erreur JavaScript ni erreur de console sur le site testé
   S9 point M2 : résultat refusé par un stockage plein, le minuteur de réessai (30 s) démarre, sans erreur JavaScript ;
      le réessai réussit (mutations : majStockageResultatsWod qui lève une erreur ne doit jamais empêcher le réessai)
+  S10 (LOT-25) vrai cas du point M2 : une autre clé (filtres WOD) refusée, le minuteur démarre, le réessai réussit
 Usage : python3 test_wod_sans_chrono.py   (serveur local lancé ; git et node requis)"""
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
@@ -211,9 +212,23 @@ try:
         check(not page.is_visible('#wod-resultats-alerte'), 'S9 affichage : alerte de stockage plein retirée après le réessai')
         if page.is_visible('#wod-resultats'): page.click('#wod-resultats-fermer'); page.wait_for_timeout(100)
 
+        # S10 (LOT-25, L-1, mineur M1 de l'audit du LOT-24) : vrai cas du point M2, une AUTRE clé que les résultats
+        # (les filtres WOD) est refusée par un stockage plein : le minuteur de réessai démarre quand même
+        poser(page, ['w0001'])
+        page.evaluate("""() => { window.__inter = []; window.__pleinF = true; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+            if (window.__pleinF && k === 'ovryk.wodSettings') { const e = new Error('plein'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); }; }""")
+        avant_f = cle(page, 'ovryk.wodSettings'); n_err = len(errs)
+        page.click('#wod-filtres-btn'); page.wait_for_timeout(150)
+        page.click('#wod-filtres-groupes .wod-choix[data-champ="formats"]'); page.wait_for_timeout(300)
+        check(cle(page, 'ovryk.wodSettings') == avant_f and 30000 in page.evaluate("() => window.__inter") and len(errs) == n_err,
+              'S10 filtres WOD refusés par un stockage plein : minuteur de réessai de 30 s démarré, aucune erreur JavaScript (%s)' % (errs[n_err:n_err + 1],))
+        page.evaluate("() => { window.__pleinF = false; document.dispatchEvent(new Event('visibilitychange')); }"); page.wait_for_timeout(400)
+        check(cle(page, 'ovryk.wodSettings') not in (None, avant_f) and len(errs) == n_err, 'S10 réessai réussi : filtres WOD écrits, aucune erreur JavaScript')
+        if page.is_visible('#wod-filtres-fermer'): page.click('#wod-filtres-fermer'); page.wait_for_timeout(100)
+
         # S8
         check(not errs, 'S8 aucune erreur JavaScript (%s)' % errs[:2])
-        cons = [c for c in cons if not c.startswith('OvrykDB: failed to write ovryk.wodResults QuotaExceededError: plein')]   # S9 : refus simulé, attendu
+        cons = [c for c in cons if not re.match(r'OvrykDB: failed to write ovryk\.(wodResults|wodSettings) QuotaExceededError: plein', c)]   # S9, S10 : refus simulés, attendus
         check(not cons, 'S8 aucune erreur de console, hors refus simulé de S9 (%s)' % cons[:2])
         check(not errs_r, 'S8 témoin v240 sans erreur JavaScript (%s)' % errs_r[:2])
         ctx.close(); ctx_r.close(); b.close()

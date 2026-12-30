@@ -7,9 +7,10 @@ aucune erreur, séries conservées.
 Données FABRIQUÉES ici : aucun vrai export, aucun appel réseau.
 Usage : python3 test_cycles_seance.py <dossier de travail>, site servi sur http://127.0.0.1:8765."""
 import sys, json
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-SP = Path(sys.argv[1]); URL = 'http://127.0.0.1:8765/index.html'
+SP = Path(sys.argv[1]); URL = os.environ.get('OVRYK_URL', 'http://127.0.0.1:8765/index.html')   # LOT-25 : adresse réglable (mutations)
 SP.mkdir(parents=True, exist_ok=True)
 res = []
 def check(c, m): res.append(bool(c)); print(('ok     ' if c else 'ECHEC  ') + m)
@@ -69,93 +70,112 @@ def finish(page):
 ADV = 'Terminer la séance fera avancer tes cycles.'
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
-    BS, ZS, DL = 'ex-bs', 'ex-zs', 'ex-dl'
-    base = [ex(BS, 'Back Squat fab', 100), ex(ZS, 'Zercher fab', 80), ex(DL, 'Presse fab', None, 'Jambes')]
+    # LOT-25, L-1 : une erreur inattendue (fenêtre qui couvre la séance, exercice absent) devient un ECHEC suivi du
+    # total, jamais une trace Python ; les scénarios suivants ne sont alors pas joués
+    b = None
+    try:
+        b = p.chromium.launch()
+        BS, ZS, DL = 'ex-bs', 'ex-zs', 'ex-dl'
+        base = [ex(BS, 'Back Squat fab', 100), ex(ZS, 'Zercher fab', 80), ex(DL, 'Presse fab', None, 'Jambes')]
 
-    # S1 (refonte étape 4 : « hors programme » = cycle terminé et remplacé, champ remplace_par) : séance libre, orphelin en semaine 2 : comme un exercice sans cycle, forceCycles intact octet pour octet
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 2)})
-    ctx, page, errors = fresh(b, d)
-    fc0 = raw_cycles(page)
-    start_empty(page); add_ex(page, 'Zercher fab')
-    sx = live(page)['exercises'][0]
-    check(not choice_visible(page) and sx['cycleIdUsed'] is None and sx['cycleWeekUsed'] is None and len(sx['sets']) == 1
-          and sx['oneRepMaxSnapshot'] == 80 and sx['restSeconds'] == 90 and not sx['isLightSession'] and raw_cycles(page) == fc0,
-          'S1 orphelin ajouté : aucune prescription du cycle (cycleIdUsed %s, %d série, 1RM figé %s)' % (sx['cycleIdUsed'], len(sx['sets']), sx['oneRepMaxSnapshot']))
-    validate_one(page)
-    msg = finish(page)
-    check(ADV not in msg and raw_cycles(page) == fc0 and last_done(page) and not errors,
-          'S1 fin de séance : message sans "fera avancer", forceCycles identique octet pour octet (%s)' % errors[:1])
-    ctx.close()
+        # S1 (refonte étape 4 : « hors programme » = cycle terminé et remplacé, champ remplace_par) : séance libre, orphelin en semaine 2 : comme un exercice sans cycle, forceCycles intact octet pour octet
+        def s1():
+            d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 2)})
+            ctx, page, errors = fresh(b, d)
+            try:
+                fc0 = raw_cycles(page)
+                start_empty(page); add_ex(page, 'Zercher fab')
+                if choice_visible(page) or not (live(page) or {}).get('exercises'):
+                    # LOT-25, L-1 : fenêtre du choix du test ouverte à tort, l'exercice n'est pas ajouté : échec explicite, pas de plantage
+                    check(False, 'S1 orphelin ajouté : impossible, la fenêtre du choix du test s’est ouverte')
+                    return
+                sx = live(page)['exercises'][0]
+                check(not choice_visible(page) and sx['cycleIdUsed'] is None and sx['cycleWeekUsed'] is None and len(sx['sets']) == 1
+                      and sx['oneRepMaxSnapshot'] == 80 and sx['restSeconds'] == 90 and not sx['isLightSession'] and raw_cycles(page) == fc0,
+                      'S1 orphelin ajouté : aucune prescription du cycle (cycleIdUsed %s, %d série, 1RM figé %s)' % (sx['cycleIdUsed'], len(sx['sets']), sx['oneRepMaxSnapshot']))
+                validate_one(page)
+                msg = finish(page)
+                check(ADV not in msg and raw_cycles(page) == fc0 and last_done(page) and not errors,
+                      'S1 fin de séance : message sans "fera avancer", forceCycles identique octet pour octet (%s)' % errors[:1])
+            finally:
+                ctx.close()
+        s1()
 
-    # S2 : séance libre, orphelin en semaine de test : pas de choix du test, pas de formulaire, rien écrit
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 6)})
-    ctx, page, errors = fresh(b, d)
-    fc0 = raw_cycles(page)
-    start_empty(page); add_ex(page, 'Zercher fab')
-    lv = live(page)
-    check(not choice_visible(page) and lv and len(lv['exercises']) == 1 and lv['exercises'][0]['cycleIdUsed'] is None
-          and page.locator('.cycle-test-form').count() == 0 and raw_cycles(page) == fc0,
-          'S2 orphelin en semaine de test : ni choix du test, ni formulaire, exercice ajouté sans cycle')
-    validate_one(page)
-    msg = finish(page)
-    check(ADV not in msg and raw_cycles(page) == fc0 and not errors, 'S2 fin de séance : forceCycles identique octet pour octet (%s)' % errors[:1])
-    ctx.close()
+        # S2 : séance libre, orphelin en semaine de test : pas de choix du test, pas de formulaire, rien écrit
+        d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100), ZS: replaced(ZS, 80, 'D', 6)})
+        ctx, page, errors = fresh(b, d)
+        fc0 = raw_cycles(page)
+        start_empty(page); add_ex(page, 'Zercher fab')
+        lv = live(page)
+        check(not choice_visible(page) and lv and len(lv['exercises']) == 1 and lv['exercises'][0]['cycleIdUsed'] is None
+              and page.locator('.cycle-test-form').count() == 0 and raw_cycles(page) == fc0,
+              'S2 orphelin en semaine de test : ni choix du test, ni formulaire, exercice ajouté sans cycle')
+        if choice_visible(page):
+            # LOT-25, L-1 : fenêtre du choix du test ouverte à tort, elle couvrirait la série : échec explicite, pas de plantage
+            check(False, 'S2 fin de séance : impossible, la fenêtre du choix du test couvre la séance')
+        else:
+            validate_one(page)
+            msg = finish(page)
+            check(ADV not in msg and raw_cycles(page) == fc0 and not errors, 'S2 fin de séance : forceCycles identique octet pour octet (%s)' % errors[:1])
+        ctx.close()
 
-    # S3 : séance libre, exercice du programme (cycle dans une autre routine) : comportement actuel
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100, 'D', 2)})
-    ctx, page, errors = fresh(b, d)
-    start_empty(page); add_ex(page, 'Back Squat fab')
-    sx = live(page)['exercises'][0]
-    check(sx['cycleIdUsed'] == 'D' and sx['cycleWeekUsed'] == 2 and sx['oneRepMaxSnapshot'] == 100 and len(sx['sets']) > 1,
-          'S3 exercice du programme : prescription du cycle 16 semaine 2 (%d séries)' % len(sx['sets']))
-    validate_one(page)
-    msg = finish(page)
-    check(ADV in msg and cycles(page)[BS]['semaine_actuelle'] == 3 and not errors, 'S3 fin de séance : "fera avancer" affiché, semaine 2 vers 3')
-    ctx.close()
+        # S3 : séance libre, exercice du programme (cycle dans une autre routine) : comportement actuel
+        d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100, 'D', 2)})
+        ctx, page, errors = fresh(b, d)
+        start_empty(page); add_ex(page, 'Back Squat fab')
+        sx = live(page)['exercises'][0]
+        check(sx['cycleIdUsed'] == 'D' and sx['cycleWeekUsed'] == 2 and sx['oneRepMaxSnapshot'] == 100 and len(sx['sets']) > 1,
+              'S3 exercice du programme : prescription du cycle 16 semaine 2 (%d séries)' % len(sx['sets']))
+        validate_one(page)
+        msg = finish(page)
+        check(ADV in msg and cycles(page)[BS]['semaine_actuelle'] == 3 and not errors, 'S3 fin de séance : "fera avancer" affiché, semaine 2 vers 3')
+        ctx.close()
 
-    # S3b : séance libre, exercice du programme en semaine de test : le choix du test apparaît toujours
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100, 'D', 6)})
-    ctx, page, errors = fresh(b, d)
-    start_empty(page)
-    page.click('#seance-add-exercise-btn'); page.wait_for_timeout(300)
-    page.locator('#seance-exercise-picker .picker-row', has_text='Back Squat fab').first.click(); page.wait_for_timeout(400)
-    check(choice_visible(page) and not errors, 'S3b exercice du programme en semaine de test : choix du test proposé comme avant')
-    ctx.close()
+        # S3b : séance libre, exercice du programme en semaine de test : le choix du test apparaît toujours
+        d = dataset(base, [routine('r-a', 'Jambes fab', [BS])], {BS: cycle(BS, 100, 'D', 6)})
+        ctx, page, errors = fresh(b, d)
+        start_empty(page)
+        page.click('#seance-add-exercise-btn'); page.wait_for_timeout(300)
+        page.locator('#seance-exercise-picker .picker-row', has_text='Back Squat fab').first.click(); page.wait_for_timeout(400)
+        check(choice_visible(page) and not errors, 'S3b exercice du programme en semaine de test : choix du test proposé comme avant')
+        ctx.close()
 
-    # S4 : séance lancée depuis la routine : prescription et avancement inchangés
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS, DL])], {BS: cycle(BS, 100, 'D', 2)})
-    ctx, page, errors = fresh(b, d)
-    start_routine(page, 'Jambes fab')
-    sx = live(page)['exercises'][0]
-    check(sx['exerciseId'] == BS and sx['cycleIdUsed'] == 'D' and sx['cycleWeekUsed'] == 2 and len(sx['sets']) > 1,
-          'S4 séance de routine : prescription du cycle inchangée')
-    validate_one(page)
-    msg = finish(page)
-    check(ADV in msg and cycles(page)[BS]['semaine_actuelle'] == 3 and not errors, 'S4 fin de séance : semaine 2 vers 3 comme avant')
-    ctx.close()
+        # S4 : séance lancée depuis la routine : prescription et avancement inchangés
+        d = dataset(base, [routine('r-a', 'Jambes fab', [BS, DL])], {BS: cycle(BS, 100, 'D', 2)})
+        ctx, page, errors = fresh(b, d)
+        start_routine(page, 'Jambes fab')
+        sx = live(page)['exercises'][0]
+        check(sx['exerciseId'] == BS and sx['cycleIdUsed'] == 'D' and sx['cycleWeekUsed'] == 2 and len(sx['sets']) > 1,
+              'S4 séance de routine : prescription du cycle inchangée')
+        validate_one(page)
+        msg = finish(page)
+        check(ADV in msg and cycles(page)[BS]['semaine_actuelle'] == 3 and not errors, 'S4 fin de séance : semaine 2 vers 3 comme avant')
+        ctx.close()
 
-    # S5 : routine supprimée pendant la séance : aucune erreur, séries conservées, aucun cycle avancé
-    d = dataset(base, [routine('r-a', 'Jambes fab', [BS, DL])], {BS: cycle(BS, 100, 'D', 2)})
-    ctx, page, errors = fresh(b, d)
-    start_routine(page, 'Jambes fab')
-    validate_one(page)
-    done_before = [s for s in live(page)['exercises'][0]['sets'] if s.get('done')]
-    # étape 7 : la suppression de routine n'est plus accessible à l'écran ; on retire routine et cycle dans le stockage, puis rechargement
-    page.evaluate("() => { localStorage.setItem('ovryk.routines', '[]'); localStorage.setItem('ovryk.forceCycles', '{}'); }")
-    page.reload(); page.wait_for_timeout(500)
-    gone = json.loads(ls(page)['ovryk.routines']) == [] and BS not in cycles(page)
-    nav(page, 'seance')
-    lv = live(page)
-    kept = lv and [s for s in lv['exercises'][0]['sets'] if s.get('done')] == done_before
-    msg = finish(page)
-    dn = last_done(page)
-    check(gone and kept and dn and [s for s in dn['exercises'][0]['sets'] if s.get('done')] == done_before
-          and ADV not in msg and cycles(page) == {} and not errors,
-          'S5 routine et cycle retirés des données en cours de séance : séries validées conservées, séance terminée, aucun cycle avancé (%s)' % errors[:1])
-    ctx.close()
+        # S5 : routine supprimée pendant la séance : aucune erreur, séries conservées, aucun cycle avancé
+        d = dataset(base, [routine('r-a', 'Jambes fab', [BS, DL])], {BS: cycle(BS, 100, 'D', 2)})
+        ctx, page, errors = fresh(b, d)
+        start_routine(page, 'Jambes fab')
+        validate_one(page)
+        done_before = [s for s in live(page)['exercises'][0]['sets'] if s.get('done')]
+        # étape 7 : la suppression de routine n'est plus accessible à l'écran ; on retire routine et cycle dans le stockage, puis rechargement
+        page.evaluate("() => { localStorage.setItem('ovryk.routines', '[]'); localStorage.setItem('ovryk.forceCycles', '{}'); }")
+        page.reload(); page.wait_for_timeout(500)
+        gone = json.loads(ls(page)['ovryk.routines']) == [] and BS not in cycles(page)
+        nav(page, 'seance')
+        lv = live(page)
+        kept = lv and [s for s in lv['exercises'][0]['sets'] if s.get('done')] == done_before
+        msg = finish(page)
+        dn = last_done(page)
+        check(gone and kept and dn and [s for s in dn['exercises'][0]['sets'] if s.get('done')] == done_before
+              and ADV not in msg and cycles(page) == {} and not errors,
+              'S5 routine et cycle retirés des données en cours de séance : séries validées conservées, séance terminée, aucun cycle avancé (%s)' % errors[:1])
+        ctx.close()
 
-    b.close()
+    except Exception as e:
+        check(False, 'test interrompu : %s : %s' % (type(e).__name__, str(e).splitlines()[0][:120] if str(e) else ''))
+    finally:
+        if b: b.close()
 
 print('\n%d/%d' % (sum(res), len(res)))
 sys.exit(0 if all(res) else 1)

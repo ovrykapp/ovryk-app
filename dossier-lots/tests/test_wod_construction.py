@@ -8,7 +8,7 @@ Usage : python3 test_wod_construction.py   (depuis n'importe où)"""
 import json, os, re, shutil, subprocess, sys, tempfile
 
 RACINE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-OUTIL = os.path.join(RACINE, 'outils', 'construire-catalogue-wod.js')
+OUTIL = os.environ.get('OVRYK_WOD_OUTIL') or os.path.join(RACINE, 'outils', 'construire-catalogue-wod.js')   # LOT-25 : copie mutée (mutations)
 FIX = os.path.join(RACINE, 'dossier-lots', 'tests', 'fixtures')
 res = []
 def check(c, m): res.append(bool(c)); print(('ok     ' if c else 'ECHEC  ') + m)
@@ -127,6 +127,23 @@ try:
     check(code == 2 and not os.path.exists(os.path.join(tmp, 'z.json')), 'dossier de test refusé s’il n’est pas sous le dossier temporaire')
 
     # retouches-3 : liens symboliques jamais suivis (cible hors du dossier autorisé, dans un autre dossier temporaire)
+    # LOT-25, L-1 (mineur M1 de retouches-3, ne se reproduit pas) : une quantité non entière dans UN WOD fait écarter
+    # ce seul WOD (« hors limites », validation WOD par WOD), jamais refuser toute la construction
+    src = open(prog, encoding='utf-8').read()
+    check(src.count('10 burpees') == 1, 'programme fictif : une seule ligne « 10 burpees » (ancre du contrôle)')
+    prog_dec = os.path.join(tmp, 'wod-fictif-decimal.programme.txt')
+    open(prog_dec, 'w', encoding='utf-8').write(src.replace('10 burpees', '10.5 burpees'))
+    sortie_dec = os.path.join(tmp, 'catalogue-decimal.json')
+    code, out_dec = lancer(prog_dec, sortie_dec, tmp)
+    check(code == 0 and os.path.exists(sortie_dec), 'quantité non entière dans un WOD : construction acceptée, catalogue écrit (code %d)' % code)
+    if code == 0 and os.path.exists(sortie_dec):
+        dec = json.load(open(sortie_dec, encoding='utf-8'))['wods']
+        sans_id = lambda w: json.dumps({k: v for k, v in w.items() if k != 'id'}, sort_keys=True, ensure_ascii=False)
+        base = [sans_id(w) for w in W]
+        restants = [sans_id(w) for w in dec]
+        check('WODs gardés : 14' in out_dec and '"hors limites":1' in out_dec, 'quantité non entière : ce seul WOD écarté et compté « hors limites »')
+        check(len(restants) == len(base) - 1 and all(r in base for r in restants), 'quantité non entière : les 14 autres WODs identiques au catalogue sans défaut')
+        check(not any(isinstance(c.get('quantite'), float) for w in dec for c in w['creneaux']), 'quantité non entière : aucune quantité décimale dans le catalogue écrit')
     dehors = tempfile.mkdtemp(prefix='ovryk-wod-dehors-')
     try:
         cible = os.path.join(dehors, 'cible.json')
