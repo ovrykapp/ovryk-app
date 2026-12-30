@@ -57,6 +57,10 @@ MUTATIONS = [
        "    navigator.share({ files: [file], title: 'Sauvegarde Ovryk' }).then(function () {", 1)]),
     (15, 'lot 20 : filtres WOD du fichier jamais écrits à la restauration', 'wod',
      [('if (filtresWod.valide) ok = writeJSON(DB_KEYS.WOD_SETTINGS, filtresWod.settings) !== false;', 'void filtresWod;', 1)]),
+    (16, 'lot C : résultats WOD du fichier jamais écrits à la restauration', 'resultats',
+     [('if (resultatsWod.valide) ok = writeJSON(DB_KEYS.WOD_RESULTS, resultatsWod.resultats) !== false;', 'void resultatsWod;', 1)]),
+    (17, 'lot C : confirmation explicite du remplacement des résultats WOD retirée', 'resultats',
+     [('    if (infoWod.remplace) {\n      showConfirmModal(', '    if (false) {\n      showConfirmModal(', 1)]),
 ]
 
 def free_port():

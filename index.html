@@ -7581,7 +7581,11 @@
     /* lot 20, A-3 : filtres du module WOD. Facultative (absente = valeurs par défaut), exportée seulement si
        elle existe, jamais bloquante (une valeur abîmée retombe sur les défauts). Le catalogue WOD privé
        (ovryk.wodCatalog) reste, lui, hors de DB_KEYS. */
-    WOD_SETTINGS: 'ovryk.wodSettings'
+    WOD_SETTINGS: 'ovryk.wodSettings',
+    /* lot C (v237) : résultats de WOD saisis à la main. Facultative (absente tant qu'aucun résultat n'est enregistré,
+       retirée quand le dernier est supprimé), exportée seulement si elle contient au moins un résultat valide,
+       jamais bloquante. Chaque résultat est autonome (le catalogue, lui, n'est pas sauvegardé). */
+    WOD_RESULTS: 'ovryk.wodResults'
   };
 
   /* lot 20, A-3 : filtres WOD. Listes fixes ici (indépendantes de data/wod-bibliotheque.js, pour que
@@ -7675,6 +7679,125 @@
   function wodSettingsExiste() {
     try { return Object.prototype.hasOwnProperty.call(pendingWrites, DB_KEYS.WOD_SETTINGS) || localStorage.getItem(DB_KEYS.WOD_SETTINGS) !== null; }
     catch (e) { return false; }
+  }
+
+  /* ============================================================
+     RÉSULTATS DE WOD (lot C, v237) : ovryk.wodResults
+     Tableau d'enregistrements autonomes { v: 1, id, date, creeLe, titre, format, type, duree, cap, empreinte,
+     rx, score, note }. Aucun mouvement ni charge : le titre est le nom d'un WOD nommé, sinon un libellé
+     générique (« For time 12 min »). Lecture : jamais d'exception, jamais d'écriture ; un enregistrement
+     invalide, en double ou au-delà du plafond est ignoré. Une clé vide est retirée (jamais écrite à []).
+     Plafonds : 500 résultats, 700 caractères de JSON par enregistrement, note de 200 caractères.
+  ============================================================ */
+  var WOD_RESULTATS_MAX = 500;
+  var WOD_RESULTAT_OCTETS = 700;
+  var WOD_NOTE_MAX = 200;
+  var WOD_TITRE_MAX = 80;
+  var WOD_RES_CLES = ['v', 'id', 'date', 'creeLe', 'titre', 'format', 'type', 'duree', 'cap', 'empreinte', 'rx', 'score', 'note'];
+  function wodEntier(v, min, max) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= min && v <= max; }
+  /* texte court sans chevron, sans caractère de contrôle ni tiret long, sans espace en bordure */
+  function wodTexteSur(t, max, minLong) {
+    return typeof t === 'string' && t.length >= minLong && t.length <= max && t === t.trim() && !/[<>\u0000-\u001f\u007f\u2013\u2014]/.test(t);
+  }
+  /* vraie date du calendrier AAAA-MM-JJ, de 2020 à 2100 (la borne « pas après demain » ne se contrôle qu'à la saisie :
+     une horloge d'appareil déréglée ne doit jamais faire disparaître un résultat à la lecture) */
+  function wodDateValide(d) {
+    if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    var y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)), j = Number(d.slice(8, 10));
+    if (y < 2020 || y > 2100) return false;
+    var t = new Date(y, m - 1, j);
+    return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === j;
+  }
+  /* score selon le format ; renvoie le score propre, ou null */
+  function normaliserWodScore(format, sc) {
+    if (!sc || typeof sc !== 'object' || Array.isArray(sc)) return null;
+    var cles = Object.keys(sc);
+    var seulement = function (liste) { return cles.every(function (k) { return liste.indexOf(k) >= 0; }); };
+    if (format === 'for_time') {
+      if (cles.length === 1 && cles[0] === 't' && wodEntier(sc.t, 1, 21600)) return { t: sc.t };
+      if (seulement(['cap', 'reps']) && cles.length === 2 && sc.cap === true && wodEntier(sc.reps, 0, 9999)) return { cap: true, reps: sc.reps };
+      return null;
+    }
+    if (format === 'amrap') {
+      if (seulement(['rounds', 'reps']) && cles.length === 2 && wodEntier(sc.rounds, 0, 999) && wodEntier(sc.reps, 0, 9999)) return { rounds: sc.rounds, reps: sc.reps };
+      return null;
+    }
+    /* emom, every_x (et intervalles) : terminé ou non, total de répétitions facultatif */
+    if (seulement(['fini', 'reps']) && typeof sc.fini === 'boolean' && (sc.reps === undefined || sc.reps === null || wodEntier(sc.reps, 0, 9999))) {
+      return { fini: sc.fini, reps: sc.reps === undefined ? null : sc.reps };
+    }
+    return null;
+  }
+  /* enregistrement propre (clés dans l'ordre fixe), ou null s'il est invalide. Ne lève jamais d'exception. */
+  function normaliserWodResultat(r) {
+    try {
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+      if (!Object.keys(r).every(function (k) { return WOD_RES_CLES.indexOf(k) >= 0; })) return null;
+      if (r.v !== 1) return null;
+      if (typeof r.id !== 'string' || !/^[a-z0-9]{6,24}$/.test(r.id)) return null;
+      if (!wodDateValide(r.date)) return null;
+      if (!wodEntier(r.creeLe, 0, 4102444800000)) return null;
+      if (!wodTexteSur(r.titre, WOD_TITRE_MAX, 1)) return null;
+      if (WOD_FILTRES.formats.indexOf(r.format) < 0) return null;
+      if (typeof r.type !== 'string' || !/^[a-z_]{1,20}$/.test(r.type)) return null;
+      if (!wodEntier(r.duree, 0, 21600)) return null;
+      var cap = r.cap === undefined ? null : r.cap;
+      if (cap !== null && !wodEntier(cap, 1, 21600)) return null;
+      if (typeof r.empreinte !== 'string' || !/^[0-9a-f]{8}$/.test(r.empreinte)) return null;
+      if (typeof r.rx !== 'boolean') return null;
+      var note = r.note === undefined ? '' : r.note;
+      if (note !== '' && !wodTexteSur(note, WOD_NOTE_MAX, 1)) return null;
+      var score = normaliserWodScore(r.format, r.score);
+      if (!score) return null;
+      var out = { v: 1, id: r.id, date: r.date, creeLe: r.creeLe, titre: r.titre, format: r.format, type: r.type, duree: r.duree,
+        cap: cap, empreinte: r.empreinte, rx: r.rx, score: score, note: note };
+      if (JSON.stringify(out).length > WOD_RESULTAT_OCTETS) return null;
+      return out;
+    } catch (e) { return null; }
+  }
+  /* { resultats, ignores, valide } : valide = tableau contenant au moins un enregistrement valide. Les invalides et
+     les doublons d'identifiant sont comptés dans ignores, ainsi que ceux au-delà du plafond (les plus récents
+     sont gardés). Trié par date décroissante puis par heure de saisie. Ne lève jamais d'exception. */
+  function normaliserWodResultats(valeur) {
+    if (!Array.isArray(valeur)) return { resultats: [], ignores: 0, valide: false };
+    var vus = Object.create(null), out = [], ignores = 0;
+    valeur.forEach(function (r) {
+      var n = normaliserWodResultat(r);
+      if (!n || vus[n.id]) { ignores++; return; }
+      vus[n.id] = true;
+      out.push(n);
+    });
+    out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.creeLe - a.creeLe || (a.id < b.id ? -1 : 1); });
+    if (out.length > WOD_RESULTATS_MAX) { ignores += out.length - WOD_RESULTATS_MAX; out = out.slice(0, WOD_RESULTATS_MAX); }
+    return { resultats: out, ignores: ignores, valide: out.length > 0 };
+  }
+  function wodResultatsBrut() {
+    try {
+      return Object.prototype.hasOwnProperty.call(pendingWrites, DB_KEYS.WOD_RESULTS) ? pendingWrites[DB_KEYS.WOD_RESULTS] : localStorage.getItem(DB_KEYS.WOD_RESULTS);
+    } catch (e) { return null; }
+  }
+  /* { resultats, ignores, valide } lus et validés : jamais d'exception, jamais d'écriture */
+  function lireWodResultatsInfos() {
+    var raw = wodResultatsBrut();
+    if (raw === null || raw === undefined) return { resultats: [], ignores: 0, valide: false };
+    try { return normaliserWodResultats(JSON.parse(raw)); } catch (e) { return { resultats: [], ignores: 0, valide: false }; }
+  }
+  function lireWodResultats() { return lireWodResultatsInfos().resultats; }
+  function wodResultatsExiste() { var raw = wodResultatsBrut(); return raw !== null && raw !== undefined; }
+  /* écrit la liste (déjà validée) ; liste vide : la clé est retirée. Renvoie false si l'écriture est refusée. */
+  function ecrireWodResultats(liste) {
+    if (!liste.length) {
+      try { localStorage.removeItem(DB_KEYS.WOD_RESULTS); } catch (e) { return false; }
+      if (Object.prototype.hasOwnProperty.call(pendingWrites, DB_KEYS.WOD_RESULTS)) { delete pendingWrites[DB_KEYS.WOD_RESULTS]; storageStateChanged(); }
+      return true;
+    }
+    return writeJSON(DB_KEYS.WOD_RESULTS, liste) !== false;
+  }
+  /* identifiants du téléphone absents de l'autre liste */
+  function getMissingWodResultIds(courants, entrants) {
+    var ids = Object.create(null);
+    (Array.isArray(entrants) ? entrants : []).forEach(function (r) { if (r && r.id) ids[r.id] = true; });
+    return (Array.isArray(courants) ? courants : []).filter(function (r) { return r && r.id && !ids[r.id]; }).map(function (r) { return r.id; });
   }
 
   function writeJSON(key, value) {
@@ -7771,7 +7894,8 @@
     'ovryk.settings': 'tes réglages',
     'ovryk.forceCycles': 'tes cycles',
     'ovryk.meta': 'la version de tes données',
-    'ovryk.wodSettings': 'tes filtres WOD'
+    'ovryk.wodSettings': 'tes filtres WOD',
+    'ovryk.wodResults': 'tes résultats WOD'
   };
 
   function storageProblemText() {
@@ -22496,6 +22620,9 @@
     };
     /* lot 20, A-3 : filtres WOD seulement s'ils existent (un export sans filtres reste identique, empreinte comprise) */
     if (wodSettingsExiste()) data.wodSettings = lireWodSettings();
+    /* lot C (v237) : résultats WOD seulement s'il y en a de valides (un export sans résultat reste identique, empreinte comprise) */
+    var resultatsWod = lireWodResultats();
+    if (resultatsWod.length) data.wodResults = resultatsWod;
     var summary = summarizeOvrykData(data);
     summary.checksum = hashBackupString(JSON.stringify(data));
     return {
@@ -22671,7 +22798,8 @@
   var BACKUP_KEY_LABELS = {
     'ovryk.exercises': 'exercices', 'ovryk.routines': 'routines', 'ovryk.sessions': 'séances',
     'ovryk.settings': 'réglages', 'ovryk.forceCycles': 'cycles de force', 'ovryk.meta': 'données de version de schéma',
-    'ovryk.wodSettings': 'filtres WOD'
+    'ovryk.wodSettings': 'filtres WOD',
+    'ovryk.wodResults': 'résultats WOD'
   };
 
   /* empreinte FNV-1a 32 bits du contenu (data), en hexadécimal : détecte
@@ -22693,7 +22821,7 @@
       var t = Date.parse(s.completedAt || s.date);
       if (!isNaN(t) && (last === null || t > last)) last = t;
     });
-    return {
+    var resume = {
       sessionsCompleted: completed.length,
       sessionsTotal: sessions.length,
       inProgressIds: sessions.filter(function (s) { return s && s.status === 'in_progress'; }).map(function (s) { return s.id; }),
@@ -22703,6 +22831,9 @@
       cycles: data.forceCycles && typeof data.forceCycles === 'object' ? Object.keys(data.forceCycles).length : 0,
       schemaVersion: data.meta && typeof data.meta.schemaVersion === 'number' ? data.meta.schemaVersion : null
     };
+    /* lot C (v237) : champ ajouté seulement s'il y a des résultats WOD (un résumé sans résultat reste identique) */
+    if (Array.isArray(data.wodResults) && data.wodResults.length) resume.wodResults = data.wodResults.length;
+    return resume;
   }
 
   function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
@@ -22782,6 +22913,7 @@
     var keys = Object.keys(BACKUP_KEY_LABELS);
     for (var i = 0; i < keys.length; i++) {
       if (keys[i] === DB_KEYS.WOD_SETTINGS) continue;   /* lot 20 : des filtres WOD abîmés ne bloquent jamais un export (ils retombent sur les défauts) */
+      if (keys[i] === DB_KEYS.WOD_RESULTS) continue;    /* lot C : des résultats WOD abîmés ne bloquent jamais un export (ignorés à la lecture) */
       var rawValue = localStorage.getItem(keys[i]);
       if (rawValue === null) continue;
       try { JSON.parse(rawValue); } catch (e) {
@@ -22999,11 +23131,20 @@
     if (getBackupShapeError(data) === 'vide') return { error: 'cette sauvegarde ne contient que de la muscu, rien à restaurer. Rien n’a été importé.' };
     /* lot 20, A-3 : filtres WOD invalides retirés sans bloquer l'import (les filtres actuels restent) */
     if (data.wodSettings !== undefined && !normaliserWodSettings(data.wodSettings).valide) delete data.wodSettings;
+    /* lot C (v237) : résultats WOD du fichier. Enregistrements invalides retirés un à un (comptés), clé sans aucun
+       enregistrement valide (ou pas un tableau) retirée : les résultats actuels restent. Jamais bloquant. */
+    var resultatsIgnores = 0;
+    if (data.wodResults !== undefined) {
+      var rw = normaliserWodResultats(data.wodResults);
+      if (rw.valide) { data.wodResults = rw.resultats; resultatsIgnores = rw.ignores; }
+      else { resultatsIgnores = Array.isArray(data.wodResults) ? data.wodResults.length : -1; delete data.wodResults; }
+    }
     return {
       data: data,
       fileSummary: summarizeOvrykData(data),
       exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null,
-      muscuStripped: stripped.counts
+      muscuStripped: stripped.counts,
+      wodResultsIgnores: resultatsIgnores
     };
   }
 
@@ -23015,6 +23156,28 @@
     return (Array.isArray(currentSessions) ? currentSessions : []).filter(function (s) {
       return s && s.status === 'completed' && !incomingIds[s.id];
     }).map(function (s) { return s.id; });
+  }
+
+  /* résultats WOD d'une copie brute (liste valide, vide si absente ou illisible). Lecture seule. */
+  function parseRawWodResults(raw) {
+    try { return normaliserWodResultats(JSON.parse(raw[DB_KEYS.WOD_RESULTS])).resultats; } catch (e) { return []; }
+  }
+
+  /* lot C (v237) : ce que la restauration fait des résultats WOD du téléphone. entrants null : rien n'est touché.
+     remplace : il y a des résultats sur le téléphone et la liste entrante est différente (ils seront remplacés). */
+  function getRestoreWodInfo(st) {
+    var courants = lireWodResultats();
+    var entrants = Array.isArray(st.wodResultsIncoming) ? st.wodResultsIncoming : null;
+    var memes = false;
+    if (entrants !== null) {
+      memes = JSON.stringify(courants) === JSON.stringify(entrants);
+    }
+    return {
+      courants: courants.length,
+      entrants: entrants === null ? null : entrants.length,
+      absents: entrants === null ? 0 : getMissingWodResultIds(courants, entrants).length,
+      remplace: entrants !== null && courants.length > 0 && !memes
+    };
   }
 
   function parseRawSessions(raw) {
@@ -23181,6 +23344,7 @@
       var v = raw[key];
       if (v === null || v === undefined) continue;
       if (key === DB_KEYS.WOD_SETTINGS) continue;   /* lot 20 : filtres WOD jamais bloquants (lus avec repli sur les défauts) */
+      if (key === DB_KEYS.WOD_RESULTS) continue;    /* lot C : résultats WOD jamais bloquants (ignorés à la lecture) */
       if (typeof v !== 'string') return 'les ' + BACKUP_KEY_LABELS[key] + ' de la copie sont abîmés';
       try { parsed[key] = JSON.parse(v); } catch (e) { return 'les ' + BACKUP_KEY_LABELS[key] + ' de la copie sont illisibles'; }
     }
@@ -23250,6 +23414,11 @@
         var filtresWod = normaliserWodSettings(data.wodSettings);
         if (filtresWod.valide) ok = writeJSON(DB_KEYS.WOD_SETTINGS, filtresWod.settings) !== false;
       }
+      /* lot C (v237) : résultats WOD écrits seulement s'ils sont valides et non vides ; absents ou invalides, les résultats actuels restent */
+      if (ok && data.wodResults !== undefined) {
+        var resultatsWod = normaliserWodResultats(data.wodResults);
+        if (resultatsWod.valide) ok = writeJSON(DB_KEYS.WOD_RESULTS, resultatsWod.resultats) !== false;
+      }
       return ok;
     } finally { pendingTxn--; }
   }
@@ -23309,6 +23478,11 @@
       ['Exercices', current.exercises, incoming.exercises],
       ['Cycles de force', current.cycles, incoming.cycles]
     ];
+    /* lot C (v237) : ligne ajoutée seulement si un côté a des résultats WOD (l'écran reste identique sinon) */
+    var infoWod = getRestoreWodInfo(st);
+    if (infoWod.courants > 0 || infoWod.entrants) {
+      rows.push(['Résultats WOD', infoWod.courants, infoWod.entrants === null ? 'inchangés' : infoWod.entrants]);
+    }
     rows.forEach(function (r, i) {
       var row = document.createElement('div');
       row.className = 'restore-row' + (i === 0 ? ' is-head' : '');
@@ -23330,6 +23504,16 @@
       note('Attention : ' + lost + (lost > 1 ? ' séances terminées de ce téléphone ne sont pas' : ' séance terminée de ce téléphone n’est pas') +
         ' dans ' + restoreTargetLabel(st) + (st.mode === 'file' ? '' : ' (par exemple faites depuis la restauration)') + '. ' +
         (lost > 1 ? 'Elles seront remplacées.' : 'Elle sera remplacée.') + ' Elles restent dans la copie gardée sur ce téléphone.', true);
+    }
+    if (infoWod.remplace) {
+      note('Attention : tes ' + infoWod.courants + (infoWod.courants > 1 ? ' résultats WOD' : ' résultat WOD') + ' de ce téléphone seront remplacés par ' +
+        infoWod.entrants + (infoWod.entrants > 1 ? ' résultats' : ' résultat') + ' de ' + restoreTargetLabel(st) + '.' +
+        (infoWod.absents > 0 ? ' ' + infoWod.absents + (infoWod.absents > 1 ? ' ne sont pas' : ' n’est pas') + ' dans ' + restoreTargetLabel(st) + '.' : ''), true);
+    }
+    if (st.wodResultsIgnores > 0) {
+      note(st.wodResultsIgnores + (st.wodResultsIgnores > 1 ? ' résultats ignorés car invalides' : ' résultat ignoré car invalide') + '.', true);
+    } else if (st.wodResultsIgnores === -1) {
+      note('Les résultats WOD de la sauvegarde sont illisibles : ignorés. Tes résultats actuels restent.', true);
     }
     var incomingInProgress = incoming.inProgressIds || [];
     if ((current.inProgressIds || []).some(function (id) { return incomingInProgress.indexOf(id) === -1; })) {
@@ -23390,6 +23574,20 @@
   function confirmRestore() {
     var st = restoreState;
     if (!st) return;
+    /* lot C (v237) : des résultats WOD du téléphone vont être remplacés : confirmation explicite d'abord, avec leur nombre */
+    var infoWod = getRestoreWodInfo(st);
+    if (infoWod.remplace) {
+      showConfirmModal(
+        'Remplacer tes ' + infoWod.courants + (infoWod.courants > 1 ? ' résultats WOD' : ' résultat WOD') + ' de ce téléphone par ' + infoWod.entrants +
+        (infoWod.entrants > 1 ? ' résultats' : ' résultat') + ' de ' + restoreTargetLabel(st) + ' ?' +
+        (infoWod.absents > 0 ? ' ' + infoWod.absents + (infoWod.absents > 1 ? ' ne sont pas' : ' n’est pas') + ' dans ' + restoreTargetLabel(st) + '.' : '') +
+        ' Une copie de l’état actuel est gardée pour pouvoir revenir en arrière.',
+        function () { confirmRestoreSuite(st); }, null, 'Remplacer mes résultats WOD', 'Annuler');
+      return;
+    }
+    confirmRestoreSuite(st);
+  }
+  function confirmRestoreSuite(st) {
     var lost = getRestoreLostIds(st).length;
     var verbs = { file: 'Remplacer', undo: 'Revenir', redo: 'Rétablir' };
     showConfirmModal(
@@ -23541,6 +23739,8 @@
       mode: point.reason === 'avant annulation' ? 'redo' : 'undo',
       raw: point.raw,
       incomingSessions: parseRawSessions(point.raw),
+      wodResultsIncoming: parseRawWodResults(point.raw),   /* copie brute : remise telle quelle, une clé absente remet « aucun résultat » */
+      wodResultsIgnores: 0,
       summary: point.summary || summarizeOvrykData({}),
       sourceDate: point.savedAt
     });
@@ -24309,7 +24509,9 @@
       summary: checked.fileSummary,
       sourceDate: checked.exportedAt,
       fileName: sourceName,
-      incomingSessions: checked.data.sessions
+      incomingSessions: checked.data.sessions,
+      wodResultsIncoming: Array.isArray(checked.data.wodResults) ? checked.data.wodResults : null,   /* null : le fichier n'a pas de résultats valides, les actuels restent */
+      wodResultsIgnores: checked.wodResultsIgnores
     });
     return null;
   }
@@ -25312,7 +25514,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v236';
+  var APP_VERSION = 'v237';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
