@@ -232,3 +232,12 @@ Décision de Ruben : plus aucun son dans le chrono WOD (il utilise une autre app
 ## Retouches-3 (2026-12-30) : livrées en v240, fusion 9ce2f48, tag v240-stable, poussées
 
 Plan approuvé par Ruben le 2026-12-30. L-1 (outils, tests, documentation, aucun fichier servi, pas de changement de version) : liens symboliques refusés par l'outil de construction, .gitignore, notes de tests. L-2 (v240) : validation du catalogue (points 2, 3, 4 du lot 20), bouton de suppression d'un catalogue illisible (point 8), et alerte de stockage plein des résultats WOD retirée après un réessai réussi (majStockageResultatsWod, appelée par storageStateChanged, affichage seulement ; avant, le panneau « Mes résultats » et le message de l'onglet restaient affichés jusqu'au prochain rendu). L-3 (ligne « Annuler la dernière restauration ») abandonnée : limite connue (point 7 ci-dessus). Points du lot 22 (7, 9, 10, 11) laissés, décision déjà prise. Tests : test_wod_validation.py (refus et témoins verts), mutations_wod_validation.py (8 / 8), test_wod_onglet.py et test_wod_resultats.py (U9), mutations_wod_interface.py (9 / 9). Vérifié sur les fichiers privés de Ruben (comptes seulement) : 0 WOD refusé sur 460, catalogue reconstruit identique. À auditer (Opus, ciblé) avant tout push.
+
+## LOT-24 : mineurs de l'audit Opus (2026-12-30), non corrigés
+
+Retrait du chrono intégré, fusion 5371802, tag v242-stable, poussé. Audit Opus : SÛR POUR PUSH, aucun important.
+
+* M1 : les deux mutations du point M2 (mutations_wod_sans_chrono.py) sont détectées par S2 (tout l'onglet WOD casse) et non par S9. Le vrai cas de M2 (erreur de majStockageResultatsWod seulement quand d'autres clés que les résultats sont en attente) n'est couvert par aucun test ; le code est correct à la relecture.
+* M2 : les deux règles d'estimation du correctif v232 (repos d'un EMOM fait de créneaux de repos, dernier repos retiré dans le format « fenêtres ») étaient vérifiées en valeur absolue par test_wod_chrono_moteur.js, retiré en v242. Elles ne sont plus protégées que par l'égalité avec v240-stable dans test_wod_empreinte.js (check.sh).
+* R1 : le commentaire de capSecondes (data/wod-bibliotheque.js) dit « octet pour octet » alors que bib().estimer est devenu estimer (même fonction, résultat identique) : mot inexact, à corriger au prochain lot qui touche un fichier servi.
+* R3 : test_wod_empreinte.js dépend du tag local v240-stable (git show) ; sans le tag, il échoue franchement. Ne jamais supprimer v240-stable.
