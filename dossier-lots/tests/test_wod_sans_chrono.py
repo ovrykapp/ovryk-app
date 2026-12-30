@@ -11,6 +11,8 @@ libre depuis git show (index.html et data/, dans un dossier temporaire). Donnée
      au premier plan ; effacée seulement par la réinitialisation
   S7 sw.js ne précache plus data/wod-chrono.js ; le fichier n'existe plus ; APP_VERSION égale CACHE_VERSION
   S8 aucune erreur JavaScript ni erreur de console sur le site testé
+  S9 point M2 : résultat refusé par un stockage plein, le minuteur de réessai (30 s) démarre, sans erreur JavaScript ;
+     le réessai réussit (mutations : majStockageResultatsWod qui lève une erreur ne doit jamais empêcher le réessai)
 Usage : python3 test_wod_sans_chrono.py   (serveur local lancé ; git et node requis)"""
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
@@ -65,7 +67,8 @@ INIT = """(() => { let a = 20261230; Math.random = function () { a |= 0; a = a +
   window.__cles = []; const o = Storage.prototype.setItem, r = Storage.prototype.removeItem;
   Storage.prototype.setItem = function (k, v) { window.__cles.push('set:' + k); return o.call(this, k, v); };
   Storage.prototype.removeItem = function (k) { window.__cles.push('del:' + k); return r.call(this, k); };
-  window.__wakeLock = 0;
+  window.__wakeLock = 0; window.__inter = []; const si = window.setInterval;
+  window.setInterval = function (f, d) { window.__inter.push(d); return si.apply(window, arguments); };
   try { if (navigator.wakeLock) { const q = navigator.wakeLock.request.bind(navigator.wakeLock);
     navigator.wakeLock.request = function () { window.__wakeLock++; return q.apply(null, arguments); }; } } catch (e) {} })();"""
 
@@ -191,9 +194,27 @@ try:
         R.settings(page); page.click('#reset-app-btn'); page.wait_for_timeout(200); page.click('#confirm-modal-confirm'); page.wait_for_timeout(1500)
         check(cle(page, RUN) is None, 'S6 la réinitialisation efface ovryk.wodRun')
 
+        # S9 point M2 : stockage plein à l'enregistrement d'un résultat
+        page.evaluate("() => { window.__inter = []; }")
+        poser(page, ['w0001']); page.evaluate("(k) => localStorage.removeItem(k)", CLE)
+        page.click('.wod-resultat-btn'); page.wait_for_timeout(200)
+        page.fill('#wod-f-min', '5'); page.fill('#wod-f-sec', '1')
+        page.evaluate("""() => { window.__inter = []; window.__plein = true; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+            if (window.__plein && k === 'ovryk.wodResults') { const e = new Error('plein'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); }; }""")
+        n_err = len(errs)
+        page.click('#wod-f-enregistrer'); page.wait_for_timeout(400)
+        check(cle(page, CLE) is None and 30000 in page.evaluate("() => window.__inter") and len(errs) == n_err,
+              'S9 stockage plein : rien écrit, minuteur de réessai de 30 s démarré, aucune erreur JavaScript (%s)' % (errs[n_err:n_err + 1],))
+        page.evaluate("() => { window.__plein = false; document.dispatchEvent(new Event('visibilitychange')); }"); page.wait_for_timeout(400)
+        ecrit = json.loads(cle(page, CLE) or '[]')
+        check(len(ecrit) == 1 and ecrit[0]['score'] == {'t': 301} and len(errs) == n_err, 'S9 réessai réussi : résultat écrit, aucune erreur JavaScript')
+        check(not page.is_visible('#wod-resultats-alerte'), 'S9 affichage : alerte de stockage plein retirée après le réessai')
+        if page.is_visible('#wod-resultats'): page.click('#wod-resultats-fermer'); page.wait_for_timeout(100)
+
         # S8
         check(not errs, 'S8 aucune erreur JavaScript (%s)' % errs[:2])
-        check(not cons, 'S8 aucune erreur de console (%s)' % cons[:2])
+        cons = [c for c in cons if not c.startswith('OvrykDB: failed to write ovryk.wodResults QuotaExceededError: plein')]   # S9 : refus simulé, attendu
+        check(not cons, 'S8 aucune erreur de console, hors refus simulé de S9 (%s)' % cons[:2])
         check(not errs_r, 'S8 témoin v240 sans erreur JavaScript (%s)' % errs_r[:2])
         ctx.close(); ctx_r.close(); b.close()
 finally:

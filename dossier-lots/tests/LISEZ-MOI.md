@@ -41,6 +41,13 @@ Un autre site peut être visé avec la variable OVRYK_URL (c'est ce que fait mut
 * test_restore_cloud.py : restauration depuis la sauvegarde en ligne, Supabase simulé par des routes Playwright (52 selon LOT-16). Attention : il se termine avec le code de sortie 0 même en cas d'échec (pas de sys.exit). Lire le total « N/52 » en dernière ligne, ne pas se fier au code de sortie.
 * Avant de modifier la restauration locale : relancer les 7 fichiers test_restore_*.py (le total de test_restore_cloud.py doit être 52/52), puis mutations_restore.py (environ 12 minutes, dossier de travail hors du dépôt) qui doit afficher 14/14 mutations détectées.
 
+## Module WOD : retrait du chrono (LOT-24, v241 et v242)
+
+* test_wod_empreinte.js (Node, check.sh : EMPREINTE_OK) : empreinte et cap des résultats WOD identiques à v240-stable (valeurs figées, comparaison directe par git show ; --catalogue <fichier> en argument : catalogue privé, comptes seulement).
+* test_wod_sans_chrono.py (S1 à S9) : plus rien du chrono, onglet WOD identique à v240-stable servi à part sur un port libre, résultats par format, ovryk.wodRun effacée seulement par la réinitialisation, stockage plein et minuteur de réessai (point M2).
+* mutations_wod_sans_chrono.py : 3 témoins, 1 contrôle de robustesse et 13 mutations sur des copies temporaires (environ 8 minutes). Dernière ligne « 17 / 17 ».
+* Les tests du chrono (test_wod_chrono_moteur.js, test_wod_chrono_mutations.py, test_wod_chrono_ecran.py) sont retirés avec lui en v242.
+
 ## Module WOD : mutations (retouches-3, v240)
 
 * mutations_wod_validation.py : applique 7 mutations à une copie temporaire de data/wod-bibliotheque.js (règles retirées, et règles rendues trop strictes : charges entières, minutes multiples des stations, autant de stations que de minutes) et lance test_wod_validation.py sur cette copie (variable OVRYK_WOD_BIB). Témoin sans mutation vert ; attendu « 8 / 8 ».

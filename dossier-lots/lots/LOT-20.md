@@ -71,7 +71,7 @@ Secondes par unité de chaque mouvement, 8 s de transition par créneau, 10 s pa
 * A-1 (v227) : bibliothèque, outil, vérificateur, anti-recopie, fichiers fictifs, tests (test_wod_construction.py, test_wod_validation.py), précache, .gitignore. Aucune interface.
 * A-2 (v228) : onglet WOD (5 entrées, Séance au centre, vérifié à 390 et 375 px), écran vide avec « Importer mes WODs », réimporter et supprimer, validation stricte, clé ovryk.wodCatalog hors DB_KEYS (jamais exportée ni restaurée, effacée à la réinitialisation), 5 cartes tirées du catalogue avec formats variés, Régénérer sans répéter tant qu'il en reste, temps estimé en fourchette étiqueté estimation et time cap, textContent seulement.
 * A-3 (v229) : filtres et ovryk.wodSettings (matériel, format, durée, modalité, partie du corps), dans DB_KEYS, exportée ; une sauvegarde sans la clé garde les filtres actuels. Puis arrêt pour l'audit Opus.
-* A2 : Modifier. B : chrono à phases (for time, AMRAP, EMOM, every X, intervalles), Date.now, bips débloqués au premier appui, écran maintenu allumé avec repli, aucune vibration, ovryk.wodRun hors DB_KEYS.
+* A2 : Modifier. B (CADUC depuis v242 (LOT-24 : chrono intégré retiré).) : chrono à phases (for time, AMRAP, EMOM, every X, intervalles), Date.now, bips débloqués au premier appui, écran maintenu allumé avec repli, aucune vibration, ovryk.wodRun hors DB_KEYS.
 
 ## Filtres et clé ovryk.wodSettings (A-3)
 

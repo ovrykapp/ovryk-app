@@ -91,6 +91,7 @@ if [ -n "$WOD_JSON" ]; then suite "WOD : empreinte et cap (v240)" node $T/test_w
 else suite "WOD : empreinte et cap (v240)" node $T/test_wod_empreinte.js; fi
 # LOT-24 (v242) : chrono intégré retiré (point de retour v240-stable) ; rien n'en reste, empreinte et cap inchangés
 suite "WOD : sans chrono" $PY $T/test_wod_sans_chrono.py
+suite "WOD : mutations sans chrono" $PY $T/mutations_wod_sans_chrono.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi
