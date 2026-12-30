@@ -100,7 +100,7 @@ with sync_playwright() as p:
     validate_set(page); t3 = banner(page)
     mem = export_via_banner(page)
     n_mem = done_sets(mem['data']['sessions'])
-    check(t1['visible'] and 'séances' in t1['text'] and 'PAS enregistré' in t1['text'] and t1['count'] == 1,
+    check(t1['visible'] and 'enregistrement impossible sur ce téléphone pour tes séances' in t1['text'] and ' ne est ' not in t1['text'] and t1['count'] == 1,
           'S2 bandeau clair dès la première série refusée : ce qui n\'est pas enregistré, pourquoi, quoi faire')
     check(t1['text'] == t2['text'] == t3['text'] and t3['count'] == 1, 'S2 un seul bandeau, texte inchangé après 3 séries (pas de répétition)')
     check(n_mem >= saved_before + 3, 'S2 aucune série perdue : l\'export contient %d séries faites (%d écrites avant le blocage, +3 en mémoire)' % (n_mem, saved_before))

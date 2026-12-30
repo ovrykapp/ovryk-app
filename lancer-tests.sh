@@ -63,7 +63,7 @@ custom "check.sh (syntaxe, cycles, smoke)" "SMOKE_OK" "FAIL" bash $T/check.sh
 custom "undef.py (références)" "UNDEF_OK" "UNDEF_FAIL" $PY $T/undef.py
 
 # restauration locale (147 contrôles)
-for t in refus ecriture annulation reinit export gardes cloud wod; do suite "restauration : $t" $PY $T/test_restore_$t.py "$OUT"; done
+for t in refus ecriture annulation reinit export gardes cloud wod resultats; do suite "restauration : $t" $PY $T/test_restore_$t.py "$OUT"; done
 
 # cycles
 for t in cycles_seance cleanup auto_upload disques_jour ecart_cumule; do suite "$t" $PY $T/test_$t.py "$OUT"; done
@@ -82,6 +82,7 @@ suite "WOD : construction" $PY $T/test_wod_construction.py
 suite "WOD : validation de l'import" $PY $T/test_wod_validation.py
 suite "WOD : onglet et import" $PY $T/test_wod_onglet.py
 suite "WOD : filtres" $PY $T/test_wod_filtres.py
+suite "WOD : résultats" $PY $T/test_wod_resultats.py
 # lot 22 : moteur du chrono (phases, bips, reprise) et ses mutations ; catalogue privé en argument si fourni (comptes seulement)
 if [ -n "$WOD_JSON" ]; then suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js --catalogue "$WOD_JSON"
 else suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js; fi
