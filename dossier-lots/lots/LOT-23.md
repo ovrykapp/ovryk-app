@@ -1,6 +1,6 @@
 # Lot 23 (lot C) : résultats de WOD
 
-Statut (2026-12-30) : livraisons C-1 (v237, données et sauvegardes) et C-2 (v238, interface) faites en local sur la branche wod-c. Aucun push, aucune fusion : audit Opus d'abord, puis l'export de test de Ruben, puis son « go ».
+Statut (2026-12-30) : livraisons C-1 (v237, données et sauvegardes), C-2 (v238, interface) et C-3 (v239, corrections de l'audit Opus) faites en local sur la branche wod-c. Aucun push, aucune fusion avant l'export de test de Ruben et son « go ».
 
 But : Ruben fait le chrono dans une autre application ; Ovryk sert à choisir le WOD et à enregistrer le résultat saisi à la main. Le chrono intégré reste inchangé (aucun préremplissage depuis le chrono, décision de Ruben). Lot à risque (écriture dans les données, export, restauration, sauvegarde en ligne) : plan approuvé le 2026-12-30.
 
@@ -41,3 +41,18 @@ Tests C-1 : test_restore_resultats.py (R1 à R14 : 72 cas hostiles et 8 cas aux 
 * « Mes résultats » : liste par date décroissante (date, format, Rx ou Adapté, titre, score, note), badge « Meilleur » par WOD (même empreinte) et par niveau (Rx et adapté sont comparés séparément, au moins deux résultats ; for time : un temps fini bat un time cap, puis le plus court ; AMRAP : rounds puis répétitions ; EMOM : terminé puis total ; à égalité, le plus ancien garde la marque). Suppression avec confirmation rappelant le titre, la date et le score ; le dernier résultat supprimé retire la clé. Pas de modification d'un résultat (décision de Ruben), pas de graphique.
 * Non touchés : le bloc du chrono (aucune variable en mémoire, aucun bouton « Utiliser le temps du chrono », aucun « Round +1 »), le minuteur de repos, l'EMOM de séance.
 * Tests C-2 : test_wod_resultats.py (U1 à U12 : aucune écriture à l'ouverture, un enregistrement par format, titres sans mouvement ni charge, validations, note nettoyée et jamais interprétée comme du HTML, tri et meilleur résultat, suppression, plafond, stockage plein, écran vide, 390 et 375 px, chrono inchangé).
+
+## Corrections de l'audit Opus (C-3, v239)
+
+Audit Opus du 2026-12-30 : SÛR APRÈS CORRECTIONS (un point important, aucun scénario de corruption dans les chemins de restauration).
+
+* I1 (important) : stockage plein à l'enregistrement ou à la suppression d'un résultat. Avant : le panneau plein écran « Mes résultats » recouvrait le bandeau de l'app et le message de l'onglet, le résultat paraissait enregistré. Maintenant : alerte role="alert" dans le panneau lui-même (enregistrerResultatWod, supprimerResultatWod, afficherAlerteResultatsWod), affichée tant que la liste n'est pas écrite sur le téléphone ; pastille « Non enregistré » sur les résultats qui ne sont qu'en mémoire ; le formulaire est fermé dans tous les cas (un second appui ne peut pas créer de doublon). U9 contrôle la visibilité réelle (elementFromPoint) pour l'enregistrement et la suppression.
+* M2 : la date saisie est refusée si elle dépasse aujourd'hui (le champ avait déjà max à aujourd'hui). La validation des données (wodDateValide) garde sa tolérance : une horloge déréglée ne fait jamais disparaître un résultat à la lecture.
+* M3 : à la restauration, « N résultats ignorés car invalides » et « N résultats au-delà du plafond de 500 : ignorés (les plus anciens) » sont comptés à part (normaliserWodResultats renvoie aussi invalides et auDela, ignores reste leur somme) ; quand aucun enregistrement du fichier n'est valide, le message ajoute « Tes résultats actuels restent. ».
+* Bandeau stockage plein (hors lot, PLAN.md) : « Stockage plein : enregistrement impossible sur ce téléphone pour … » au lieu de « … ne est PAS enregistré ».
+
+Limites connues, non corrigées (notées sur décision de Ruben) :
+
+* M1 : un enregistrement d'une future version (champ inconnu, v différent de 1) est invalide pour cette version : il est ignoré à la lecture, et réécrit sans lui au prochain enregistrement ou à la prochaine suppression (la liste réécrite est la liste normalisée). Les champs nouveaux devront être gérés dans le lot qui les ajoute (validation élargie et lecture tolérante avant toute écriture).
+* M4 : le badge « Meilleur » regroupe par empreinte (FNV du WOD entier, identifiant compris). Elle change si un WOD est retouché ou renuméroté à un réimport : ses résultats d'avant et d'après forment alors deux groupes. Limite connue, aucune perte de données.
+* R1 : le plafond de 700 caractères de JSON par enregistrement est atteignable (note de 200 guillemets et nom de WOD fait de guillemets : 706 caractères). Refus propre à la saisie (« Ce résultat n'est pas valide : rien n'a été enregistré. »), rien n'est écrit.

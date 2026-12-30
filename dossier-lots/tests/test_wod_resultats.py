@@ -9,7 +9,8 @@ OVRYK_URL (127.0.0.1:8765 par défaut).
   U6  liste : tri par date, meilleur résultat par empreinte et niveau
   U7  suppression avec confirmation, clé retirée au dernier résultat
   U8  plafond de 500 résultats : ajout refusé, rien n'est supprimé
-  U9  stockage plein : message de l'app, libellé « tes résultats WOD »
+  U9  stockage plein (enregistrement puis suppression) : alerte réellement visible dans le panneau, formulaire fermé,
+      aucun doublon, résultat marqué « Non enregistré », libellé du bandeau « tes résultats WOD »
   U10 écran vide : « Mes résultats » accessible seulement s'il y a des résultats
   U11 390 et 375 px : aucun débordement (titre de 80 caractères, note de 200)
   U12 le chrono est inchangé : Start fonctionne toujours et n'écrit aucun résultat
@@ -49,6 +50,14 @@ def espion(page):
       Storage.prototype.removeItem = function (k) { window.__cles.push('del:' + k); return r.call(this, k); }; }""")
 def ecritures(page): return page.evaluate("() => window.__cles")
 def fermer_liste(page): page.click('#wod-resultats-fermer'); page.wait_for_timeout(150)
+def visible_dessus(page, sel):
+    """visibilité réelle : l'élément du premier plan au centre de sel est sel lui-même (ou l'un de ses enfants)"""
+    return page.evaluate("""(sel) => { const el = document.querySelector(sel); if (!el) return { voit: false, dessus: null, texte: '' };
+      const r = el.getBoundingClientRect();
+      const ok = !el.hidden && r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+      const top = ok ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return { voit: !!top && (top === el || el.contains(top)), dessus: top ? (top.id || (top.closest('[id]') || {}).id || top.tagName) : null, texte: el.textContent };
+    }""", sel)
 def mouvements_de(w): return sorted({c['mouvement'] for c in w['creneaux'] if 'mouvement' in c})
 
 with sync_playwright() as p:
@@ -153,7 +162,8 @@ with sync_playwright() as p:
         remplir(page, vals); enregistrer(page)
         check(attendu in erreur(page) and cle(page) == avant_liste and page.is_visible('#wod-formulaire'), 'U4 for time %s : message clair, rien écrit (%s)' % (nom, erreur(page)))
     page.fill('#wod-f-min', '5'); page.fill('#wod-f-sec', '0')
-    for nom, val in (('date vide', ''), ('date dans le futur', page.evaluate('() => { const d = new Date(); d.setDate(d.getDate() + 3); return d.toLocaleDateString("sv"); }'))):
+    for nom, val in (('date vide', ''), ('date dans le futur', page.evaluate('() => { const d = new Date(); d.setDate(d.getDate() + 3); return d.toLocaleDateString("sv"); }')),
+                     ('date de demain', page.evaluate('() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toLocaleDateString("sv"); }'))):
         page.fill('#wod-f-date', val); enregistrer(page)
         check('date valide' in erreur(page) and cle(page) == avant_liste, 'U4 %s : refusée, rien écrit' % nom)
     page.fill('#wod-f-date', page.get_attribute('#wod-f-date', 'max'))
@@ -247,9 +257,33 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     check(cle(page) is None and 'Stockage plein' in texte(page, '#wod-message'), 'U9 écriture refusée : rien dans le stockage, message « Stockage plein » (%s)' % texte(page, '#wod-message'))
     banniere = page.evaluate("() => { const b = document.getElementById('storage-banner'); return b && !b.hidden ? b.innerText : ''; }")
-    check('tes résultats WOD' in banniere and 'PAS enregistré' in banniere, 'U9 stockage plein : bandeau de l’app avec « tes résultats WOD » (%s)' % banniere[:90])
-    check(page.is_visible('#wod-resultats') and '5:01' in texte(page, '#wod-resultats-liste'), 'U9 le résultat reste affiché (gardé en mémoire, comme les autres données)')
+    check('enregistrement impossible sur ce téléphone pour tes résultats WOD' in banniere and ' ne est ' not in banniere,
+          'U9 stockage plein : bandeau de l’app avec « tes résultats WOD » (%s)' % banniere[:90])
+    vu = visible_dessus(page, '#wod-resultats-alerte')
+    check(vu['voit'] and 'PAS enregistré' in vu['texte'] and 'perdu' in vu['texte'],
+          'U9 alerte réellement visible au premier plan dans « Mes résultats » (dessus : %s, « %s »)' % (vu['dessus'], vu['texte'][:70]))
+    check(not page.is_visible('#wod-formulaire') and page.eval_on_selector_all('#wod-resultats-liste .wod-res', 'e => e.length') == 1,
+          'U9 formulaire fermé : un second appui ne peut pas créer de doublon (1 résultat affiché)')
+    check(page.is_visible('#wod-resultats') and '5:01' in texte(page, '#wod-resultats-liste') and 'Non enregistré' in texte(page, '#wod-resultats-liste'),
+          'U9 le résultat reste affiché, marqué « Non enregistré » (jamais présenté comme enregistré)')
     page.reload(); page.wait_for_timeout(400)
+
+    # U9 suppression refusée (stockage plein)
+    deux = [{'v': 1, 'id': 'rs%04d' % i, 'date': '2026-11-%02d' % (10 + i), 'creeLe': 1767000000000 + i, 'titre': 'For time 12 min', 'format': 'for_time',
+             'type': 'rounds', 'duree': 720, 'cap': 900, 'empreinte': '0a1b2c3d', 'rx': True, 'score': {'t': 600 + i}, 'note': ''} for i in (1, 2)]
+    R.jset(page, CLE, deux); avant_sup = cle(page)
+    page.reload(); page.wait_for_timeout(400); page.click('.nav-btn[data-target="wod"]'); page.wait_for_timeout(250)
+    page.click('#wod-resultats-btn'); page.wait_for_timeout(200)
+    check(not page.is_visible('#wod-resultats-alerte'), 'U9 suppression : pas d’alerte avant l’échec')
+    page.evaluate("""() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+        if (k === 'ovryk.wodResults') { const e = new Error('plein'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); }; }""")
+    page.click('#wod-resultats-liste button[data-resultat-id="rs0001"]'); page.wait_for_timeout(200); page.click('#confirm-modal-confirm'); page.wait_for_timeout(300)
+    vu = visible_dessus(page, '#wod-resultats-alerte')
+    check(vu['voit'] and 'suppression' in vu['texte'] and 'PAS enregistrée' in vu['texte'],
+          'U9 suppression refusée : alerte réellement visible au premier plan (dessus : %s, « %s »)' % (vu['dessus'], vu['texte'][:70]))
+    check(cle(page) == avant_sup and 'Stockage plein' in texte(page, '#wod-message'), 'U9 suppression refusée : le stockage garde les 2 résultats, message sur l’onglet')
+    page.reload(); page.wait_for_timeout(400)
+    page.evaluate("(k) => localStorage.removeItem(k)", CLE); page.reload(); page.wait_for_timeout(400)
 
     # U10 écran vide : « Mes résultats » seulement s'il y a des résultats
     page.evaluate("(k) => localStorage.removeItem(k)", CLE); page.evaluate("(k) => localStorage.removeItem(k)", CAT)

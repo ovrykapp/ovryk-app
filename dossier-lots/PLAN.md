@@ -53,6 +53,7 @@ Taille : S = moins d'une heure de travail assisté, M = une demi journée, L = u
 
 ## Bugs hors lot
 
+* test_anneau_repos.py : échec intermittent vu une fois, non reproduit sur 5 lancements, l'app n'est pas en cause d'après les autres suites.
 * Noté le 2026-11-12 (refonte de l'accueil), non corrigé : test_cycles_programme.py échoue sur P1, P2 et P6 avant la refonte (constaté sur le main local v165, mêmes échecs sur la branche refonte-accueil bâtie sur v164). Les confirmations de « Supprimer les cycles hors programme » n'ont plus le texte attendu par le test (lignes « Clean fab » et « Snatch fab » en plus, message changé). À vérifier : test périmé depuis les cycles C1 à C20 (v161) ou vrai écart de l'écran.
 * Noté le 2026-11-12 (refonte de l'accueil), non corrigé : échecs déjà présents avant la refonte (main local v165), en nombre identique sur la branche refonte-accueil bâtie sur v164 : test_cycles_routines 46/56, test_cycles_fin 28/33, test_cleanup 10/14, test_cycles_choix 31/34 (C4, C5, C12). Même piste que la note précédente (attentes d'avant v161), à vérifier. Mis à jour le 2026-12-17 (refonte étape 4) : test_cycles_choix.py et test_cycles_fin.py supprimés, ils testaient l'échange de mouvement dans les routines, retiré ; la couverture reprise est dans test_tirage_fin.py (76 contrôles, autonome, sans serveur).
 * Corrigé le 2026-10-10 : l'activation d'un cycle au fil de l'eau (maybeAutoActivateForceCycle — déclenchée depuis le 1RM de l'onglet Exercices, la date de départ, et depuis la livraison 4 du lot 09 "Charges de départ") ne lançait jamais la coordination (R7) : decalage_semaines restait à 0, même si maxHeavyCyclesPerWeek cycles lourds étaient déjà actifs ailleurs. Seule la validation groupée de "Tirer mes cycles" (handleValidateCyclesDrawn) appelait coordinateAndApplyOffsets. maybeAutoActivateForceCycle appelle désormais coordinateAndApplyOffsets après chaque nouvelle activation, sauf si l'exercice a une date de départ saisie à la main (forceCycleStartDate), jamais écrasée par la coordination. Le message "Cycle X démarre..." (Charges de départ, et la fiche exercice du lot 10) reflète le décalage éventuel via buildCycleStartMessage.
@@ -140,7 +141,7 @@ Décision de Ruben : plus aucun son dans le chrono WOD (il utilise une autre app
 
 ### Bug hors lot noté pendant le lot C (2026-12-30)
 
-* Le bandeau « stockage plein » écrit « ne est PAS enregistré » (au lieu de « n'est pas ») quand une seule clé est en attente : storageProblemText, `'ne ' + (labels.length > 1 ? 'sont' : 'est')`. Visible aussi pour « tes filtres WOD » ; non corrigé (hors lot).
+* Le bandeau « stockage plein » écrit « ne est PAS enregistré » (au lieu de « n'est pas ») quand une seule clé est en attente : storageProblemText, `'ne ' + (labels.length > 1 ? 'sont' : 'est')`. Visible aussi pour « tes filtres WOD ». Corrigé en v239 (lot C, C-3) : « Stockage plein : enregistrement impossible sur ce téléphone pour … ».
 
 ## Réglages sans interface
 

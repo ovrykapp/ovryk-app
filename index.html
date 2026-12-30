@@ -6435,6 +6435,9 @@
     background: var(--glass-2); border: 1px solid var(--glass-border); color: var(--text-2);
   }
   .wod-res-puce.is-meilleur { background: var(--accent-fill); border-color: var(--accent-line); color: var(--accent-text); }
+  /* v239 : stockage plein, résultat affiché mais pas encore écrit sur le téléphone */
+  .wod-res-puce.is-non-enregistre { border-color: var(--accent-line); color: var(--accent-soft); }
+  .wod-resultats-alerte { font-weight: 600; }
   .wod-res-titre { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
   .wod-res-score { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; }
   .wod-res-note { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
@@ -6785,6 +6788,7 @@
           <h2 id="wod-resultats-titre">Mes résultats</h2>
           <button type="button" class="wod-regenerer" id="wod-resultats-fermer">Fermer</button>
         </div>
+        <p class="wod-form-erreur wod-resultats-alerte" id="wod-resultats-alerte" role="alert" hidden></p>
         <p class="wod-note" id="wod-resultats-compte"></p>
         <p class="wod-note" id="wod-resultats-vide" hidden>Aucun résultat enregistré. Sur une carte WOD, touche « Enregistrer mon résultat ».</p>
         <ul class="wod-resultats-liste" id="wod-resultats-liste"></ul>
@@ -7845,17 +7849,18 @@
      les doublons d'identifiant sont comptés dans ignores, ainsi que ceux au-delà du plafond (les plus récents
      sont gardés). Trié par date décroissante puis par heure de saisie. Ne lève jamais d'exception. */
   function normaliserWodResultats(valeur) {
-    if (!Array.isArray(valeur)) return { resultats: [], ignores: 0, valide: false };
-    var vus = Object.create(null), out = [], ignores = 0;
+    if (!Array.isArray(valeur)) return { resultats: [], ignores: 0, invalides: 0, auDela: 0, valide: false };
+    var vus = Object.create(null), out = [], invalides = 0, auDela = 0;
     valeur.forEach(function (r) {
       var n = normaliserWodResultat(r);
-      if (!n || vus[n.id]) { ignores++; return; }
+      if (!n || vus[n.id]) { invalides++; return; }
       vus[n.id] = true;
       out.push(n);
     });
     out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.creeLe - a.creeLe || (a.id < b.id ? -1 : 1); });
-    if (out.length > WOD_RESULTATS_MAX) { ignores += out.length - WOD_RESULTATS_MAX; out = out.slice(0, WOD_RESULTATS_MAX); }
-    return { resultats: out, ignores: ignores, valide: out.length > 0 };
+    if (out.length > WOD_RESULTATS_MAX) { auDela = out.length - WOD_RESULTATS_MAX; out = out.slice(0, WOD_RESULTATS_MAX); }
+    /* v239 : invalides (et doublons) et au-delà du plafond comptés à part ; ignores reste leur somme */
+    return { resultats: out, ignores: invalides + auDela, invalides: invalides, auDela: auDela, valide: out.length > 0 };
   }
   function wodResultatsBrut() {
     try {
@@ -7988,8 +7993,7 @@
     var keys = Object.keys(pendingWrites);
     if (keys.length) {
       var labels = keys.map(function (k) { return STORAGE_KEY_LABELS[k] || 'des données'; });
-      return 'Stockage plein : ' + labels.join(', ') + ' ne ' + (labels.length > 1 ? 'sont' : 'est') + ' PAS enregistré' + (labels.length > 1 ? 's' : '') +
-        ' sur ce téléphone. Tout reste affiché tant que l\'app est ouverte, mais serait perdu si elle se ferme. Exporte maintenant. ' +
+      return 'Stockage plein : enregistrement impossible sur ce téléphone pour ' + labels.join(', ') + '. Tout reste affiché tant que l\'app est ouverte, mais serait perdu si elle se ferme. Exporte maintenant. ' +
         'Les copies du jour (Réglages, Données) prennent probablement de la place : rien n\'est supprimé sans ton accord.';
     }
     if (storageBackupSkipped) {
@@ -23219,18 +23223,24 @@
     if (data.wodSettings !== undefined && !normaliserWodSettings(data.wodSettings).valide) delete data.wodSettings;
     /* lot C (v237) : résultats WOD du fichier. Enregistrements invalides retirés un à un (comptés), clé sans aucun
        enregistrement valide (ou pas un tableau) retirée : les résultats actuels restent. Jamais bloquant. */
-    var resultatsIgnores = 0;
+    var resultatsIgnores = 0, resultatsAuDela = 0, resultatsTousInvalides = false;
     if (data.wodResults !== undefined) {
       var rw = normaliserWodResultats(data.wodResults);
-      if (rw.valide) { data.wodResults = rw.resultats; resultatsIgnores = rw.ignores; }
-      else { resultatsIgnores = Array.isArray(data.wodResults) ? data.wodResults.length : -1; delete data.wodResults; }
+      if (rw.valide) { data.wodResults = rw.resultats; resultatsIgnores = rw.invalides; resultatsAuDela = rw.auDela; }
+      else {
+        resultatsIgnores = Array.isArray(data.wodResults) ? data.wodResults.length : -1;
+        resultatsTousInvalides = resultatsIgnores > 0;   /* v239 : aucun valide, les résultats actuels restent */
+        delete data.wodResults;
+      }
     }
     return {
       data: data,
       fileSummary: summarizeOvrykData(data),
       exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null,
       muscuStripped: stripped.counts,
-      wodResultsIgnores: resultatsIgnores
+      wodResultsIgnores: resultatsIgnores,
+      wodResultsAuDela: resultatsAuDela,
+      wodResultsTousInvalides: resultatsTousInvalides
     };
   }
 
@@ -23597,9 +23607,14 @@
         (infoWod.absents > 0 ? ' ' + infoWod.absents + (infoWod.absents > 1 ? ' ne sont pas' : ' n’est pas') + ' dans ' + restoreTargetLabel(st) + '.' : ''), true);
     }
     if (st.wodResultsIgnores > 0) {
-      note(st.wodResultsIgnores + (st.wodResultsIgnores > 1 ? ' résultats ignorés car invalides' : ' résultat ignoré car invalide') + '.', true);
+      note(st.wodResultsIgnores + (st.wodResultsIgnores > 1 ? ' résultats ignorés car invalides' : ' résultat ignoré car invalide') + '.' +
+        (st.wodResultsTousInvalides ? ' Tes résultats actuels restent.' : ''), true);
     } else if (st.wodResultsIgnores === -1) {
       note('Les résultats WOD de la sauvegarde sont illisibles : ignorés. Tes résultats actuels restent.', true);
+    }
+    if (st.wodResultsAuDela > 0) {
+      note(st.wodResultsAuDela + (st.wodResultsAuDela > 1 ? ' résultats au-delà du plafond de ' + WOD_RESULTATS_MAX + ' : ignorés' : ' résultat au-delà du plafond de ' + WOD_RESULTATS_MAX + ' : ignoré') +
+        ' (les plus anciens).', true);
     }
     var incomingInProgress = incoming.inProgressIds || [];
     if ((current.inProgressIds || []).some(function (id) { return incomingInProgress.indexOf(id) === -1; })) {
@@ -24597,7 +24612,9 @@
       fileName: sourceName,
       incomingSessions: checked.data.sessions,
       wodResultsIncoming: Array.isArray(checked.data.wodResults) ? checked.data.wodResults : null,   /* null : le fichier n'a pas de résultats valides, les actuels restent */
-      wodResultsIgnores: checked.wodResultsIgnores
+      wodResultsIgnores: checked.wodResultsIgnores,
+      wodResultsAuDela: checked.wodResultsAuDela,
+      wodResultsTousInvalides: checked.wodResultsTousInvalides
     });
     return null;
   }
@@ -25477,7 +25494,7 @@
     if (!wodForm) return;
     var m = wodForm.meta;
     var date = document.getElementById('wod-f-date').value;
-    if (!wodDateValide(date) || date > wodAujourdhui(1)) { formulaireErreurWod('Choisis une date valide, au plus tard aujourd’hui.'); return; }
+    if (!wodDateValide(date) || date > wodAujourdhui(0)) { formulaireErreurWod('Choisis une date valide, au plus tard aujourd’hui.'); return; }
     var sc = lireScoreFormulaireWod(m.format);
     if (sc.erreur) { formulaireErreurWod(sc.erreur); return; }
     var infos = lireWodResultatsInfos();
@@ -25495,9 +25512,14 @@
     if (!rec) { formulaireErreurWod('Ce résultat n’est pas valide : rien n’a été enregistré.'); return; }
     var liste = normaliserWodResultats(infos.resultats.concat([rec])).resultats;
     var ok = ecrireWodResultats(liste);
+    /* le formulaire est fermé dans tous les cas : un second appui ne peut pas créer de doublon */
     fermerFormulaireResultatWod();
-    ouvrirResultatsWod();
-    if (!ok) wodMessage('Stockage plein : ton résultat n’est pas encore enregistré sur ce téléphone. Exporte tes données.', true);
+    if (!ok) {
+      /* v239 : message dans le panneau lui-même (le bandeau de l'app et l'onglet sont sous le panneau plein écran) */
+      wodAlerteResultats = 'Stockage plein : ton résultat n’est PAS enregistré sur ce téléphone. Il est seulement affiché et serait perdu si l’app se ferme. Exporte tes données maintenant.';
+      wodMessage('Stockage plein : ton résultat n’est pas encore enregistré sur ce téléphone. Exporte tes données.', true);
+    }
+    ouvrirResultatsWod(!ok);
   }
 
   /* texte du score, jamais du HTML */
@@ -25536,7 +25558,31 @@
     var dt = new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
     return formatDayMonthFr(dt) + ' ' + dt.getFullYear();
   }
-  function afficherResultatsWod() {
+  /* v239 : alerte du panneau « Mes résultats ». Affichée tant que la liste n'est pas écrite sur le téléphone (écriture
+     en attente) ou juste après un échec ; jamais d'écriture ici. */
+  var wodAlerteResultats = null;
+  function wodResultatsEnAttente() { return Object.prototype.hasOwnProperty.call(pendingWrites, DB_KEYS.WOD_RESULTS); }
+  /* identifiants réellement écrits sur le téléphone (sans les écritures en attente). Lecture seule. */
+  function wodIdsEcrits() {
+    var ids = Object.create(null);
+    try { normaliserWodResultats(JSON.parse(localStorage.getItem(DB_KEYS.WOD_RESULTS))).resultats.forEach(function (r) { ids[r.id] = true; }); } catch (e) { /* aucun */ }
+    return ids;
+  }
+  function afficherAlerteResultatsWod(echec) {
+    var enAttente = wodResultatsEnAttente();
+    if (!enAttente && !echec) wodAlerteResultats = null;
+    var texte = enAttente || echec
+      ? (wodAlerteResultats || 'Stockage plein : tes derniers changements de résultats ne sont PAS enregistrés sur ce téléphone. Exporte tes données maintenant.')
+      : '';
+    var el = document.getElementById('wod-resultats-alerte');
+    el.textContent = texte;
+    el.hidden = !texte;
+    if (texte && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    return enAttente;
+  }
+  function afficherResultatsWod(echec) {
+    var enAttente = afficherAlerteResultatsWod(echec === true);
+    var ecrits = enAttente ? wodIdsEcrits() : null;
     var infos = lireWodResultatsInfos();
     var liste = infos.resultats;
     var ul = document.getElementById('wod-resultats-liste');
@@ -25551,6 +25597,7 @@
       puces.appendChild(wodEl('span', 'wod-res-puce', WOD_FORMATS[r.format] || r.format));
       puces.appendChild(wodEl('span', 'wod-res-puce', r.rx ? 'Rx' : 'Adapté'));
       if (meilleurs[r.id]) puces.appendChild(wodEl('span', 'wod-res-puce is-meilleur', 'Meilleur'));
+      if (ecrits && !ecrits[r.id]) puces.appendChild(wodEl('span', 'wod-res-puce is-non-enregistre', 'Non enregistré'));
       tete.appendChild(puces);
       li.appendChild(tete);
       li.appendChild(wodEl('p', 'wod-res-titre', r.titre));
@@ -25567,8 +25614,8 @@
     compte.hidden = liste.length === 0;
     compte.textContent = liste.length + (liste.length > 1 ? ' résultats' : ' résultat') + (liste.length >= WOD_RESULTATS_MAX ? '. Plafond atteint : supprime-en pour en ajouter.' : '');
   }
-  function ouvrirResultatsWod() {
-    afficherResultatsWod();
+  function ouvrirResultatsWod(echec) {
+    afficherResultatsWod(echec === true);
     var ecran = document.getElementById('wod-resultats');
     ecran.hidden = false;
     ecran.scrollTop = 0;
@@ -25578,8 +25625,12 @@
     var liste = lireWodResultats();
     var restant = liste.filter(function (r) { return r.id !== id; });
     if (restant.length === liste.length) return;
-    ecrireWodResultats(restant);
-    afficherResultatsWod();
+    var ok = ecrireWodResultats(restant);
+    if (!ok) {
+      wodAlerteResultats = 'Stockage plein : la suppression n’est PAS enregistrée sur ce téléphone. Le résultat reviendrait si l’app se ferme. Exporte tes données maintenant.';
+      wodMessage('Stockage plein : la suppression n’est pas encore enregistrée sur ce téléphone. Exporte tes données.', true);
+    }
+    afficherResultatsWod(!ok);
   }
 
   document.getElementById('wod-cartes').addEventListener('click', function (e) {
@@ -25921,7 +25972,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v238';
+  var APP_VERSION = 'v239';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

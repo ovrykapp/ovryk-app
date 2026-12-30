@@ -7,7 +7,8 @@ mutations_restore.py de lancer ce fichier sur une copie de index.html seule.
   R3 aller-retour : export avec résultats, puis restauration sur un autre appareil fabriqué
   R4 restauration d'un fichier sans la clé : les résultats actuels restent
   R5 fichier avec une clé invalide : import accepté, clé ignorée, résultats actuels gardés, note affichée
-  R6 fichier avec des enregistrements invalides : valides écrits, « N résultats ignorés car invalides » affiché
+  R6 fichier avec des enregistrements invalides : valides écrits, « N résultats ignorés car invalides » affiché ;
+     au-delà du plafond de 500 : « N résultats au-delà du plafond de 500 » compté à part
   R7 deux côtés avec des résultats : avertissement, confirmation explicite avec le nombre, annulation sans effet, remplacement
   R8 mêmes résultats des deux côtés : aucune confirmation supplémentaire
   R9 annulation de la restauration : les résultats d'avant reviennent (confirmation explicite aussi)
@@ -212,11 +213,12 @@ with sync_playwright() as p:
     ctx, page, errors = R.fresh(b, A)
     R.jset(page, CLE, X); avant = cle(page)
     for nom, mauvais, attendu in (('texte', 'abc', 'illisibles'), ('objet', {'a': 1}, 'illisibles'), ('liste vide', [], None),
-                                  ('liste de n’importe quoi', [1, None, 'x', {}], '4 résultats ignorés car invalides')):
+                                  ('liste de n’importe quoi', [1, None, 'x', {}], '4 résultats ignorés car invalides. Tes résultats actuels restent.'),
+                                  ('que des enregistrements invalides', [rec(61, v=2), rec(62, titre='')], '2 résultats ignorés car invalides. Tes résultats actuels restent.')):
         f5 = R.write_file(W, 'r5.json', env_avec(B, mauvais))
         ouvert = ouvrir(page, f5)
         ecran = texte_ecran(page)
-        ok_note = (attendu in ecran) if attendu else ('ignorés' not in ecran and 'illisibles' not in ecran)
+        ok_note = (attendu in ecran and 'plafond' not in ecran) if attendu else ('ignorés' not in ecran and 'illisibles' not in ecran)
         check(ouvert and ok_note and 'seront remplacés par' not in ecran, 'R5 clé invalide (%s) : écran ouvert, note correcte (%s)' % (nom, attendu))
         confirmer(page)
         check(cle(page) == avant, 'R5 clé invalide (%s) : import accepté, résultats actuels gardés' % nom)
@@ -240,8 +242,26 @@ with sync_playwright() as p:
     ctx.close()
     ctx, page, errors = R.fresh(b, A)
     ouvrir(page, R.write_file(W, 'r6b.json', env_avec(B, [rec(31), rec(32, rx='oui')])))
-    check('1 résultat ignoré car invalide' in texte_ecran(page), 'R6 singulier : « 1 résultat ignoré car invalide »')
+    ecran = texte_ecran(page)
+    check('1 résultat ignoré car invalide.' in ecran and 'Tes résultats actuels restent' not in ecran and 'plafond' not in ecran,
+          'R6 singulier : « 1 résultat ignoré car invalide », sans « restent » (il y a des valides) ni plafond')
     ctx.close()
+    # R6 plafond : invalides et au-delà de 500 comptés à part
+    def centaine(n, depart):
+        return [rec(depart + i, date='2026-%02d-%02d' % (1 + (i // 28) % 12, 1 + i % 28), creeLe=1767000000000 + depart + i) for i in range(n)]
+    for nom, liste_f, attendus, absents, n_ecrits in (
+            ('510 valides', centaine(510, 1000), ['10 résultats au-delà du plafond de 500 : ignorés'], ['car invalide'], 500),
+            ('501 valides', centaine(501, 2000), ['1 résultat au-delà du plafond de 500 : ignoré'], ['car invalide'], 500),
+            ('505 valides et 2 invalides', centaine(505, 3000) + [rec(3900, v=2), rec(3901, titre='')],
+             ['2 résultats ignorés car invalides.', '5 résultats au-delà du plafond de 500 : ignorés'], ['Tes résultats actuels restent'], 500)):
+        ctx, page, errors = R.fresh(b, A)
+        ouvert = ouvrir(page, R.write_file(W, 'r6p.json', env_avec(B, liste_f)))
+        ecran = texte_ecran(page)
+        check(ouvert and all(t in ecran for t in attendus) and not any(t in ecran for t in absents),
+              'R6 plafond (%s) : %s (%s)' % (nom, ' et '.join('« %s »' % t for t in attendus), [l for l in ecran.splitlines() if 'ignor' in l]))
+        confirmer(page)
+        check(len(json.loads(cle(page) or '[]')) == n_ecrits, 'R6 plafond (%s) : %d résultats écrits' % (nom, n_ecrits))
+        ctx.close()
 
     # R7 deux côtés avec des résultats
     ctx, page, errors = R.fresh(b, A)
