@@ -6277,7 +6277,7 @@
   .wod-vide p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
   .wod-vide .btn-primary { margin-top: 6px; }
   .wod-note { font-size: 13px; }
-  .wod-barre { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .wod-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; }
   .wod-compte { font-size: 13px; color: var(--text-2); }
   .wod-regenerer {
     min-height: 44px; padding: 0 18px; border-radius: var(--r-chip);
@@ -6320,7 +6320,7 @@
   .wod-point { width: 6px; height: 6px; border-radius: 3px; background: var(--glass-border); transition: width 0.2s; }
   .wod-point.is-actif { width: 18px; background: var(--accent); }
   .wod-actions { display: flex; gap: 10px; }
-  .wod-barre-boutons { display: flex; gap: 8px; flex: 0 0 auto; }
+  .wod-barre-boutons { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; margin-left: auto; }
   .wod-bouton-sec {
     min-height: 44px; padding: 0 14px; border-radius: var(--r-chip);
     background: var(--glass-2); border: 1px solid var(--glass-border); color: var(--text);
@@ -6392,6 +6392,53 @@
   .wod-chrono-boutons .btn-primary { min-height: 64px; font-size: 20px; }
   .wod-chrono-ligne { display: flex; gap: 10px; }
   .wod-chrono-ligne .wod-bouton-sec { flex: 1 1 0; min-height: 48px; }
+  /* lot C (v238) : résultats de WOD saisis à la main. Écrans plein écran (formulaire, liste) au-dessus du dock,
+     sous la confirmation (z-index 60). Variables seulement. */
+  .wod-resultat-btn { width: 100%; }
+  .wod-panneau {
+    position: fixed; inset: 0; z-index: 58; box-sizing: border-box; overflow-y: auto;
+    padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    background: var(--page-bg); color: var(--text);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .wod-panneau[hidden] { display: none; }
+  .wod-panneau-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .wod-panneau-tete h2 { margin: 0; font-size: 20px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .wod-panneau .form-row { margin-bottom: 0; }
+  .wod-panneau .form-input { min-width: 0; }
+  .wod-form-wod { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+  .wod-form-erreur { margin: 0; padding: 10px 12px; border-radius: var(--r-chip); font-size: 14px; line-height: 1.35;
+    background: var(--glass-2); border: 1px solid var(--accent-line); color: var(--accent-soft); }
+  .wod-form-erreur[hidden] { display: none; }
+  .wod-form-champs { display: flex; gap: 12px; }
+  .wod-form-champs > div { flex: 1 1 0; min-width: 0; }
+  .wod-bascule { display: flex; gap: 8px; }
+  .wod-bascule button {
+    flex: 1 1 0; min-height: 48px; padding: 0 10px; border-radius: var(--r-chip);
+    background: var(--glass-2); border: 1px solid var(--glass-border); color: var(--text);
+    font: 600 15px var(--font-ui); cursor: pointer;
+  }
+  .wod-bascule button[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-line); color: var(--accent-text); }
+  .wod-panneau .wod-bouton-sec[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-line); color: var(--accent-text); }
+  .wod-form-aide { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
+  .wod-resultats-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .wod-res {
+    box-sizing: border-box; padding: 14px; border-radius: var(--r-row);
+    background: var(--glass); border: 1px solid var(--glass-border);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .wod-res-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .wod-res-date { font-size: 13px; color: var(--text-2); }
+  .wod-res-puces { display: flex; gap: 6px; flex-wrap: wrap; }
+  .wod-res-puce {
+    padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--glass-2); border: 1px solid var(--glass-border); color: var(--text-2);
+  }
+  .wod-res-puce.is-meilleur { background: var(--accent-fill); border-color: var(--accent-line); color: var(--accent-text); }
+  .wod-res-titre { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+  .wod-res-score { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; }
+  .wod-res-note { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+  .wod-res .wod-bouton-sec { align-self: flex-start; min-height: 40px; }
 </style>
 </head>
 <body>
@@ -6673,11 +6720,13 @@
         <p>Importe le fichier catalogue-wod.json préparé sur ton ordinateur. Il reste sur ce téléphone, en dehors de tes sauvegardes : garde le fichier pour pouvoir le réimporter.</p>
         <p class="wod-note">Sur iPhone, importe depuis l’app installée sur l’écran d’accueil : Safari et l’app installée ont chacun leur stockage.</p>
         <button type="button" class="btn-primary" id="wod-importer-btn">Importer mes WODs</button>
+        <button type="button" class="wod-bouton-sec" id="wod-vide-resultats-btn" hidden>Mes résultats</button>
       </div>
       <div class="wod-liste" id="wod-liste" hidden>
         <div class="wod-barre">
           <span class="wod-compte" id="wod-compte"></span>
           <div class="wod-barre-boutons">
+            <button type="button" class="wod-bouton-sec" id="wod-resultats-btn">Résultats</button>
             <button type="button" class="wod-bouton-sec" id="wod-filtres-btn" aria-expanded="false" aria-controls="wod-filtres">Filtres</button>
             <button type="button" class="wod-regenerer" id="wod-regenerer-btn">Régénérer</button>
           </div>
@@ -6703,6 +6752,43 @@
         </div>
       </div>
       <input type="file" id="wod-import-input" accept="application/json,.json" hidden>
+
+      <!-- lot C (v238) : formulaire d'un résultat et liste « Mes résultats » (tout le texte en textContent) -->
+      <div class="wod-panneau" id="wod-formulaire" role="dialog" aria-modal="true" aria-labelledby="wod-formulaire-titre" hidden>
+        <div class="wod-panneau-tete">
+          <h2 id="wod-formulaire-titre">Mon résultat</h2>
+          <button type="button" class="wod-regenerer" id="wod-formulaire-fermer">Fermer</button>
+        </div>
+        <p class="wod-form-wod" id="wod-formulaire-wod"></p>
+        <p class="wod-form-erreur" id="wod-formulaire-erreur" role="alert" hidden></p>
+        <div class="form-row">
+          <label class="form-label" for="wod-f-date">Date</label>
+          <input type="date" class="form-input" id="wod-f-date">
+        </div>
+        <div id="wod-f-score"></div>
+        <div class="form-row">
+          <span class="form-label" id="wod-f-rx-label">Niveau</span>
+          <div class="wod-bascule" role="group" aria-labelledby="wod-f-rx-label">
+            <button type="button" id="wod-f-rx" aria-pressed="true">Rx</button>
+            <button type="button" id="wod-f-adapte" aria-pressed="false">Adapté</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="wod-f-note">Note (facultative)</label>
+          <input type="text" class="form-input" id="wod-f-note" maxlength="200" autocomplete="off" aria-describedby="wod-f-note-compte">
+          <p class="wod-form-aide" id="wod-f-note-compte">0 / 200</p>
+        </div>
+        <button type="button" class="btn-primary" id="wod-f-enregistrer">Enregistrer</button>
+      </div>
+      <div class="wod-panneau" id="wod-resultats" role="dialog" aria-modal="true" aria-labelledby="wod-resultats-titre" hidden>
+        <div class="wod-panneau-tete">
+          <h2 id="wod-resultats-titre">Mes résultats</h2>
+          <button type="button" class="wod-regenerer" id="wod-resultats-fermer">Fermer</button>
+        </div>
+        <p class="wod-note" id="wod-resultats-compte"></p>
+        <p class="wod-note" id="wod-resultats-vide" hidden>Aucun résultat enregistré. Sur une carte WOD, touche « Enregistrer mon résultat ».</p>
+        <ul class="wod-resultats-liste" id="wod-resultats-liste"></ul>
+      </div>
     </section>
 
     <section class="view" data-view="progression" id="view-progression">
@@ -25015,6 +25101,11 @@
       start.setAttribute('data-wod-id', w.id);
       carte.appendChild(start);
     } else carte.appendChild(wodEl('p', 'wod-chrono-indispo', 'Chrono indisponible pour ce WOD.'));
+    /* lot C (v238) : saisie du résultat à la main (ne lance rien, n'écrit rien tant qu'on n'enregistre pas) */
+    var resultat = wodEl('button', 'wod-bouton-sec wod-resultat-btn', 'Enregistrer mon résultat');
+    resultat.type = 'button';
+    resultat.setAttribute('data-wod-id', w.id);
+    carte.appendChild(resultat);
     return carte;
   }
   function majPointsWod() {
@@ -25044,6 +25135,7 @@
   }
   /* rendu de l'onglet : lecture seule */
   function renderWod() {
+    document.getElementById('wod-vide-resultats-btn').hidden = lireWodResultats().length === 0;   /* lot C : lecture seule */
     var lu = lireCatalogueWod();
     var vide = document.getElementById('wod-vide');
     var liste = document.getElementById('wod-liste');
@@ -25213,6 +25305,321 @@
     var b = e.target.closest ? e.target.closest('.wod-choix') : null;
     if (!b || b.disabled) return;
     basculerFiltreWod(b.getAttribute('data-champ'), b.getAttribute('data-valeur'));
+  });
+
+  /* ============================================================
+     RÉSULTATS DE WOD (lot C, v238) : saisie à la main, liste, suppression avec confirmation.
+     Les données sont décrites avant normaliserWodResultat (ovryk.wodResults). Rien n'est écrit à l'ouverture
+     d'un écran ; une seule clé est écrite à l'enregistrement et à la suppression. Aucun lien avec le chrono.
+  ============================================================ */
+  var wodForm = null;   /* { meta, rx, fini } pendant la saisie */
+
+  /* titre stocké : le nom d'un WOD nommé (validé à l'import, 40 caractères), sinon « For time 12 min » :
+     jamais un mouvement, une charge ou une quantité */
+  function titreResultatWod(w) {
+    var nom = typeof w.nom === 'string' ? w.nom.trim() : '';
+    if (nom && (w.categorie === 'nomme' || w.categorie === 'competition') && wodTexteSur(nom, 40, 1)) return nom;
+    var minutes = Math.max(1, Math.round(wodBib().estimer(w) / 60));
+    return (WOD_FORMATS[w.format] || 'WOD') + ' ' + minutes + ' min';
+  }
+  function metaResultatWod(w) {
+    var M = wodMoteur(), bib = wodBib();
+    if (!M || !bib) return null;
+    var est = Math.round(bib.estimer(w));
+    var cap = w.format === 'for_time' ? M.capSecondes(w) : null;
+    return {
+      titre: titreResultatWod(w), format: w.format, type: /^[a-z_]{1,20}$/.test(w.type) ? w.type : 'autre',
+      duree: Math.max(0, Math.min(21600, est)), cap: cap === null ? null : Math.max(1, Math.min(21600, Math.round(cap))),
+      empreinte: M.empreinte(w)
+    };
+  }
+  function wodAujourdhui(decalage) {
+    var d = new Date();
+    if (decalage) d.setDate(d.getDate() + decalage);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function nouvelIdResultatWod(existants) {
+    var id;
+    do { id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); } while (existants[id]);
+    return id;
+  }
+  function wodChampNombre(id, libelle, max, facultatif) {
+    var div = wodEl('div');
+    var lab = wodEl('label', 'form-label', libelle); lab.setAttribute('for', id);
+    var inp = wodEl('input', 'form-input');
+    inp.type = 'number'; inp.id = id; inp.min = '0'; inp.max = String(max); inp.step = '1';
+    inp.setAttribute('inputmode', 'numeric');
+    inp.placeholder = facultatif ? '' : '0';
+    div.appendChild(lab); div.appendChild(inp);
+    return div;
+  }
+  function wodBascule(ids, libelles, actif) {
+    var g = wodEl('div', 'wod-bascule');
+    g.setAttribute('role', 'group');
+    ids.forEach(function (id, i) {
+      var b = wodEl('button', null, libelles[i]);
+      b.type = 'button'; b.id = id; b.setAttribute('aria-pressed', i === actif ? 'true' : 'false');
+      g.appendChild(b);
+    });
+    return g;
+  }
+  /* champs du score selon le format */
+  function construireChampsScoreWod(format) {
+    var zone = document.getElementById('wod-f-score');
+    zone.textContent = '';
+    var ligne;
+    if (format === 'for_time') {
+      ligne = wodEl('div', 'wod-form-champs');
+      ligne.appendChild(wodChampNombre('wod-f-min', 'Minutes', 360, false));
+      ligne.appendChild(wodChampNombre('wod-f-sec', 'Secondes', 59, false));
+      zone.appendChild(ligne);
+      var cap = wodEl('div', 'form-row');
+      var b = wodEl('button', 'wod-bouton-sec', 'Time cap atteint');
+      b.type = 'button'; b.id = 'wod-f-cap'; b.setAttribute('aria-pressed', 'false'); b.style.width = '100%';
+      cap.appendChild(b);
+      zone.appendChild(cap);
+      var reps = wodChampNombre('wod-f-reps', 'Répétitions faites', 9999, false);
+      reps.id = 'wod-f-reps-zone'; reps.hidden = true; reps.className = 'form-row';
+      zone.appendChild(reps);
+    } else if (format === 'amrap') {
+      ligne = wodEl('div', 'wod-form-champs');
+      ligne.appendChild(wodChampNombre('wod-f-rounds', 'Rounds', 999, false));
+      ligne.appendChild(wodChampNombre('wod-f-reps', 'Répétitions en plus', 9999, false));
+      zone.appendChild(ligne);
+    } else {
+      var f = wodEl('div', 'form-row');
+      var l = wodEl('span', 'form-label', 'Terminé ?'); l.id = 'wod-f-fini-label';
+      f.appendChild(l);
+      var g = wodBascule(['wod-f-fini-oui', 'wod-f-fini-non'], ['Terminé', 'Non terminé'], 0);
+      g.setAttribute('aria-labelledby', 'wod-f-fini-label');
+      f.appendChild(g);
+      zone.appendChild(f);
+      var tot = wodChampNombre('wod-f-reps', 'Total de répétitions (facultatif)', 9999, true);
+      tot.className = 'form-row';
+      zone.appendChild(tot);
+    }
+  }
+  function formulaireErreurWod(texte) {
+    var el = document.getElementById('wod-formulaire-erreur');
+    el.hidden = !texte;
+    el.textContent = texte || '';
+    if (texte && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }
+  function basculerRxWod(rx) {
+    wodForm.rx = rx;
+    document.getElementById('wod-f-rx').setAttribute('aria-pressed', rx ? 'true' : 'false');
+    document.getElementById('wod-f-adapte').setAttribute('aria-pressed', rx ? 'false' : 'true');
+  }
+  function ouvrirFormulaireResultatWod(id) {
+    var lu = lireCatalogueWod();
+    if (lu.etat !== 'ok') return;
+    var w = lu.catalogue.wods.filter(function (x) { return x.id === id; })[0];
+    if (!w) return;
+    var meta = metaResultatWod(w);
+    if (!meta) { wodMessage('Enregistrement indisponible : le moteur du chrono n’est pas chargé. Recharge l’app avec une connexion.', true); return; }
+    wodForm = { meta: meta, rx: true, fini: true, cap: false };
+    document.getElementById('wod-formulaire-wod').textContent = meta.titre;
+    construireChampsScoreWod(meta.format);
+    var date = document.getElementById('wod-f-date');
+    date.value = wodAujourdhui(0); date.max = wodAujourdhui(0);
+    var note = document.getElementById('wod-f-note');
+    note.value = '';
+    document.getElementById('wod-f-note-compte').textContent = '0 / ' + WOD_NOTE_MAX;
+    basculerRxWod(true);
+    formulaireErreurWod(null);
+    document.getElementById('wod-formulaire').hidden = false;
+    document.getElementById('wod-formulaire').scrollTop = 0;
+    document.getElementById('wod-formulaire-fermer').focus();
+  }
+  function fermerFormulaireResultatWod() {
+    document.getElementById('wod-formulaire').hidden = true;
+    wodForm = null;
+  }
+  /* nombre saisi : entier décimal seulement ; '' = null ; hors plage ou autre texte = NaN */
+  function wodLireNombre(id, max) {
+    var el = document.getElementById(id);
+    var t = el ? String(el.value).trim() : '';
+    if (t === '') return null;
+    if (!/^\d{1,5}$/.test(t)) return NaN;
+    var n = Number(t);
+    return n <= max ? n : NaN;
+  }
+  /* score et message d'erreur ; { score } ou { erreur } */
+  function lireScoreFormulaireWod(format) {
+    if (format === 'for_time') {
+      if (wodForm.cap) {
+        var r = wodLireNombre('wod-f-reps', 9999);
+        if (r === null || r !== r) return { erreur: 'Indique les répétitions faites (0 si aucune), de 0 à 9999.' };
+        return { score: { cap: true, reps: r } };
+      }
+      var m = wodLireNombre('wod-f-min', 360), sec = wodLireNombre('wod-f-sec', 59);
+      if (m !== m) return { erreur: 'Les minutes doivent être un nombre entier de 0 à 360.' };
+      if (sec !== sec) return { erreur: 'Les secondes doivent être un nombre entier de 0 à 59.' };
+      var t = (m || 0) * 60 + (sec || 0);
+      if (t < 1 || t > 21600) return { erreur: 'Indique ton temps (de 0:01 à 6:00:00), ou touche « Time cap atteint ».' };
+      return { score: { t: t } };
+    }
+    if (format === 'amrap') {
+      var ro = wodLireNombre('wod-f-rounds', 999), re = wodLireNombre('wod-f-reps', 9999);
+      if (ro === null || ro !== ro) return { erreur: 'Indique les rounds complets (0 si aucun), de 0 à 999.' };
+      if (re !== re) return { erreur: 'Les répétitions en plus doivent être un nombre entier de 0 à 9999.' };
+      return { score: { rounds: ro, reps: re === null ? 0 : re } };
+    }
+    var rt = wodLireNombre('wod-f-reps', 9999);
+    if (rt !== rt) return { erreur: 'Le total de répétitions doit être un nombre entier de 0 à 9999.' };
+    return { score: { fini: wodForm.fini, reps: rt } };
+  }
+  /* note : texte court, sans retour à la ligne, chevrons ni tiret long (la correction automatique d'iOS les ajoute) */
+  function nettoyerNoteWod(t) {
+    return String(t).replace(/[\u2013\u2014]/g, '-').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/[<>]/g, '').trim().slice(0, WOD_NOTE_MAX).trim();
+  }
+  function enregistrerResultatWod() {
+    if (!wodForm) return;
+    var m = wodForm.meta;
+    var date = document.getElementById('wod-f-date').value;
+    if (!wodDateValide(date) || date > wodAujourdhui(1)) { formulaireErreurWod('Choisis une date valide, au plus tard aujourd’hui.'); return; }
+    var sc = lireScoreFormulaireWod(m.format);
+    if (sc.erreur) { formulaireErreurWod(sc.erreur); return; }
+    var infos = lireWodResultatsInfos();
+    if (infos.resultats.length >= WOD_RESULTATS_MAX) {
+      formulaireErreurWod('Tu as atteint ' + WOD_RESULTATS_MAX + ' résultats. Supprime-en dans « Mes résultats » pour en ajouter.');
+      return;
+    }
+    var existants = Object.create(null);
+    infos.resultats.forEach(function (r) { existants[r.id] = true; });
+    var rec = normaliserWodResultat({
+      v: 1, id: nouvelIdResultatWod(existants), date: date, creeLe: Date.now(), titre: m.titre, format: m.format, type: m.type,
+      duree: m.duree, cap: m.cap, empreinte: m.empreinte, rx: wodForm.rx, score: sc.score,
+      note: nettoyerNoteWod(document.getElementById('wod-f-note').value)
+    });
+    if (!rec) { formulaireErreurWod('Ce résultat n’est pas valide : rien n’a été enregistré.'); return; }
+    var liste = normaliserWodResultats(infos.resultats.concat([rec])).resultats;
+    var ok = ecrireWodResultats(liste);
+    fermerFormulaireResultatWod();
+    ouvrirResultatsWod();
+    if (!ok) wodMessage('Stockage plein : ton résultat n’est pas encore enregistré sur ce téléphone. Exporte tes données.', true);
+  }
+
+  /* texte du score, jamais du HTML */
+  function texteScoreWod(r) {
+    var sc = r.score;
+    if (r.format === 'for_time') {
+      if (sc.cap) return 'Time cap, ' + sc.reps + (sc.reps > 1 ? ' répétitions' : ' répétition');
+      var h = Math.floor(sc.t / 3600), mn = Math.floor((sc.t % 3600) / 60), se = sc.t % 60;
+      return (h ? h + ':' + pad2(mn) : mn) + ':' + pad2(se);
+    }
+    if (r.format === 'amrap') return sc.rounds + (sc.rounds > 1 ? ' rounds' : ' round') + ' + ' + sc.reps + ' rép.';
+    return (sc.fini ? 'Terminé' : 'Non terminé') + (sc.reps !== null ? ', ' + sc.reps + ' rép.' : '');
+  }
+  /* valeur comparable (plus grand = meilleur) pour un même WOD (même empreinte) et un même niveau */
+  function valeurScoreWod(r) {
+    var sc = r.score;
+    if (r.format === 'for_time') return sc.cap ? sc.reps : 100000 + (21600 - sc.t);
+    if (r.format === 'amrap') return sc.rounds * 10000 + sc.reps;
+    return (sc.fini ? 100000 : 0) + (sc.reps || 0);
+  }
+  /* identifiants des meilleurs résultats : un par (empreinte, niveau), seulement s'il y en a au moins deux ;
+     à égalité, le plus ancien garde la marque */
+  function idsMeilleursWod(liste) {
+    var groupes = Object.create(null);
+    liste.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.creeLe - b.creeLe; }).forEach(function (r) {
+      var k = r.empreinte + '|' + (r.rx ? 'rx' : 'adapte');
+      var g = groupes[k] || (groupes[k] = { n: 0, meilleur: null });
+      g.n++;
+      if (!g.meilleur || valeurScoreWod(r) > valeurScoreWod(g.meilleur)) g.meilleur = r;
+    });
+    var ids = Object.create(null);
+    Object.keys(groupes).forEach(function (k) { if (groupes[k].n >= 2) ids[groupes[k].meilleur.id] = true; });
+    return ids;
+  }
+  function dateTexteWod(d) {
+    var dt = new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+    return formatDayMonthFr(dt) + ' ' + dt.getFullYear();
+  }
+  function afficherResultatsWod() {
+    var infos = lireWodResultatsInfos();
+    var liste = infos.resultats;
+    var ul = document.getElementById('wod-resultats-liste');
+    ul.textContent = '';
+    var meilleurs = idsMeilleursWod(liste);
+    liste.forEach(function (r) {
+      var li = wodEl('li', 'wod-res');
+      li.setAttribute('data-resultat-id', r.id);
+      var tete = wodEl('div', 'wod-res-tete');
+      tete.appendChild(wodEl('span', 'wod-res-date', dateTexteWod(r.date)));
+      var puces = wodEl('span', 'wod-res-puces');
+      puces.appendChild(wodEl('span', 'wod-res-puce', WOD_FORMATS[r.format] || r.format));
+      puces.appendChild(wodEl('span', 'wod-res-puce', r.rx ? 'Rx' : 'Adapté'));
+      if (meilleurs[r.id]) puces.appendChild(wodEl('span', 'wod-res-puce is-meilleur', 'Meilleur'));
+      tete.appendChild(puces);
+      li.appendChild(tete);
+      li.appendChild(wodEl('p', 'wod-res-titre', r.titre));
+      li.appendChild(wodEl('p', 'wod-res-score', texteScoreWod(r)));
+      if (r.note) li.appendChild(wodEl('p', 'wod-res-note', r.note));
+      var sup = wodEl('button', 'wod-bouton-sec', 'Supprimer');
+      sup.type = 'button'; sup.setAttribute('data-resultat-id', r.id);
+      sup.setAttribute('aria-label', 'Supprimer le résultat du ' + dateTexteWod(r.date));
+      li.appendChild(sup);
+      ul.appendChild(li);
+    });
+    document.getElementById('wod-resultats-vide').hidden = liste.length > 0;
+    var compte = document.getElementById('wod-resultats-compte');
+    compte.hidden = liste.length === 0;
+    compte.textContent = liste.length + (liste.length > 1 ? ' résultats' : ' résultat') + (liste.length >= WOD_RESULTATS_MAX ? '. Plafond atteint : supprime-en pour en ajouter.' : '');
+  }
+  function ouvrirResultatsWod() {
+    afficherResultatsWod();
+    var ecran = document.getElementById('wod-resultats');
+    ecran.hidden = false;
+    ecran.scrollTop = 0;
+    document.getElementById('wod-resultats-fermer').focus();
+  }
+  function supprimerResultatWod(id) {
+    var liste = lireWodResultats();
+    var restant = liste.filter(function (r) { return r.id !== id; });
+    if (restant.length === liste.length) return;
+    ecrireWodResultats(restant);
+    afficherResultatsWod();
+  }
+
+  document.getElementById('wod-cartes').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.wod-resultat-btn') : null;
+    if (b) ouvrirFormulaireResultatWod(b.getAttribute('data-wod-id'));
+  });
+  document.getElementById('wod-resultats-btn').addEventListener('click', ouvrirResultatsWod);
+  document.getElementById('wod-vide-resultats-btn').addEventListener('click', ouvrirResultatsWod);
+  document.getElementById('wod-resultats-fermer').addEventListener('click', function () { document.getElementById('wod-resultats').hidden = true; });
+  document.getElementById('wod-formulaire-fermer').addEventListener('click', fermerFormulaireResultatWod);
+  document.getElementById('wod-f-rx').addEventListener('click', function () { if (wodForm) basculerRxWod(true); });
+  document.getElementById('wod-f-adapte').addEventListener('click', function () { if (wodForm) basculerRxWod(false); });
+  document.getElementById('wod-f-note').addEventListener('input', function () {
+    document.getElementById('wod-f-note-compte').textContent = this.value.length + ' / ' + WOD_NOTE_MAX;
+  });
+  document.getElementById('wod-f-score').addEventListener('click', function (e) {
+    if (!wodForm) return;
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    if (b.id === 'wod-f-cap') {
+      wodForm.cap = !wodForm.cap;
+      b.setAttribute('aria-pressed', wodForm.cap ? 'true' : 'false');
+      document.getElementById('wod-f-reps-zone').hidden = !wodForm.cap;
+      document.getElementById('wod-f-min').disabled = wodForm.cap;
+      document.getElementById('wod-f-sec').disabled = wodForm.cap;
+    } else if (b.id === 'wod-f-fini-oui' || b.id === 'wod-f-fini-non') {
+      wodForm.fini = b.id === 'wod-f-fini-oui';
+      document.getElementById('wod-f-fini-oui').setAttribute('aria-pressed', wodForm.fini ? 'true' : 'false');
+      document.getElementById('wod-f-fini-non').setAttribute('aria-pressed', wodForm.fini ? 'false' : 'true');
+    }
+  });
+  document.getElementById('wod-f-enregistrer').addEventListener('click', enregistrerResultatWod);
+  document.getElementById('wod-resultats-liste').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-resultat-id]') : null;
+    if (!b) return;
+    var id = b.getAttribute('data-resultat-id');
+    var r = lireWodResultats().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    showConfirmModal('Supprimer ce résultat (' + r.titre + ', ' + dateTexteWod(r.date) + ', ' + texteScoreWod(r) + ') ? Il ne pourra pas être récupéré, sauf depuis une sauvegarde.',
+      function () { supprimerResultatWod(id); }, null, 'Supprimer', 'Annuler');
   });
 
   /* ============================================================
@@ -25514,7 +25921,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v237';
+  var APP_VERSION = 'v238';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
