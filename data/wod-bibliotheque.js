@@ -364,8 +364,8 @@
     return lot;
   }
 
-  /* retrait du chrono (LOT-24, R-1, v241) : déplacées depuis data/wod-chrono.js (v240-stable), corps
-     inchangés octet pour octet. L'empreinte et le cap sont écrits dans chaque résultat WOD (ovryk.wodResults) :
+  /* retrait du chrono (LOT-24, R-1, v241) : déplacées depuis data/wod-chrono.js (v240-stable), même résultat
+     (seul appel changé : bib().estimer devenu estimer, la même fonction ; LOT-25, B1). L'empreinte et le cap sont écrits dans chaque résultat WOD (ovryk.wodResults) :
      ne jamais modifier ces deux fonctions, sinon les résultats déjà enregistrés ne se comparent plus
      (badge Meilleur). Contrôlé par dossier-lots/tests/test_wod_empreinte.js contre v240-stable. */
 

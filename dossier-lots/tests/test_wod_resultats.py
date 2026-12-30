@@ -7,7 +7,8 @@ OVRYK_URL (127.0.0.1:8765 par défaut).
   U4  validations : messages clairs, rien n'est écrit
   U5  Rx ou adapté ; note nettoyée (chevrons, tirets longs, retours à la ligne), aucun HTML interprété
   U6  liste : tri par date, meilleur résultat par empreinte et niveau
-  U7  suppression avec confirmation, clé retirée au dernier résultat
+  U7  suppression avec confirmation, clé retirée au dernier résultat (LOT-25 : bouton Supprimer visé par data-resultat-id,
+      Modifier est à côté)
   U8  plafond de 500 résultats : ajout refusé, rien n'est supprimé
   U9  stockage plein (enregistrement puis suppression) : alerte réellement visible dans le panneau, formulaire fermé,
       aucun doublon, résultat marqué « Non enregistré », libellé du bandeau « tes résultats WOD »
@@ -224,17 +225,17 @@ with sync_playwright() as p:
     # U7 suppression avec confirmation
     espion(page)
     page.click('#wod-resultats-btn'); page.wait_for_timeout(150)
-    page.click('#wod-resultats-liste .wod-res[data-resultat-id="rr0008"] button'); page.wait_for_timeout(200)
+    page.click('#wod-resultats-liste .wod-res[data-resultat-id="rr0008"] button[data-resultat-id]'); page.wait_for_timeout(200)
     msg = texte(page, '#confirm-modal-message')
     check('Supprimer ce résultat' in msg and '16:39' in msg and page.is_visible('#confirm-modal-overlay'), 'U7 confirmation : titre, date et score rappelés (%s)' % msg)
     page.click('#confirm-modal-cancel'); page.wait_for_timeout(150)
     check(len(liste(page)) == 8 and ecritures(page) == [], 'U7 Annuler : rien supprimé, rien écrit')
-    page.click('#wod-resultats-liste .wod-res[data-resultat-id="rr0008"] button'); page.wait_for_timeout(150)
+    page.click('#wod-resultats-liste .wod-res[data-resultat-id="rr0008"] button[data-resultat-id]'); page.wait_for_timeout(150)
     page.click('#confirm-modal-confirm'); page.wait_for_timeout(250)
     check(len(liste(page)) == 7 and all(r['id'] != 'rr0008' for r in liste(page)) and ecritures(page) == ['set:' + CLE], 'U7 Supprimer : résultat retiré, une seule clé écrite')
     for i in range(1, 8):
-        if page.is_visible('#wod-resultats-liste .wod-res button'):
-            page.click('#wod-resultats-liste .wod-res button'); page.wait_for_timeout(120); page.click('#confirm-modal-confirm'); page.wait_for_timeout(200)
+        if page.is_visible('#wod-resultats-liste .wod-res button[data-resultat-id]'):
+            page.click('#wod-resultats-liste .wod-res button[data-resultat-id]'); page.wait_for_timeout(120); page.click('#confirm-modal-confirm'); page.wait_for_timeout(200)
     check(cle(page) is None and page.is_visible('#wod-resultats-vide'), 'U7 dernier résultat supprimé : la clé est retirée, message « Aucun résultat »')
     fermer_liste(page)
 
