@@ -224,6 +224,8 @@
       if (w.type === 'echelle' && w.echelle === undefined) ko(ou + 'échelle absente');
       if ((w.format === 'amrap' && w.type === 'amrap' || w.format === 'emom') && w.minutes === undefined) ko(ou + 'durée absente');
       if (w.format === 'amrap' && w.type === 'horloge_max' && w.horloge === undefined) ko(ou + 'horloge absente');
+      /* retouches-3 (v240) : un for time « horloge » sans horloge affichait « NaN min » */
+      if (w.format === 'for_time' && w.type === 'horloge' && w.horloge === undefined) ko(ou + 'horloge absente');
       if (w.format === 'every_x' && w.type === 'intervalles' && (w.intervalle === undefined || w.rounds === undefined)) ko(ou + 'intervalle absent');
       if (!Array.isArray(w.creneaux) || w.creneaux.length === 0 || w.creneaux.length > LIMITES.creneaux) { ko(ou + 'créneaux'); return; }
       var mouvements = 0;
@@ -241,13 +243,21 @@
         if (UNITES.indexOf(c.unite) < 0 || (c.unite !== m.unite && c.unite !== 's')) ko(oc + 'unité');
         var q = c.quantite;
         if (q === 'echelle') { if (w.type !== 'echelle' || c.unite !== m.unite) ko(oc + 'échelle'); }
-        else if (q !== 'max' && !(UNITES.indexOf(c.unite) >= 0 && (c.unite === 'reps' ? entier(q, LIMITES.quantite.reps) : nombre(q, LIMITES.quantite[c.unite])))) ko(oc + 'quantité hors plage');
-        if (c.kg !== undefined && !nombre(c.kg, LIMITES.kg)) ko(oc + 'charge hors plage');
+        /* retouches-3 (v240) : toute quantité (reps, s, m, cal) est un entier ; une charge est un multiple de 0,5 kg */
+        else if (q !== 'max' && !(UNITES.indexOf(c.unite) >= 0 && entier(q, LIMITES.quantite[c.unite]))) ko(oc + 'quantité hors plage');
+        if (c.kg !== undefined && !(nombre(c.kg, LIMITES.kg) && Math.floor(c.kg * 2) === c.kg * 2)) ko(oc + 'charge hors plage');
         if (c.kg !== undefined && m.rx === undefined) ko(oc + 'charge sur un mouvement sans charge');
         if (c.station !== undefined && !entier(c.station, LIMITES.station)) ko(oc + 'station');
         if (w.format === 'emom' && c.station === undefined) ko(oc + 'station absente');
       });
       if (!mouvements) ko(ou + 'aucun mouvement');
+      /* retouches-3 (v240, décision de Ruben) : un EMOM est refusé seulement s'il a plus de stations que de minutes
+         (une station ne serait jamais faite) ; des minutes qui ne sont pas un multiple des stations restent permises */
+      if (w.format === 'emom' && w.minutes !== undefined) {
+        var stations = {};
+        w.creneaux.forEach(function (c) { if (estObjet(c) && c.repos === undefined && c.station !== undefined) stations[c.station] = true; });
+        if (Object.keys(stations).length > w.minutes) ko(ou + 'plus de stations que de minutes');
+      }
       if (!erreurs.length && estimer(w) > TEMPS.dureeMax) ko(ou + 'plus de 30 minutes');
     });
     return { ok: erreurs.length === 0, erreurs: erreurs };

@@ -33,6 +33,12 @@ function dossierAutorise() {
   return fs.realpathSync(path.join(os.homedir(), 'Desktop', 'WOD'));
 }
 function dansDossier(fichier, dossier) { return path.dirname(fichier) === dossier; }
+/* retouches-3 : un lien symbolique (même cassé) n'est jamais suivi, ni en lecture ni en écriture.
+   Un lien cassé faisait échouer realpathSync : le chemin du lien passait le contrôle du dossier,
+   et l'écriture aurait suivi le lien hors du dossier. */
+function estLien(p) {
+  try { return fs.lstatSync(path.resolve(p)).isSymbolicLink(); } catch (e) { return false; }
+}
 
 /* ---------- lecture des nombres et des charges ---------- */
 function nombre(s) { return parseFloat(String(s).replace(/,(?=\d{3}\b)/g, '').replace(',', '.')); }
@@ -573,6 +579,7 @@ if (require.main === module) {
   if (args.length !== 2) { console.error('Usage : node outils/construire-catalogue-wod.js <programme .txt> <catalogue .json>'); process.exit(2); }
   let dossier;
   try { dossier = dossierAutorise(); } catch (e) { console.error(e.message); process.exit(2); }
+  if (estLien(args[0]) || estLien(args[1])) { console.error('Refus : le programme et le catalogue ne peuvent pas être des liens symboliques.'); process.exit(3); }
   const entree = reel(args[0]), sortie = reel(args[1]);
   if (!dansDossier(entree, dossier)) { console.error('Refus : le programme doit être dans le dossier privé WOD.'); process.exit(3); }
   if (!dansDossier(sortie, dossier) || !/\.json$/i.test(sortie)) { console.error('Refus : le catalogue ne s’écrit que dans le dossier privé WOD, en .json.'); process.exit(3); }

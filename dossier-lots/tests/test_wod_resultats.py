@@ -251,8 +251,8 @@ with sync_playwright() as p:
 
     # U9 stockage plein
     ouvrir_form(page); remplir(page, {'#wod-f-min': 5, '#wod-f-sec': 1})
-    page.evaluate("""() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
-        if (k === 'ovryk.wodResults') { const e = new Error('plein'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); }; }""")
+    page.evaluate("""() => { window.__plein = true; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+        if (window.__plein && k === 'ovryk.wodResults') { const e = new Error('plein'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); }; }""")
     enregistrer(page)
     page.wait_for_timeout(300)
     check(cle(page) is None and 'Stockage plein' in texte(page, '#wod-message'), 'U9 écriture refusée : rien dans le stockage, message « Stockage plein » (%s)' % texte(page, '#wod-message'))
@@ -266,6 +266,17 @@ with sync_playwright() as p:
           'U9 formulaire fermé : un second appui ne peut pas créer de doublon (1 résultat affiché)')
     check(page.is_visible('#wod-resultats') and '5:01' in texte(page, '#wod-resultats-liste') and 'Non enregistré' in texte(page, '#wod-resultats-liste'),
           'U9 le résultat reste affiché, marqué « Non enregistré » (jamais présenté comme enregistré)')
+    # retouches-3 (v240) : réessai réussi en arrière-plan, « Mes résultats » toujours ouvert
+    page.evaluate("() => { window.__plein = false; document.dispatchEvent(new Event('visibilitychange')); }"); page.wait_for_timeout(300)
+    ecrit = json.loads(cle(page) or '[]')
+    check(len(ecrit) == 1 and ecrit[0]['score'] == {'t': 301}, 'U9 réessai réussi : le résultat est maintenant dans le stockage')
+    check(page.is_visible('#wod-resultats') and not page.is_visible('#wod-resultats-alerte') and 'Non enregistré' not in texte(page, '#wod-resultats-liste'),
+          'U9 réessai réussi : alerte et pastille « Non enregistré » retirées du panneau ouvert (« %s »)' % texte(page, '#wod-resultats-alerte')[:60])
+    check('Stockage plein' not in texte(page, '#wod-message') and not page.evaluate("() => !document.getElementById('storage-banner').hidden"),
+          'U9 réessai réussi : message de l’onglet et bandeau de l’app retirés (« %s »)' % texte(page, '#wod-message')[:60])
+    fermer_liste(page)
+    check('Stockage plein' not in texte(page, '#wod-message'), 'U9 réessai réussi : l’onglet ne parle plus de stockage plein après fermeture du panneau')
+    page.evaluate("(k) => localStorage.removeItem(k)", CLE)
     page.reload(); page.wait_for_timeout(400)
 
     # U9 suppression refusée (stockage plein)

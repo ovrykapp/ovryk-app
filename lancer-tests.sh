@@ -83,6 +83,9 @@ suite "WOD : validation de l'import" $PY $T/test_wod_validation.py
 suite "WOD : onglet et import" $PY $T/test_wod_onglet.py
 suite "WOD : filtres" $PY $T/test_wod_filtres.py
 suite "WOD : résultats" $PY $T/test_wod_resultats.py
+# retouches-3 (v240) : mutations de la validation du catalogue et de l'interface (catalogue illisible, stockage plein)
+suite "WOD : mutations de la validation" $PY $T/mutations_wod_validation.py
+suite "WOD : mutations de l'interface" $PY $T/mutations_wod_interface.py
 # lot 22 : moteur du chrono (phases, bips, reprise) et ses mutations ; catalogue privé en argument si fourni (comptes seulement)
 if [ -n "$WOD_JSON" ]; then suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js --catalogue "$WOD_JSON"
 else suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js; fi

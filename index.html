@@ -6724,6 +6724,7 @@
         <p class="wod-note">Sur iPhone, importe depuis l’app installée sur l’écran d’accueil : Safari et l’app installée ont chacun leur stockage.</p>
         <button type="button" class="btn-primary" id="wod-importer-btn">Importer mes WODs</button>
         <button type="button" class="wod-bouton-sec" id="wod-vide-resultats-btn" hidden>Mes résultats</button>
+        <button type="button" class="wod-bouton-sec" id="wod-supprimer-illisible-btn" hidden>Supprimer le catalogue illisible</button>
       </div>
       <div class="wod-liste" id="wod-liste" hidden>
         <div class="wod-barre">
@@ -8013,6 +8014,7 @@
       document.getElementById('storage-banner-text').textContent = text;
       document.getElementById('storage-banner-retry').hidden = !hasPendingWrites();
     }
+    majStockageResultatsWod();   /* retouches-3 (v240) : affichage seulement */
     if (hasPendingWrites() && !storageRetryTimer) {
       storageRetryTimer = setInterval(flushPendingWrites, 30000);
     } else if (!hasPendingWrites() && storageRetryTimer) {
@@ -25163,10 +25165,12 @@
       wodMessage('La bibliothèque WOD n’est pas chargée. Recharge l’app avec une connexion.', true);
       return;
     }
+    /* retouches-3 (v240) : bouton de suppression affiché seulement pour un catalogue illisible (lecture seule ici) */
+    document.getElementById('wod-supprimer-illisible-btn').hidden = lu.etat !== 'illisible';
     if (lu.etat !== 'ok') {
       liste.hidden = true; vide.hidden = false;
       wodEtat.lot = [];
-      if (lu.etat === 'illisible' && !wodEtat.message) wodMessage('Le catalogue enregistré sur ce téléphone est illisible. Réimporte ton fichier.', true);
+      if (lu.etat === 'illisible' && !wodEtat.message) wodMessage('Le catalogue enregistré sur ce téléphone est illisible. Réimporte ton fichier, ou supprime-le.', true);
       return;
     }
     vide.hidden = true; liste.hidden = false;
@@ -25299,6 +25303,22 @@
         wodEtat.lot = [];
         wodEtat.vus = {};
         wodMessage('Catalogue supprimé.', false);
+        renderWod();
+      }, null, 'Supprimer', 'Annuler');
+  });
+  /* retouches-3 (v240) : un catalogue illisible (abîmé, ou refusé par une validation plus stricte) se supprime
+     après confirmation ; seule la clé ovryk.wodCatalog est retirée, rien d'autre n'est touché. */
+  document.getElementById('wod-supprimer-illisible-btn').addEventListener('click', function () {
+    if (lireCatalogueWod().etat !== 'illisible') { renderWod(); return; }
+    showConfirmModal('Supprimer le catalogue illisible de ce téléphone ? Tes résultats WOD et ton fichier sur l’ordinateur ne sont pas touchés.',
+      function () {
+        if (lireCatalogueWod().etat !== 'illisible') { renderWod(); return; }
+        try { localStorage.removeItem(WOD_CATALOG_KEY); } catch (e) { /* rien à faire */ }
+        wodEtat.lot = [];
+        wodEtat.vus = {};
+        var reste = false;
+        try { reste = localStorage.getItem(WOD_CATALOG_KEY) !== null; } catch (e) { reste = true; }
+        wodMessage(reste ? 'Suppression impossible : le catalogue est toujours sur ce téléphone.' : 'Catalogue illisible supprimé.', reste);
         renderWod();
       }, null, 'Supprimer', 'Annuler');
   });
@@ -25579,6 +25599,17 @@
     el.hidden = !texte;
     if (texte && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
     return enAttente;
+  }
+  /* retouches-3 (v240) : appelée par storageStateChanged. Quand les résultats WOD ne sont plus en attente
+     (réessai réussi en arrière-plan, ou nouvelle écriture réussie), retire le message de stockage plein de
+     l'onglet et redessine « Mes résultats » s'il est ouvert (alerte et pastilles « Non enregistré »).
+     Affichage seulement : aucune écriture. Sans effet avant l'initialisation de l'onglet WOD. */
+  function majStockageResultatsWod() {
+    if (!wodEtat || wodResultatsEnAttente()) return;
+    if (wodEtat.message && /^Stockage plein : (ton résultat|la suppression)/.test(wodEtat.message.texte)) wodMessage(null);
+    var ecran = document.getElementById('wod-resultats');
+    var alerte = document.getElementById('wod-resultats-alerte');
+    if (ecran && !ecran.hidden && alerte && (!alerte.hidden || document.querySelector('#wod-resultats-liste .is-non-enregistre'))) afficherResultatsWod(false);
   }
   function afficherResultatsWod(echec) {
     var enAttente = afficherAlerteResultatsWod(echec === true);
@@ -25972,7 +26003,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v239';
+  var APP_VERSION = 'v240';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

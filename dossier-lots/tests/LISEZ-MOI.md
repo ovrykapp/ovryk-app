@@ -40,3 +40,8 @@ Un autre site peut être visé avec la variable OVRYK_URL (c'est ce que fait mut
 * test_restore_gardes.py : lecture tolérante d'un exercice de séance sans liste de séries (volume sain inchangé, Accueil sans erreur, 6 clés ovryk.* identiques octet pour octet).
 * test_restore_cloud.py : restauration depuis la sauvegarde en ligne, Supabase simulé par des routes Playwright (52 selon LOT-16). Attention : il se termine avec le code de sortie 0 même en cas d'échec (pas de sys.exit). Lire le total « N/52 » en dernière ligne, ne pas se fier au code de sortie.
 * Avant de modifier la restauration locale : relancer les 7 fichiers test_restore_*.py (le total de test_restore_cloud.py doit être 52/52), puis mutations_restore.py (environ 12 minutes, dossier de travail hors du dépôt) qui doit afficher 14/14 mutations détectées.
+
+## Module WOD : mutations (retouches-3, v240)
+
+* mutations_wod_validation.py : applique 7 mutations à une copie temporaire de data/wod-bibliotheque.js (règles retirées, et règles rendues trop strictes : charges entières, minutes multiples des stations, autant de stations que de minutes) et lance test_wod_validation.py sur cette copie (variable OVRYK_WOD_BIB). Témoin sans mutation vert ; attendu « 8 / 8 ».
+* mutations_wod_interface.py : 7 mutations d'une copie de index.html (avec data/, port libre) pour le bouton « Supprimer le catalogue illisible » (test_wod_onglet.py) et l'alerte de stockage plein des résultats après un réessai réussi (U9 de test_wod_resultats.py). Témoins verts ; attendu « 9 / 9 », environ 6 minutes. Les deux scripts tournent dans lancer-tests.sh.

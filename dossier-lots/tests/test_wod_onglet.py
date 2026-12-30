@@ -206,6 +206,33 @@ with sync_playwright() as p:
         page.click('#confirm-modal-confirm'); page.wait_for_timeout(250)
         check(cle(page) is None, 'catalogue d’un WOD supprimé')
 
+        # ---- retouches-3 (v240) : catalogue illisible, bouton de suppression ----
+        check(not page.is_visible('#wod-supprimer-illisible-btn'), 'catalogue absent : pas de bouton « Supprimer le catalogue illisible »')
+        trop_strict = {'version': 1, 'wods': [dict(BASE['wods'][0], type='horloge')]}   # for time horloge sans horloge, refusé depuis v240
+        for nom, brut in (('abîmé', '{"version":1,"wods":['), ('refusé par la validation v240', json.dumps(trop_strict))):
+            page.evaluate("([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('ovryk.wodResults', 'temoin-intouche'); }", [CLE, brut])
+            page.reload(); page.wait_for_timeout(400)
+            avant = R.ls(page)
+            wod_tab(page)
+            check(R.ls(page) == avant, 'catalogue %s : ouvrir l’onglet n’écrit rien' % nom)
+            check(page.is_visible('#wod-supprimer-illisible-btn') and page.is_visible('#wod-importer-btn') and 'illisible' in message(page),
+                  'catalogue %s : bouton « Supprimer le catalogue illisible » et message (%s)' % (nom, message(page)))
+            page.click('#wod-supprimer-illisible-btn'); page.wait_for_timeout(200)
+            msg = page.inner_text('#confirm-modal-message') if page.is_visible('#confirm-modal-overlay') else ''
+            check('Supprimer le catalogue illisible de ce téléphone ?' in msg and R.ls(page) == avant, 'catalogue %s : confirmation, rien écrit avant (%s)' % (nom, msg[:60]))
+            page.click('#confirm-modal-cancel'); page.wait_for_timeout(150)
+            check(R.ls(page) == avant and page.is_visible('#wod-supprimer-illisible-btn'), 'catalogue %s : Annuler ne change rien' % nom)
+            page.click('#wod-supprimer-illisible-btn'); page.wait_for_timeout(150); page.click('#confirm-modal-confirm'); page.wait_for_timeout(250)
+            apres = R.ls(page); attendu = {k: v for k, v in avant.items() if k != CLE}
+            check(apres == attendu and CLE in avant, 'catalogue %s : Supprimer retire seulement ovryk.wodCatalog (%d clés gardées à l’identique, résultats WOD compris)' % (nom, len(attendu)))
+            check(not page.is_visible('#wod-supprimer-illisible-btn') and page.is_visible('#wod-vide') and 'Catalogue illisible supprimé.' in message(page),
+                  'catalogue %s : bouton masqué, écran vide, « Catalogue illisible supprimé. »' % nom)
+        page.evaluate("() => localStorage.removeItem('ovryk.wodResults')"); page.reload(); page.wait_for_timeout(400); wod_tab(page)
+        importer(page, str(FIX))
+        check(cle(page) is not None and not page.is_visible('#wod-supprimer-illisible-btn'), 'catalogue valide : pas de bouton « Supprimer le catalogue illisible »')
+        page.click('#wod-supprimer-btn'); page.wait_for_timeout(150); page.click('#confirm-modal-confirm'); page.wait_for_timeout(250)
+        check(cle(page) is None, 'catalogue valide supprimé par le bouton habituel')
+
         # ---- réinitialisation : la clé est effacée ----
         importer(page, str(FIX))
         check(cle(page) is not None, 'catalogue réimporté avant la réinitialisation')

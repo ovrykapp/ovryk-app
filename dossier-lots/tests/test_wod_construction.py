@@ -125,6 +125,31 @@ try:
     check(code == 3 and not os.path.exists(os.path.join(tmp, 'y.json')), 'lecture refusée hors du dossier autorisé')
     code, out = lancer(prog, os.path.join(tmp, 'z.json'), RACINE)
     check(code == 2 and not os.path.exists(os.path.join(tmp, 'z.json')), 'dossier de test refusé s’il n’est pas sous le dossier temporaire')
+
+    # retouches-3 : liens symboliques jamais suivis (cible hors du dossier autorisé, dans un autre dossier temporaire)
+    dehors = tempfile.mkdtemp(prefix='ovryk-wod-dehors-')
+    try:
+        cible = os.path.join(dehors, 'cible.json')
+        lien = os.path.join(tmp, 'lien-casse.json')
+        os.symlink(cible, lien)
+        code, out = lancer(prog, lien, tmp)
+        check(code == 3 and not os.path.exists(cible), 'sortie en lien symbolique cassé : refus (code %d), rien écrit hors du dossier' % code)
+        cible2 = os.path.join(dehors, 'existant.json')
+        open(cible2, 'w').write('{}')
+        lien2 = os.path.join(tmp, 'lien-valide.json')
+        os.symlink(cible2, lien2)
+        code, out = lancer(prog, lien2, tmp)
+        check(code == 3 and open(cible2).read() == '{}', 'sortie en lien symbolique vers un fichier existant : refus, fichier intact')
+        lien3 = os.path.join(tmp, 'lien-programme.txt')
+        os.symlink(prog, lien3)
+        sortie3 = os.path.join(tmp, 'catalogue-lien.json')
+        code, out = lancer(lien3, sortie3, tmp)
+        check(code == 3 and not os.path.exists(sortie3), 'programme en lien symbolique : refus, rien écrit')
+        sortie4 = os.path.join(tmp, 'catalogue-temoin.json')
+        code, out = lancer(prog, sortie4, tmp)
+        check(code == 0 and os.path.exists(sortie4), 'témoin : fichiers ordinaires toujours acceptés (code %d)' % code)
+    finally:
+        shutil.rmtree(dehors, ignore_errors=True)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
