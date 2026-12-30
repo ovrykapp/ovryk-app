@@ -86,6 +86,9 @@ suite "WOD : résultats" $PY $T/test_wod_resultats.py
 # retouches-3 (v240) : mutations de la validation du catalogue et de l'interface (catalogue illisible, stockage plein)
 suite "WOD : mutations de la validation" $PY $T/mutations_wod_validation.py
 suite "WOD : mutations de l'interface" $PY $T/mutations_wod_interface.py
+# LOT-24 : empreinte et cap des résultats WOD identiques à v240-stable ; catalogue privé en argument si fourni (comptes seulement)
+if [ -n "$WOD_JSON" ]; then suite "WOD : empreinte et cap (v240)" node $T/test_wod_empreinte.js --catalogue "$WOD_JSON"
+else suite "WOD : empreinte et cap (v240)" node $T/test_wod_empreinte.js; fi
 # lot 22 : moteur du chrono (phases, bips, reprise) et ses mutations ; catalogue privé en argument si fourni (comptes seulement)
 if [ -n "$WOD_JSON" ]; then suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js --catalogue "$WOD_JSON"
 else suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js; fi

@@ -201,8 +201,8 @@ with sync_playwright() as p:
     # U6 liste : tri et meilleur résultat par empreinte et niveau
     poser(page, ['w0001', 'w0003'])
     page.evaluate("(k) => localStorage.removeItem(k)", CLE)
-    e_a = json.loads(page.evaluate("(w) => JSON.stringify(window.OVRYK_WOD_CHRONO.empreinte(w))", PAR_ID['w0001']))
-    e_b = json.loads(page.evaluate("(w) => JSON.stringify(window.OVRYK_WOD_CHRONO.empreinte(w))", PAR_ID['w0003']))
+    e_a = json.loads(page.evaluate("(w) => JSON.stringify(window.OVRYK_WOD_BIBLIOTHEQUE.empreinte(w))", PAR_ID['w0001']))
+    e_b = json.loads(page.evaluate("(w) => JSON.stringify(window.OVRYK_WOD_BIBLIOTHEQUE.empreinte(w))", PAR_ID['w0003']))
     def rec(i, e, rx, score, date, fmt='for_time'):
         return {'v': 1, 'id': 'rr%04d' % i, 'date': date, 'creeLe': 1767000000000 + i, 'titre': 'For time 12 min', 'format': fmt, 'type': 'rounds', 'duree': 720,
                 'cap': 900, 'empreinte': e, 'rx': rx, 'score': score, 'note': ''}

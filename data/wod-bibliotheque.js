@@ -364,6 +364,30 @@
     return lot;
   }
 
+  /* retrait du chrono (LOT-24, R-1, v241) : déplacées depuis data/wod-chrono.js (v240-stable), corps
+     inchangés octet pour octet. L'empreinte et le cap sont écrits dans chaque résultat WOD (ovryk.wodResults) :
+     ne jamais modifier ces deux fonctions, sinon les résultats déjà enregistrés ne se comparent plus
+     (badge Meilleur). Contrôlé par dossier-lots/tests/test_wod_empreinte.js contre v240-stable. */
+
+  /* empreinte FNV-1a 32 bits de la structure du WOD (JSON.stringify de l'objet du catalogue) */
+  function empreinte(w) {
+    var s = JSON.stringify(w), h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+
+  /* cap en secondes d'un for time : cap écrit, sinon horloge, sinon la règle de la carte
+     (estimation + 25 %, arrondie aux 5 minutes, au moins 5 minutes) */
+  function capSecondes(w) {
+    if (w.horloge) return w.horloge;
+    if (w.cap) return w.cap;
+    var e = estimer(w);
+    return Math.max(300, Math.ceil(e * 1.25 / 300) * 300);
+  }
+
   racine.OVRYK_WOD_BIBLIOTHEQUE = {
     version: 1,
     materiel: MATERIEL, familles: FAMILLES, modalites: MODALITES, parties: PARTIES,
@@ -371,6 +395,8 @@
     temps: TEMPS, limites: LIMITES, mouvements: MOUVEMENTS,
     parNom: function (nom) { return Object.prototype.hasOwnProperty.call(PAR_NOM, nom) ? PAR_NOM[nom] : null; },
     estimer: estimer,
+    empreinte: empreinte,
+    capSecondes: capSecondes,
     reposEntreRounds: reposEntreRounds,
     reposFinal: reposFinal,
     valider: valider,

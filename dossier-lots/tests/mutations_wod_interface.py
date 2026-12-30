@@ -26,7 +26,7 @@ MUTATIONS = [
      "showConfirmModal('Supprimer le catalogue illisible de ce téléphone ? Tes résultats WOD et ton fichier sur l’ordinateur ne sont pas touchés.',\n      function () {",
      "(function (f) { f(); })(\n      function () {"),
     ('B5 rafraîchissement retiré de storageStateChanged', 'resultats',
-     "majStockageResultatsWod();   /* retouches-3 (v240) : affichage seulement */", ''),
+     "try { majStockageResultatsWod(); } catch (e) { /* affichage seulement : rien à faire */ }", ''),
     ('B5 message de l’onglet jamais retiré', 'resultats',
      "/.test(wodEtat.message.texte)) wodMessage(null);", "/.test(wodEtat.message.texte)) void 0;"),
     ('B5 panneau jamais redessiné', 'resultats',

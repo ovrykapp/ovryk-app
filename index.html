@@ -8014,13 +8014,15 @@
       document.getElementById('storage-banner-text').textContent = text;
       document.getElementById('storage-banner-retry').hidden = !hasPendingWrites();
     }
-    majStockageResultatsWod();   /* retouches-3 (v240) : affichage seulement */
     if (hasPendingWrites() && !storageRetryTimer) {
       storageRetryTimer = setInterval(flushPendingWrites, 30000);
     } else if (!hasPendingWrites() && storageRetryTimer) {
       clearInterval(storageRetryTimer);
       storageRetryTimer = null;
     }
+    /* retouches-3 (v240) : affichage seulement. LOT-24 (v241, point M2) : en dernier et protégé, une erreur
+       de l'onglet WOD ne peut plus empêcher le minuteur de réessai */
+    try { majStockageResultatsWod(); } catch (e) { /* affichage seulement : rien à faire */ }
   }
 
   document.addEventListener('visibilitychange', function () {
@@ -25359,15 +25361,17 @@
     var minutes = Math.max(1, Math.round(wodBib().estimer(w) / 60));
     return (WOD_FORMATS[w.format] || 'WOD') + ' ' + minutes + ' min';
   }
+  /* retrait du chrono (LOT-24, R-1, v241) : empreinte et cap lus dans la bibliothèque (fonctions déplacées
+     depuis data/wod-chrono.js, corps inchangés) */
   function metaResultatWod(w) {
-    var M = wodMoteur(), bib = wodBib();
-    if (!M || !bib) return null;
+    var bib = wodBib();
+    if (!bib || typeof bib.empreinte !== 'function' || typeof bib.capSecondes !== 'function') return null;
     var est = Math.round(bib.estimer(w));
-    var cap = w.format === 'for_time' ? M.capSecondes(w) : null;
+    var cap = w.format === 'for_time' ? bib.capSecondes(w) : null;
     return {
       titre: titreResultatWod(w), format: w.format, type: /^[a-z_]{1,20}$/.test(w.type) ? w.type : 'autre',
       duree: Math.max(0, Math.min(21600, est)), cap: cap === null ? null : Math.max(1, Math.min(21600, Math.round(cap))),
-      empreinte: M.empreinte(w)
+      empreinte: bib.empreinte(w)
     };
   }
   function wodAujourdhui(decalage) {
@@ -25453,7 +25457,7 @@
     var w = lu.catalogue.wods.filter(function (x) { return x.id === id; })[0];
     if (!w) return;
     var meta = metaResultatWod(w);
-    if (!meta) { wodMessage('Enregistrement indisponible : le moteur du chrono n’est pas chargé. Recharge l’app avec une connexion.', true); return; }
+    if (!meta) { wodMessage('Enregistrement indisponible : la bibliothèque WOD n’est pas chargée. Recharge l’app avec une connexion.', true); return; }
     wodForm = { meta: meta, rx: true, fini: true, cap: false };
     document.getElementById('wod-formulaire-wod').textContent = meta.titre;
     construireChampsScoreWod(meta.format);
@@ -26003,7 +26007,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v240';
+  var APP_VERSION = 'v241';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
