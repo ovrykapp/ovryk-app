@@ -1,5 +1,7 @@
 # LOT 22. Module WOD, lot B : chrono à phases
 
+**Retiré en v242 (LOT-24, 2026-12-30, décision de Ruben : le chrono se fait dans une autre application).** Ce document décrit un code qui n'existe plus dans l'app : data/wod-chrono.js, l'écran du chrono, le bouton Start, la reprise et ovryk.wodRun. Seules empreinte et capSecondes restent, déplacées dans data/wod-bibliotheque.js, corps inchangés (les résultats WOD les utilisent). Point de retour pour rétablir le chrono : tag v240-stable.
+
 Statut (2026-12-29) : plan approuvé par Ruben, branche locale wod-b depuis main (v229), aucun push. Livraisons B-1 (v230, moteur et tests) et B-2 (v231, écrans) faites en local, auditées par Opus (SÛR POUR PUSH, aucun critique) ; correctif v232 fait en local ; aucun push avant le go de Ruben. Lot à risque (minuteur et clé temporaire). Le lot 21 (A2, Modifier) vient après celui-ci (décision de Ruben).
 
 ## Décisions et ajouts de Ruben (2026-12-29)
