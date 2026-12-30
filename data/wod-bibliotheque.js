@@ -145,7 +145,7 @@
     return q * PAR_NOM[c.mouvement].sec + TEMPS.transitionCreneau;
   }
 
-  /* lot 22, correctif v232 (décisions de Ruben, 2026-12-29), partagé par l'estimation et le chrono :
+  /* lot 22, correctif v232 (décisions de Ruben, 2026-12-29), utilisé par l'estimation (et par le chrono intégré, retiré en v242) :
      - EMOM : repos entre deux rounds = le repos du WOD, sinon la somme de ses créneaux de repos ; jamais
        après le dernier round ;
      - every X « fenêtres » : les créneaux de repos qui terminent un round ne sont pas faits après le dernier. */

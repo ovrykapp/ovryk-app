@@ -13,7 +13,7 @@ OVRYK_URL (127.0.0.1:8765 par défaut).
       aucun doublon, résultat marqué « Non enregistré », libellé du bandeau « tes résultats WOD »
   U10 écran vide : « Mes résultats » accessible seulement s'il y a des résultats
   U11 390 et 375 px : aucun débordement (titre de 80 caractères, note de 200)
-  U12 le chrono est inchangé : Start fonctionne toujours et n'écrit aucun résultat
+  U12 chrono intégré retiré (LOT-24, v242) : la carte n'a qu'un bouton, Enregistrer mon résultat ; aucun écran chrono
 Usage : python3 test_wod_resultats.py   (serveur local lancé)"""
 import json, os, re, sys
 from pathlib import Path
@@ -331,12 +331,14 @@ with sync_playwright() as p:
             page.click('#wod-formulaire-fermer'); page.wait_for_timeout(100)
     page.set_viewport_size({'width': 390, 'height': 844})
 
-    # U12 le chrono est inchangé : Start fonctionne et n'écrit aucun résultat
+    # U12 chrono intégré retiré (LOT-24, v242) : un seul bouton par carte, Enregistrer mon résultat
     R.jset(page, CLE, [rec(1, e_a, True, {'t': 700}, '2026-11-01')]); avant_res = cle(page)
     poser(page, ['w0004'])
-    page.click('#wod-cartes .wod-start'); page.wait_for_timeout(300)
-    check(page.is_visible('#wod-chrono') and cle(page) == avant_res, 'U12 Start lance le chrono, les résultats ne bougent pas')
-    page.click('#wod-chrono-quitter'); page.wait_for_timeout(200); page.click('#confirm-modal-confirm'); page.wait_for_timeout(200)
+    boutons = page.evaluate("() => [...document.querySelectorAll('#wod-cartes .wod-carte')].map(c => [...c.querySelectorAll('button')].map(b => b.textContent))")
+    check(boutons and all(x == ['Enregistrer mon résultat'] for x in boutons), 'U12 chaque carte n’a que le bouton Enregistrer mon résultat (%s)' % boutons[:1])
+    check(page.evaluate("() => !document.querySelector('.wod-start, #wod-chrono, .wod-chrono-indispo') && typeof window.OVRYK_WOD_CHRONO === 'undefined'"),
+          'U12 aucun bouton Start, aucun écran chrono, aucun moteur chargé')
+    check(cle(page) == avant_res, 'U12 les résultats ne bougent pas')
     check(not errors, 'U12 aucune erreur JavaScript (%s)' % errors[:2])
     ctx.close()
     b.close()

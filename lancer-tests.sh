@@ -89,11 +89,8 @@ suite "WOD : mutations de l'interface" $PY $T/mutations_wod_interface.py
 # LOT-24 : empreinte et cap des résultats WOD identiques à v240-stable ; catalogue privé en argument si fourni (comptes seulement)
 if [ -n "$WOD_JSON" ]; then suite "WOD : empreinte et cap (v240)" node $T/test_wod_empreinte.js --catalogue "$WOD_JSON"
 else suite "WOD : empreinte et cap (v240)" node $T/test_wod_empreinte.js; fi
-# lot 22 : moteur du chrono (phases, bips, reprise) et ses mutations ; catalogue privé en argument si fourni (comptes seulement)
-if [ -n "$WOD_JSON" ]; then suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js --catalogue "$WOD_JSON"
-else suite "WOD : moteur du chrono" node $T/test_wod_chrono_moteur.js; fi
-suite "WOD : mutations du chrono" $PY $T/test_wod_chrono_mutations.py
-suite "WOD : écran du chrono" $PY $T/test_wod_chrono_ecran.py
+# LOT-24 (v242) : chrono intégré retiré (point de retour v240-stable) ; rien n'en reste, empreinte et cap inchangés
+suite "WOD : sans chrono" $PY $T/test_wod_sans_chrono.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi
