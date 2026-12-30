@@ -76,6 +76,8 @@ suite "cycles C37 à C50 contre main" $PY $T/test_cycles_c37_c50.py index.html "
 suite "estimation du 1RM" $PY $T/test_estimation_1rm.py index.html
 suite "calibrage du 1RM" $PY $T/test_calibrage_1rm.py index.html
 suite "contrôle des 1RM" $PY $T/test_controle_1rm.py index.html
+# LOT-25, L-1 : recopie du 1RM validé quand une écriture échoue (constat 2 du second audit des cycles)
+suite "recopie du 1RM en échec" $PY $T/test_recopie_1rm.py index.html
 
 # module WOD (lot 20) : outil de construction et validation de l'import, sur données fictives
 suite "WOD : construction" $PY $T/test_wod_construction.py
@@ -92,6 +94,8 @@ else suite "WOD : empreinte et cap (v240)" node $T/test_wod_empreinte.js; fi
 # LOT-24 (v242) : chrono intégré retiré (point de retour v240-stable) ; rien n'en reste, empreinte et cap inchangés
 suite "WOD : sans chrono" $PY $T/test_wod_sans_chrono.py
 suite "WOD : mutations sans chrono" $PY $T/mutations_wod_sans_chrono.py
+# LOT-25, L-1 : les contrôles ajoutés en L-1 savent échouer (témoins, robustesse, mutations)
+suite "LOT-25 : mutations de L-1" $PY $T/mutations_lot25_l1.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi

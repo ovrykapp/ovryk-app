@@ -52,3 +52,14 @@ Un autre site peut être visé avec la variable OVRYK_URL (c'est ce que fait mut
 
 * mutations_wod_validation.py : applique 7 mutations à une copie temporaire de data/wod-bibliotheque.js (règles retirées, et règles rendues trop strictes : charges entières, minutes multiples des stations, autant de stations que de minutes) et lance test_wod_validation.py sur cette copie (variable OVRYK_WOD_BIB). Témoin sans mutation vert ; attendu « 8 / 8 ».
 * mutations_wod_interface.py : 7 mutations d'une copie de index.html (avec data/, port libre) pour le bouton « Supprimer le catalogue illisible » (test_wod_onglet.py) et l'alerte de stockage plein des résultats après un réessai réussi (U9 de test_wod_resultats.py). Témoins verts ; attendu « 9 / 9 », environ 6 minutes. Les deux scripts tournent dans lancer-tests.sh.
+
+## LOT-25, L-1 : contrôles ajoutés
+
+* test_recopie_1rm.py <index.html> (copie de test avec accès aux fonctions internes, serveur inutile) : recopie du 1RM validé quand une écriture échoue (W1 à W4).
+* test_wod_sans_chrono.py S10 : une autre clé que les résultats (filtres WOD) refusée par un stockage plein, le minuteur de réessai démarre.
+* test_wod_empreinte.js : 6 estimations v232 en valeur absolue ; message clair si le tag v240-stable manque (git fetch --tags).
+* test_wod_construction.py : une quantité non entière fait écarter ce seul WOD. OVRYK_WOD_OUTIL=<copie de l'outil> pour les mutations.
+* test_wod_onglet.py : suppression du catalogue illisible avec filtres WOD et séance en cours présents.
+* test_cycles_seance.py : ECHEC au lieu d'un plantage si la fenêtre du choix du test s'ouvre ; OVRYK_URL réglable.
+* mutations_lot25_l1.py : 6 témoins, tag absent, 1 robustesse, 8 mutations (environ 10 minutes). Dernière ligne « 16 / 16 ».
+

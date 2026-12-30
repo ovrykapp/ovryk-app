@@ -44,6 +44,8 @@ try {
   vm.runInContext(gitShow('data/wod-chrono.js'), ctx);
   REF = { B: vm.runInContext('OVRYK_WOD_BIBLIOTHEQUE', ctx), C: vm.runInContext('OVRYK_WOD_CHRONO', ctx) };
 } catch (e) { REF = null; }
+/* LOT-25, L-1 (remarque R3 de l'audit du LOT-24) : sans le tag local, message clair au lieu d'un échec obscur */
+if (!REF) console.log('ECHEC : tag ' + REF_TAG + ' absent de ce dépôt local (lancer : git fetch --tags). Ne jamais supprimer ce tag : il sert de référence à ce test.');
 check(REF && REF.C && typeof REF.C.empreinte === 'function', 'code de ' + REF_TAG + ' chargé (git show)');
 
 /* ---------- WODs fictifs (inventés pour le test) ---------- */
@@ -101,6 +103,23 @@ W.forEach(function (w) {
   check(B.capSecondes(w) === ATTENDU_CAP[w.id], 'cap figé de ' + w.id + ' (obtenu ' + B.capSecondes(w) + ', attendu ' + ATTENDU_CAP[w.id] + ')');
 });
 check(Object.keys(vusCap).length === Object.keys(ATTENDU_CAP).length, 'un cap figé par for time fictif');
+
+/* LOT-25, L-1 (mineur M2 de l'audit du LOT-24) : règles d'estimation du correctif v232 en valeur absolue (reprises de
+   test_wod_chrono_moteur.js, retiré en v242) : un créneau de repos d'EMOM devient un repos entre les rounds, jamais
+   après le dernier ; le repos du WOD prime ; every X fenêtres, repos après le dernier round retiré */
+const R232 = [
+  ['EMOM 4 rounds, créneau de repos de 60 s : 15 min', wod({ format: 'emom', type: 'stations_max', minutes: 12, rounds: 4, creneaux: [mv('Jumping jack', 60, 's', { station: 0 }), mv('Mountain climber', 60, 's', { station: 1 }), mv('Corde à sauter', 60, 's', { station: 2 }), { repos: 60 }] }), 12 * 60 + 3 * 60],
+  ['EMOM d’un seul round, créneau de repos jamais fait : 6 min', wod({ format: 'emom', type: 'stations', minutes: 6, creneaux: [mv('Burpee', 8, 'reps', { station: 0 }), mv('Sit-up', 12, 'reps', { station: 1 }), { repos: 90 }] }), 360],
+  ['EMOM, repos du WOD prioritaire sur le créneau de repos : 4:30', wod({ format: 'emom', type: 'stations_max', minutes: 4, rounds: 2, repos: 30, creneaux: [mv('Burpee', 60, 's', { station: 0 }), mv('Sit-up', 60, 's', { station: 1 }), { repos: 120 }] }), 4 * 60 + 30],
+  ['fenêtres 3 rounds finissant par un repos : 5:15', wod({ format: 'every_x', type: 'fenetres', rounds: 3, creneaux: [mv('Burpee', 15, 's'), { repos: 45 }, mv('Air squat', 15, 's'), { repos: 45 }] }), 3 * 120 - 45],
+  ['fenêtres d’un seul round, repos finaux retirés : 5:00', wod({ format: 'every_x', type: 'fenetres', creneaux: [mv('Course', 120, 's'), { repos: 60 }, mv('Rameur', 120, 's'), { repos: 30 }, { repos: 30 }] }), 300],
+  ['fenêtres sans repos final : 16 min', wod({ format: 'every_x', type: 'fenetres', rounds: 2, repos: 120, creneaux: [mv('Course', 180, 's'), { repos: 60 }, mv('Rameur', 180, 's')] }), 960]
+];
+check(B.valider({ version: 1, wods: R232.map(function (x) { return x[1]; }) }).ok, 'règles v232 : WODs fictifs valides');
+R232.forEach(function (x) {
+  const e = B.estimer(x[1]);
+  check(e === x[2], 'règle v232 : ' + x[0] + ' (obtenu ' + e + ' s, attendu ' + x[2] + ' s)');
+});
 
 /* 2. et 3. comparaison directe avec v240-stable */
 function comparer(liste, etiquette) {

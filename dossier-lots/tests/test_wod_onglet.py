@@ -209,10 +209,19 @@ with sync_playwright() as p:
         # ---- retouches-3 (v240) : catalogue illisible, bouton de suppression ----
         check(not page.is_visible('#wod-supprimer-illisible-btn'), 'catalogue absent : pas de bouton « Supprimer le catalogue illisible »')
         trop_strict = {'version': 1, 'wods': [dict(BASE['wods'][0], type='horloge')]}   # for time horloge sans horloge, refusé depuis v240
+        # LOT-25, L-1 (mineur M3 de retouches-3) : filtres WOD non par défaut et séance en cours présents, pour prouver
+        # que la suppression du catalogue illisible ne touche ni l'un ni l'autre
+        FILTRES = json.dumps({'v': 1, 'equipment': ['barre'], 'formats': ['amrap'], 'durations': ['moins10', '10a15'],
+                              'modalities': ['gymnastics'], 'bodyParts': ['haut']})
+        def en_cours(etat): return any(s.get('status') == 'in_progress' for s in json.loads(etat.get('ovryk.sessions') or '[]'))
+        if not en_cours(R.ls(page)):
+            page.click('.nav-btn[data-target="seance"]'); page.wait_for_timeout(250)
+            page.click('#seance-start-empty-btn'); page.wait_for_timeout(400)
         for nom, brut in (('abîmé', '{"version":1,"wods":['), ('refusé par la validation v240', json.dumps(trop_strict))):
-            page.evaluate("([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('ovryk.wodResults', 'temoin-intouche'); }", [CLE, brut])
+            page.evaluate("([k, v, f]) => { localStorage.setItem(k, v); localStorage.setItem('ovryk.wodResults', 'temoin-intouche'); localStorage.setItem('ovryk.wodSettings', f); }", [CLE, brut, FILTRES])
             page.reload(); page.wait_for_timeout(400)
             avant = R.ls(page)
+            check(avant.get('ovryk.wodSettings') == FILTRES and en_cours(avant), 'catalogue %s : témoins présents (filtres WOD non par défaut, séance en cours)' % nom)
             wod_tab(page)
             check(R.ls(page) == avant, 'catalogue %s : ouvrir l’onglet n’écrit rien' % nom)
             check(page.is_visible('#wod-supprimer-illisible-btn') and page.is_visible('#wod-importer-btn') and 'illisible' in message(page),
@@ -225,6 +234,8 @@ with sync_playwright() as p:
             page.click('#wod-supprimer-illisible-btn'); page.wait_for_timeout(150); page.click('#confirm-modal-confirm'); page.wait_for_timeout(250)
             apres = R.ls(page); attendu = {k: v for k, v in avant.items() if k != CLE}
             check(apres == attendu and CLE in avant, 'catalogue %s : Supprimer retire seulement ovryk.wodCatalog (%d clés gardées à l’identique, résultats WOD compris)' % (nom, len(attendu)))
+            check(apres.get('ovryk.wodSettings') == FILTRES and apres.get('ovryk.sessions') == avant.get('ovryk.sessions'),
+                  'catalogue %s : filtres WOD et séance en cours inchangés octet pour octet' % nom)
             check(not page.is_visible('#wod-supprimer-illisible-btn') and page.is_visible('#wod-vide') and 'Catalogue illisible supprimé.' in message(page),
                   'catalogue %s : bouton masqué, écran vide, « Catalogue illisible supprimé. »' % nom)
         page.evaluate("() => localStorage.removeItem('ovryk.wodResults')"); page.reload(); page.wait_for_timeout(400); wod_tab(page)
