@@ -87,6 +87,11 @@ suite "WOD : filtres" $PY $T/test_wod_filtres.py
 suite "WOD : résultats" $PY $T/test_wod_resultats.py
 # LOT-25, L-2 (v243) : modifier un résultat, lecture tolérante de sig, ligne « modifiés » à la restauration, texte B3
 suite "WOD : modifier un résultat" $PY $T/test_wod_modifier.py "$OUT"
+# LOT-25, L-3 (v244) : signature sig, regroupement « Par date / Par WOD », badge par groupe, R1 à R3 de l'audit de L-2 ;
+# badges comparés à v243-stable (git show), aussi sur le catalogue privé s'il est fourni (comptes seulement)
+if [ -n "$WOD_JSON" ]; then suite "WOD : signature" node $T/test_wod_signature.js --catalogue "$WOD_JSON"
+else suite "WOD : signature" node $T/test_wod_signature.js; fi
+suite "WOD : groupes et signature" env OVRYK_WOD_CATALOGUE="$WOD_JSON" $PY $T/test_wod_groupes.py "$OUT"
 # retouches-3 (v240) : mutations de la validation du catalogue et de l'interface (catalogue illisible, stockage plein)
 suite "WOD : mutations de la validation" $PY $T/mutations_wod_validation.py
 suite "WOD : mutations de l'interface" $PY $T/mutations_wod_interface.py
@@ -99,6 +104,7 @@ suite "WOD : mutations sans chrono" $PY $T/mutations_wod_sans_chrono.py
 # LOT-25, L-1 : les contrôles ajoutés en L-1 savent échouer (témoins, robustesse, mutations)
 suite "LOT-25 : mutations de L-1" $PY $T/mutations_lot25_l1.py
 suite "LOT-25 : mutations de L-2" $PY $T/mutations_lot25_l2.py
+suite "LOT-25 : mutations de L-3" $PY $T/mutations_lot25_l3.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi
