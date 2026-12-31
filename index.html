@@ -6349,6 +6349,14 @@
   /* lot C (v238) : résultats de WOD saisis à la main. Écrans plein écran (formulaire, liste) au-dessus du dock,
      sous la confirmation (z-index 60). Variables seulement. */
   .wod-resultat-btn { width: 100%; }
+  /* LOT-26 (v245) : lancement d'un WOD (aucun chrono, aucun son) ; orange = action principale */
+  .wod-carte-actions { display: flex; flex-direction: column; gap: 8px; }
+  .wod-carte-actions .wod-bouton-sec { width: 100%; min-height: 44px; }
+  .wod-carte-actions .wod-lancer-btn { background: var(--accent-fill); border-color: var(--accent-line); color: var(--accent-text); }
+  .wod-lance-etat {
+    align-self: flex-start; padding: 4px 10px; border-radius: var(--r-chip); font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+    text-transform: uppercase; background: var(--accent-fill); border: 1px solid var(--accent-line); color: var(--accent-text);
+  }
   .wod-panneau {
     position: fixed; inset: 0; z-index: 58; box-sizing: border-box; overflow-y: auto;
     padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
@@ -24856,6 +24864,8 @@
     /* clé du chrono retiré en v242 (LOT-24) : plus jamais lue ni écrite ; un ancien chrono resté sur le
        téléphone n'est effacé qu'ici, à la réinitialisation (jamais à l'ouverture) */
     localStorage.removeItem('ovryk.wodRun');
+    /* LOT-26 (v245) : lancement WOD en cours (clé temporaire hors DB_KEYS, jamais sauvegardée) */
+    localStorage.removeItem('ovryk.wodLance');
     /* push, lot 2 : abonnement et jeton d'appareil (clé à part). Oubli
        côté serveur : jeton seul, envoyé au redémarrage (ovryk.pushRevoke). */
     try {
@@ -25078,12 +25088,45 @@
     temps.appendChild(wodEl('strong', null, t.estimation));
     temps.appendChild(wodEl('span', null, t.cap));
     carte.appendChild(temps);
-    /* lot C (v238) : saisie du résultat à la main (ne lance rien, n'écrit rien tant qu'on n'enregistre pas) */
-    var resultat = wodEl('button', 'wod-bouton-sec wod-resultat-btn', 'Enregistrer mon résultat');
-    resultat.type = 'button';
-    resultat.setAttribute('data-wod-id', w.id);
-    carte.appendChild(resultat);
+    /* lot C (v238) : saisie du résultat à la main (n'écrit rien tant qu'on n'enregistre pas).
+       LOT-26 (v245) : « Enregistrer mon résultat » n'apparaît qu'une fois le WOD lancé (zone d'actions, lecture seule) */
+    var zone = wodEl('div', 'wod-carte-actions');
+    remplirActionsCarteWod(zone, w, lireLancementWod());
+    carte.appendChild(zone);
     return carte;
+  }
+  /* LOT-26 (v245) : actions d'une carte. Non lancé : « Lancer ». Lancé (même signature) : « Lancé », « Enregistrer mon
+     résultat » et « Annuler le lancement ». Lecture seule : rien n'est écrit. */
+  function remplirActionsCarteWod(zone, w, lance) {
+    zone.textContent = '';
+    var bouton = function (classe, texte) {
+      var b = wodEl('button', 'wod-bouton-sec ' + classe, texte);
+      b.type = 'button';
+      b.setAttribute('data-wod-id', w.id);
+      zone.appendChild(b);
+    };
+    if (wodEstLance(w, lance)) {
+      zone.appendChild(wodEl('span', 'wod-lance-etat', 'Lancé'));
+      bouton('wod-resultat-btn', 'Enregistrer mon résultat');
+      bouton('wod-annuler-lancement-btn', 'Annuler le lancement');
+    } else {
+      bouton('wod-lancer-btn', 'Lancer');
+    }
+  }
+  /* LOT-26 : redessine les actions des cartes affichées (sans retirer le lot ni ramener le carrousel au début) ;
+     focus : identifiant du WOD dont le premier bouton reçoit le focus. Lecture seule. */
+  function majLancementCartesWod(focus) {
+    var lance = lireLancementWod(), parId = Object.create(null);
+    (wodEtat && wodEtat.lot ? wodEtat.lot : []).forEach(function (w) { parId[w.id] = w; });
+    var cartes = document.querySelectorAll('#wod-cartes .wod-carte');
+    for (var i = 0; i < cartes.length; i++) {
+      var w = parId[cartes[i].getAttribute('data-wod-id')], zone = cartes[i].querySelector('.wod-carte-actions');
+      if (w && zone) remplirActionsCarteWod(zone, w, lance);
+    }
+    if (focus) {
+      var b = document.querySelector('#wod-cartes .wod-carte[data-wod-id="' + focus + '"] .wod-carte-actions button');
+      if (b) b.focus();
+    }
   }
   function majPointsWod() {
     var cartes = document.getElementById('wod-cartes');
@@ -25332,6 +25375,76 @@
          ou si elle ne se calcule pas : jamais de sig null */
       sig: signatureWod(w)
     };
+  }
+  /* LOT-26 (v245) : lancement d'un WOD, sans chrono ni son. Clé temporaire HORS DB_KEYS : jamais exportée, jamais
+     envoyée en ligne, jamais restaurée ; effacée par la réinitialisation seulement (wipeAppDataAndReload). Contenu
+     minimal { v: 1, sig, le } : la signature du WOD (jamais son identifiant, renuméroté à chaque import) et l'heure du
+     lancement. Un seul WOD lancé à la fois, sans expiration. Catalogue absent, illisible ou WOD disparu : aucune carte
+     n'est « Lancé » et la clé reste telle quelle. */
+  var WOD_LANCE_KEY = 'ovryk.wodLance';
+  var WOD_LANCE_CLES = ['v', 'sig', 'le'];
+  /* { sig, le } lu et validé strictement, ou null (absente, abîmée, valeur hostile). Jamais d'exception, jamais
+     d'écriture : une clé abîmée n'est ni réparée ni effacée à la lecture. */
+  function lireLancementWod() {
+    try {
+      var brut = localStorage.getItem(WOD_LANCE_KEY);
+      if (typeof brut !== 'string' || brut.length > 200) return null;
+      var o = JSON.parse(brut);
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+      var cles = Object.keys(o);
+      if (cles.length !== WOD_LANCE_CLES.length || !cles.every(function (k) { return WOD_LANCE_CLES.indexOf(k) >= 0; })) return null;
+      if (o.v !== 1 || typeof o.sig !== 'string' || !/^[0-9a-f]{8}$/.test(o.sig)) return null;
+      if (!wodEntier(o.le, 1577836800000, 4102444800000)) return null;   /* de 2020 à 2100, entier */
+      return { sig: o.sig, le: o.le };
+    } catch (e) { return null; }
+  }
+  /* lance le WOD de signature sig (null : efface le lancement). false si le téléphone refuse l'écriture (stockage
+     plein) : rien n'est mis en attente ni réessayé, la carte relit la clé et n'affiche donc pas « Lancé » à tort. */
+  function ecrireLancementWod(sig) {
+    try {
+      if (sig === null) localStorage.removeItem(WOD_LANCE_KEY);
+      else localStorage.setItem(WOD_LANCE_KEY, JSON.stringify({ v: 1, sig: sig, le: Date.now() }));
+      return true;
+    } catch (e) { return false; }
+  }
+  /* le WOD w est-il le WOD lancé ? (même signature ; deux WODs de même signature sont lancés ensemble) */
+  function wodEstLance(w, lance) {
+    if (!lance) return false;
+    var s = signatureWod(w);
+    return !!s && s === lance.sig;
+  }
+  function wodCatalogueParId(id) {
+    var lu = lireCatalogueWod();
+    if (lu.etat !== 'ok') return null;
+    return lu.catalogue.wods.filter(function (x) { return x.id === id; })[0] || null;
+  }
+  var WOD_MSG_LANCE = /^(Stockage plein : le WOD n’est pas lancé|Le lancement n’a pas pu être annulé)/;
+  function effacerMessageLancementWod() { if (wodEtat && wodEtat.message && WOD_MSG_LANCE.test(wodEtat.message.texte)) wodMessage(null); }
+  /* « Lancer » : un seul WOD lancé à la fois ; en remplacer un autre demande une confirmation */
+  function lancerWod(id) {
+    var w = wodCatalogueParId(id);
+    if (!w) { majLancementCartesWod(); return; }
+    var sig = signatureWod(w);
+    if (!sig) { wodMessage('Lancement indisponible : la bibliothèque WOD n’est pas chargée. Recharge l’app avec une connexion.', true); return; }
+    var lance = lireLancementWod();
+    if (lance && lance.sig === sig) { majLancementCartesWod(id); return; }
+    var faire = function () {
+      if (!ecrireLancementWod(sig)) {
+        wodMessage('Stockage plein : le WOD n’est pas lancé, rien n’a été enregistré sur ce téléphone. Libère de la place ou exporte tes données, puis réessaie.', true);
+      } else effacerMessageLancementWod();
+      majLancementCartesWod(id);
+    };
+    if (lance) showConfirmModal('Remplacer le WOD lancé par celui-ci ?', faire, null, 'Remplacer', 'Annuler');
+    else faire();
+  }
+  /* « Annuler le lancement » : efface la clé (seulement si cette carte est bien le WOD lancé) */
+  function annulerLancementWod(id) {
+    var w = wodCatalogueParId(id);
+    if (w && wodEstLance(w, lireLancementWod())) {
+      if (!ecrireLancementWod(null)) wodMessage('Le lancement n’a pas pu être annulé sur ce téléphone. Réessaie.', true);
+      else effacerMessageLancementWod();
+    }
+    majLancementCartesWod(id);
   }
   /* signature du WOD (8 caractères hexadécimaux) ou undefined. Lecture seule, jamais d'exception. */
   function signatureWod(w) {
@@ -25599,6 +25712,13 @@
       wodAlerteResultats = 'Stockage plein : ton résultat n’est PAS enregistré sur ce téléphone. Il est seulement affiché et serait perdu si l’app se ferme. Exporte tes données maintenant.';
       wodMessage('Stockage plein : ton résultat n’est pas encore enregistré sur ce téléphone. Exporte tes données.', true);
     }
+    /* LOT-26 (v245) : le lancement n'est effacé que si le résultat est réellement écrit (stockage plein : il reste,
+       le résultat reste enregistrable depuis la carte) */
+    if (ok) {
+      var lance = lireLancementWod();
+      if (lance && m.sig && lance.sig === m.sig) ecrireLancementWod(null);
+    }
+    majLancementCartesWod();
     ouvrirResultatsWod(!ok);
   }
 
@@ -25826,8 +25946,17 @@
   }
 
   document.getElementById('wod-cartes').addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('.wod-resultat-btn') : null;
-    if (b) ouvrirFormulaireResultatWod(b.getAttribute('data-wod-id'));
+    if (!e.target.closest) return;
+    /* LOT-26 (v245) : Lancer, Annuler le lancement ; Enregistrer seulement pour le WOD lancé */
+    var l = e.target.closest('.wod-lancer-btn');
+    if (l) { lancerWod(l.getAttribute('data-wod-id')); return; }
+    var a = e.target.closest('.wod-annuler-lancement-btn');
+    if (a) { annulerLancementWod(a.getAttribute('data-wod-id')); return; }
+    var b = e.target.closest('.wod-resultat-btn');
+    if (!b) return;
+    var w = wodCatalogueParId(b.getAttribute('data-wod-id'));
+    if (w && wodEstLance(w, lireLancementWod())) ouvrirFormulaireResultatWod(b.getAttribute('data-wod-id'));
+    else majLancementCartesWod();
   });
   document.getElementById('wod-resultats-btn').addEventListener('click', ouvrirResultatsWod);
   document.getElementById('wod-vide-resultats-btn').addEventListener('click', ouvrirResultatsWod);
@@ -25893,7 +26022,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v244';
+  var APP_VERSION = 'v245';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

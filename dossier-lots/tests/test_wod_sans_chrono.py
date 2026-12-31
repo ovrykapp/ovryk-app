@@ -93,6 +93,7 @@ def poser(page, ids):
 VUE = """() => { const v = document.getElementById('view-wod').cloneNode(true);
   v.querySelectorAll('.wod-start, .wod-chrono-indispo, .wod-start-refus').forEach(e => e.remove());
   v.querySelectorAll('#wod-resultats-vue').forEach(e => e.remove());   /* LOT-25, L-3 (v244) : bascule de « Mes résultats », panneau caché */
+  v.querySelectorAll('.wod-carte-actions, .wod-carte > .wod-resultat-btn').forEach(e => e.remove());   /* LOT-26 (v245) : actions de la carte (Lancer) nouvelles, contrôlées par test_wod_lance.py */
   const cartes = [...v.querySelectorAll('.wod-carte')].map(c => [c.getAttribute('data-wod-id'),
     [...c.children].map(x => x.tagName + '.' + x.className + ':' + x.textContent)]);
   return { cartes: cartes, texte: v.textContent.replace(/\\s+/g, ' ').trim() }; }"""
@@ -128,10 +129,10 @@ try:
             if a != r: diff.append(wid)
             nb_ref_start += ref.eval_on_selector_all('#wod-cartes .wod-start, #wod-cartes .wod-chrono-indispo', 'e => e.length')
             bt = page.eval_on_selector_all('#wod-cartes .wod-carte button', 'e => e.map(x => x.textContent)')
-            boutons_ok = boutons_ok and bt == ['Enregistrer mon résultat']
+            boutons_ok = boutons_ok and bt == ['Lancer']   # LOT-26 (v245)
         check(not diff, 'S2 onglet WOD identique à v240 pour chacun des %d WODs fictifs, sans Start (différences : %s)' % (len(IDS), diff))
         check(nb_ref_start == len(IDS), 'S2 témoin : v240 avait bien Start ou « Chrono indisponible » sur chaque carte (%d / %d)' % (nb_ref_start, len(IDS)))
-        check(boutons_ok, 'S1 chaque carte n’a qu’un bouton : Enregistrer mon résultat')
+        check(boutons_ok, 'S1 chaque carte n’a qu’un bouton : Lancer (LOT-26 ; Enregistrer mon résultat après le lancement)')
         poser(page, IDS); poser(ref, IDS)
         a, r = vue(page), vue(ref)
         check(a == r and len(a['cartes']) > 0, 'S2 catalogue fictif entier, même tirage : onglet identique à v240 (%d cartes)' % len(a['cartes']))
@@ -157,7 +158,7 @@ try:
         faits = []
         for wid, champs in (('w0001', {'#wod-f-min': 12, '#wod-f-sec': 34}), ('w0002', {'#wod-f-min': 7, '#wod-f-sec': 0}),
                             ('w0004', {'#wod-f-rounds': 5}), ('w0008', {}), ('w0009', {}), ('w0014', {'#wod-f-min': 9, '#wod-f-sec': 5})):
-            poser(page, [wid]); page.click('.wod-resultat-btn'); page.wait_for_timeout(200)
+            poser(page, [wid]); R.ouvrir_resultat_wod(page)   # LOT-26 (v245) : lancer d'abord
             for s_, v in champs.items(): page.fill(s_, str(v))
             page.click('#wod-f-enregistrer'); page.wait_for_timeout(300)
             r0 = [r for r in json.loads(cle(page, CLE) or '[]') if r['empreinte'] == REF[wid]['empreinte']]
@@ -172,7 +173,7 @@ try:
                                    'format': 'for_time', 'type': 'rounds', 'duree': REF['w0001']['duree'], 'cap': REF['w0001']['cap'], 'empreinte': e1, 'rx': rx, 'score': {'t': t}, 'note': ''}
         seed = [rec(1, True, 700), rec(2, True, 650), rec(3, False, 500)]
         R.jset(page, CLE, seed); brut = cle(page, CLE)
-        poser(page, ['w0001']); raz_espion(page)
+        poser(page, ['w0001']); R.lancer_wod(page); raz_espion(page)   # LOT-26 : lancé avant l'espion (le lancement écrit sa clé)
         page.click('#wod-resultats-btn'); page.wait_for_timeout(200)
         meilleurs = page.eval_on_selector_all('#wod-resultats-liste .wod-res', 'e => e.filter(x => x.querySelector(".is-meilleur")).map(x => x.getAttribute("data-resultat-id"))')
         check(meilleurs == ['rv0002'] and '3 résultats' in texte(page, '#wod-resultats-compte'), 'S5 résultats de v240 relus, badge Meilleur sur le meilleur Rx (%s)' % meilleurs)
@@ -199,7 +200,7 @@ try:
         # S9 point M2 : stockage plein à l'enregistrement d'un résultat
         page.evaluate("() => { window.__inter = []; }")
         poser(page, ['w0001']); page.evaluate("(k) => localStorage.removeItem(k)", CLE)
-        page.click('.wod-resultat-btn'); page.wait_for_timeout(200)
+        R.ouvrir_resultat_wod(page)   # LOT-26 : lancer d'abord
         page.fill('#wod-f-min', '5'); page.fill('#wod-f-sec', '1')
         page.evaluate("""() => { window.__inter = []; window.__plein = true; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
             if (window.__plein && k === 'ovryk.wodResults') { const e = new Error('plein'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); }; }""")

@@ -106,7 +106,7 @@ def poser_catalogue(page, wods): page.evaluate("([k, v]) => localStorage.setItem
 def carte_resultat(page, wod_id, minutes):
     """enregistre un résultat for time depuis la carte du WOD (catalogue d'un seul WOD : la carte est toujours tirée)"""
     onglet(page)
-    page.click('.wod-resultat-btn[data-wod-id="%s"]' % wod_id); page.wait_for_timeout(200)
+    R.ouvrir_resultat_wod(page, wod_id)   # LOT-26 (v245) : lancer d'abord
     page.fill('#wod-f-min', str(minutes)); page.fill('#wod-f-sec', '0'); enregistrer(page)
 def texte_ecran(page): return page.inner_text('#restore-body') if R.restore_open(page) else ''
 def exporter(page, nom):
@@ -270,7 +270,7 @@ with sync_playwright() as p:
         NOMME = dict(FIXTURE['wods'][2], id='w0777', categorie='nomme', nom='"' * 40)
         poser_catalogue(page, [NOMME]); page.reload(); page.wait_for_timeout(400)
         avant = brut(page); onglet(page)
-        page.click('.wod-resultat-btn[data-wod-id="w0777"]'); page.wait_for_timeout(200)
+        R.ouvrir_resultat_wod(page, 'w0777')   # LOT-26 : lancer d'abord
         page.click('#wod-f-cap'); page.wait_for_timeout(100); page.fill('#wod-f-reps', '9999'); page.fill('#wod-f-note', '"' * 200)
         espion(page); raz(page); enregistrer(page)
         check('trop long' in erreur(page) and 'raccourcis la note' in erreur(page) and ecrit(page) == [] and brut(page) == avant and page.is_visible('#wod-formulaire'),

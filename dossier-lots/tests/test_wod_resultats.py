@@ -39,7 +39,7 @@ def cle(page): return page.evaluate("(k) => localStorage.getItem(k)", CLE)
 def liste(page): v = cle(page); return json.loads(v) if v else []
 def texte(page, sel): return (page.text_content(sel) or '').strip()
 def ouvrir_form(page):
-    page.click('.wod-resultat-btn'); page.wait_for_timeout(200)
+    R.ouvrir_resultat_wod(page)   # LOT-26 (v245) : lancer d'abord
 def remplir(page, valeurs):
     for sel, v in valeurs.items(): page.fill(sel, str(v))
 def enregistrer(page):
@@ -72,8 +72,9 @@ with sync_playwright() as p:
     avant = R.ls(page)
     espion(page)
     nb_cartes = page.eval_on_selector_all('#wod-cartes .wod-carte', 'e => e.length')
-    check(page.eval_on_selector_all('#wod-cartes .wod-resultat-btn', 'e => e.map(x => x.textContent.trim())') == ['Enregistrer mon résultat'] * nb_cartes and nb_cartes > 0,
-          'U1 un bouton « Enregistrer mon résultat » sur chacune des %d cartes' % nb_cartes)
+    check(page.eval_on_selector_all('#wod-cartes .wod-lancer-btn', 'e => e.map(x => x.textContent.trim())') == ['Lancer'] * nb_cartes and nb_cartes > 0
+          and not page.query_selector('#wod-cartes .wod-resultat-btn'),
+          'U1 un bouton « Lancer » sur chacune des %d cartes, « Enregistrer mon résultat » seulement après le lancement (LOT-26)' % nb_cartes)
     check(page.is_visible('#wod-resultats-btn') and texte(page, '#wod-resultats-btn') == 'Résultats', 'U1 bouton « Résultats » dans la barre de l’onglet')
     page.click('#wod-resultats-btn'); page.wait_for_timeout(200)
     check(page.is_visible('#wod-resultats') and page.is_visible('#wod-resultats-vide') and not page.is_visible('#wod-resultats-compte'), 'U1 liste vide : message explicatif')
@@ -83,7 +84,9 @@ with sync_playwright() as p:
           and page.input_value('#wod-f-date') == page.get_attribute('#wod-f-date', 'max'), 'U1 formulaire : date du jour par défaut, pas de date dans le futur')
     check(page.get_attribute('#wod-f-note', 'maxlength') == '200', 'U1 note limitée à 200 caractères')
     page.click('#wod-formulaire-fermer'); page.wait_for_timeout(150)
-    check(R.ls(page) == avant and ecritures(page) == [], 'U1 ouvrir l’onglet, la liste et le formulaire n’écrit rien')
+    sans_lance = {k: v for k, v in R.ls(page).items() if k != 'ovryk.wodLance'}
+    check(sans_lance == avant and ecritures(page) == ['set:ovryk.wodLance'],
+          'U1 ouvrir l’onglet, la liste et le formulaire n’écrit rien ; seul « Lancer » écrit sa clé (LOT-26) (%s)' % ecritures(page))
 
     def format_de_la_carte(): return texte(page, '#wod-formulaire-wod')
 
@@ -96,8 +99,8 @@ with sync_playwright() as p:
     check(page.is_visible('#wod-f-min') and page.is_visible('#wod-f-sec') and page.is_visible('#wod-f-cap') and not page.is_visible('#wod-f-reps'), 'U2 for time : minutes, secondes, « Time cap atteint »')
     remplir(page, {'#wod-f-min': 12, '#wod-f-sec': 34}); enregistrer(page)
     k = liste(page)
-    check(len(k) == 1 and k[0]['score'] == {'t': 754} and k[0]['format'] == 'for_time' and k[0]['rx'] is True and ecritures(page) == ['set:' + CLE],
-          'U2 for time 12:34 : score {t: 754}, Rx, une seule clé écrite (%s)' % ecritures(page))
+    check(len(k) == 1 and k[0]['score'] == {'t': 754} and k[0]['format'] == 'for_time' and k[0]['rx'] is True and ecritures(page) == ['set:ovryk.wodLance', 'set:' + CLE, 'del:ovryk.wodLance'],
+          'U2 for time 12:34 : score {t: 754}, Rx, une seule clé de données écrite (lancement, résultat, lancement effacé : LOT-26) (%s)' % ecritures(page))
     check(page.is_visible('#wod-resultats') and not page.is_visible('#wod-formulaire') and '12:34' in texte(page, '#wod-resultats-liste'), 'U2 après l’enregistrement : la liste s’ouvre avec le résultat (12:34)')
     fermer_liste(page)
     # for time au cap
@@ -323,8 +326,8 @@ with sync_playwright() as p:
         check(not deb and dedans, 'U11 %d px : liste sans débordement (titre de 80 caractères, note de 200)' % lw)
         if os.environ.get('OVRYK_CAPTURES'): page.screenshot(path=str(Path(os.environ['OVRYK_CAPTURES']) / ('resultats-liste-%d.png' % lw)))
         fermer_liste(page)
-        for i in range(page.eval_on_selector_all('#wod-cartes .wod-resultat-btn', 'e => e.length')):
-            page.evaluate("(i) => document.querySelectorAll('#wod-cartes .wod-resultat-btn')[i].click()", i); page.wait_for_timeout(150)
+        for i, wid in enumerate(page.eval_on_selector_all('#wod-cartes .wod-carte', 'e => e.map(x => x.getAttribute("data-wod-id"))')):
+            R.ouvrir_resultat_wod(page, wid)   # LOT-26 : chaque carte lancée à son tour
             deb = page.evaluate("() => { const e = document.getElementById('wod-formulaire'); return e.scrollWidth > e.clientWidth; }")
             dedans = page.evaluate("() => [...document.querySelectorAll('#wod-formulaire input, #wod-formulaire button')].filter(x => x.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5; })")
             check(not deb and dedans, 'U11 %d px : formulaire %d sans débordement' % (lw, i + 1))
@@ -334,9 +337,10 @@ with sync_playwright() as p:
 
     # U12 chrono intégré retiré (LOT-24, v242) : un seul bouton par carte, Enregistrer mon résultat
     R.jset(page, CLE, [rec(1, e_a, True, {'t': 700}, '2026-11-01')]); avant_res = cle(page)
+    page.evaluate("() => localStorage.removeItem('ovryk.wodLance')")   # LOT-26 : départ sans lancement (U11 lance des cartes)
     poser(page, ['w0004'])
     boutons = page.evaluate("() => [...document.querySelectorAll('#wod-cartes .wod-carte')].map(c => [...c.querySelectorAll('button')].map(b => b.textContent))")
-    check(boutons and all(x == ['Enregistrer mon résultat'] for x in boutons), 'U12 chaque carte n’a que le bouton Enregistrer mon résultat (%s)' % boutons[:1])
+    check(boutons and all(x == ['Lancer'] for x in boutons), 'U12 chaque carte n’a que le bouton Lancer, sans chrono (LOT-26) (%s)' % boutons[:1])
     check(page.evaluate("() => !document.querySelector('.wod-start, #wod-chrono, .wod-chrono-indispo') && typeof window.OVRYK_WOD_CHRONO === 'undefined'"),
           'U12 aucun bouton Start, aucun écran chrono, aucun moteur chargé')
     check(cle(page) == avant_res, 'U12 les résultats ne bougent pas')
