@@ -249,4 +249,9 @@ Plan approuvé par Ruben le 2026-12-30 (inventaire complet et décisions dans LO
 * ÉCARTÉS sur décision de Ruben : B2 (libellé de describeCycleForRemoval pour un cycle en attente ou pas encore démarré : texte imprécis mais pas faux, toucherait l'affichage des cycles) et B5 (message « attends » quand Réinitialiser est refusé pendant un verrou cloudBusy bloqué : cas déjà abandonné au lot 16, texte seulement).
 * ÉCARTÉS (plan approuvé, « ne vaut pas la correction ») : double tap sur Supprimer, toFiniteNumberOrNaN, statistiques en plage (décision mise de côté), plafond de 700 caractères, styles inutilisés, routines masquées (constat 1), coordination non vérifiée, resumeForceCycleOneRM, lot 19, lot 16 (points non bloquants), retouches-3 R1 à R4.
 * L-1 fait : voir LOT-25.md.
-* L-2 (v243) faite en local (branche lot-25-l2), audit Opus avant tout push : voir LOT-25.md.
+* L-2 (v243) livrée : auditée par Opus (SÛR POUR PUSH), M1 corrigé (singulier de la ligne « modifiés »), fusionnée (0c48e77) et poussée, tag v243-stable : voir LOT-25.md.
+* ÉCARTÉ (audit de L-2, M2) : double tap sur « Modifier » (même cas que le constat 5 : le second tap tombe sur le formulaire ouvert, aucune écriture sans « Enregistrer »).
+* À ne pas oublier pour L-3 (audit de L-2) :
+  * R1 : plafond utile de 683 caractères par résultat avec sig (700 moins le champ sig), à tester.
+  * R2 : à ajouter à la suite de tests : aller-retour de la sauvegarde en ligne avec sig ; ligne « modifiés » en mode annulation ; perte de sig par v242 ; deux modifications de suite pendant un stockage plein.
+  * R3 : limite de la pastille pendant un stockage plein.
