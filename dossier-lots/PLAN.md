@@ -267,6 +267,8 @@ Plan approuvé par Ruben le 2026-12-30 (inventaire complet et décisions dans LO
 ## LOT-26 : lancement d'un WOD (2026-12-31)
 
 Demande de Ruben, sans plan, une seule livraison (v245) : bouton « Lancer » sur chaque carte, « Enregistrer mon résultat » seulement après le lancement, clé temporaire ovryk.wodLance hors DB_KEYS. Voir LOT-26.md.
+* Livré en v245 : suite complète verte (62 suites), mutations de L-1 à L-3 et du lot (18 / 18) détectées, fusionné (b0d7790) et poussé, tag v245-stable. Point de retour : v244-stable.
+* Fonctions modifiées : construireCarteWod, enregistrerResultatWod, wipeAppDataAndReload (une ligne et son commentaire), gestionnaire de clic de #wod-cartes ; DB_KEYS, migrateSchema, export, sauvegarde en ligne et restauration non touchés.
 * Choix pris sans question (interface) : la confirmation « Remplacer le WOD lancé par celui-ci ? » est demandée dès qu'un lancement valide existe, même si son WOD n'est plus affiché ; « Annuler le lancement » sans confirmation.
 * Limite connue : stockage plein à l'enregistrement, le lancement reste et le résultat reste enregistrable : un second enregistrement depuis la carte crée un second résultat (voulu par la décision 5).
 * Le graphique des résultats (L-4 du LOT-25) n'est pas commencé.

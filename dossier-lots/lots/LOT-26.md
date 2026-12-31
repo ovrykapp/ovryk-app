@@ -1,6 +1,6 @@
 # LOT 26. Lancement d'un WOD avant l'enregistrement du résultat
 
-Statut (2026-12-31) : demande de Ruben, sans plan (une seule livraison, v245), branche locale lot-26 depuis main (v244, b1c5cc1). Point de retour : tag v244-stable (la clé ovryk.wodLance y reste ignorée, sans effet ; elle n'est alors effacée que par la réinitialisation de v245 ou plus récent).
+Statut (2026-12-31) : demande de Ruben, sans plan (une seule livraison, v245), branche locale lot-26 depuis main (v244, b1c5cc1) ; livré : fusionné (b0d7790), poussé, tag v245-stable. Point de retour : tag v244-stable (la clé ovryk.wodLance y reste ignorée, sans effet ; elle n'est alors effacée que par la réinitialisation de v245 ou plus récent).
 
 ## Fonction
 
