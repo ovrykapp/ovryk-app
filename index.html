@@ -6395,6 +6395,9 @@
   .wod-res-titre { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
   .wod-res-score { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; }
   .wod-res-note { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+  /* LOT-25, L-2 : Modifier et Supprimer côte à côte */
+  .wod-res-actions { display: flex; gap: 8px; }
+  .wod-res .wod-res-actions .wod-bouton-sec { flex: 1 1 0; min-height: 44px; }   /* plus spécifique que la règle de v238 (40 px) */
   .wod-res .wod-bouton-sec { align-self: flex-start; min-height: 40px; }
 </style>
 </head>
@@ -7702,7 +7705,9 @@
   /* ============================================================
      RÉSULTATS DE WOD (lot C, v237) : ovryk.wodResults
      Tableau d'enregistrements autonomes { v: 1, id, date, creeLe, titre, format, type, duree, cap, empreinte,
-     rx, score, note }. Aucun mouvement ni charge : le titre est le nom d'un WOD nommé, sinon un libellé
+     rx, score, note }, plus sig facultatif (LOT-25, L-2, v243 : signature stable du WOD, 8 caractères hexadécimaux ;
+     lue et gardée telle quelle, jamais écrite par cette version ; absente, l'enregistrement reste identique octet pour
+     octet). Un champ inconnu rend toujours l'enregistrement invalide. Aucun mouvement ni charge : le titre est le nom d'un WOD nommé, sinon un libellé
      générique (« For time 12 min »). Lecture : jamais d'exception, jamais d'écriture ; un enregistrement
      invalide, en double ou au-delà du plafond est ignoré. Une clé vide est retirée (jamais écrite à []).
      Plafonds : 500 résultats, 700 caractères de JSON par enregistrement, note de 200 caractères.
@@ -7711,7 +7716,7 @@
   var WOD_RESULTAT_OCTETS = 700;
   var WOD_NOTE_MAX = 200;
   var WOD_TITRE_MAX = 80;
-  var WOD_RES_CLES = ['v', 'id', 'date', 'creeLe', 'titre', 'format', 'type', 'duree', 'cap', 'empreinte', 'rx', 'score', 'note'];
+  var WOD_RES_CLES = ['v', 'id', 'date', 'creeLe', 'titre', 'format', 'type', 'duree', 'cap', 'empreinte', 'sig', 'rx', 'score', 'note'];
   function wodEntier(v, min, max) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= min && v <= max; }
   /* texte court sans chevron, sans caractère de contrôle ni tiret long, sans espace en bordure */
   function wodTexteSur(t, max, minLong) {
@@ -7762,13 +7767,16 @@
       var cap = r.cap === undefined ? null : r.cap;
       if (cap !== null && !wodEntier(cap, 1, 21600)) return null;
       if (typeof r.empreinte !== 'string' || !/^[0-9a-f]{8}$/.test(r.empreinte)) return null;
+      if (r.sig !== undefined && (typeof r.sig !== 'string' || !/^[0-9a-f]{8}$/.test(r.sig))) return null;
       if (typeof r.rx !== 'boolean') return null;
       var note = r.note === undefined ? '' : r.note;
       if (note !== '' && !wodTexteSur(note, WOD_NOTE_MAX, 1)) return null;
       var score = normaliserWodScore(r.format, r.score);
       if (!score) return null;
       var out = { v: 1, id: r.id, date: r.date, creeLe: r.creeLe, titre: r.titre, format: r.format, type: r.type, duree: r.duree,
-        cap: cap, empreinte: r.empreinte, rx: r.rx, score: score, note: note };
+        cap: cap, empreinte: r.empreinte };
+      if (r.sig !== undefined) out.sig = r.sig;   /* LOT-25 : seulement s'il est présent (ordre des clés fixe) */
+      out.rx = r.rx; out.score = score; out.note = note;
       if (JSON.stringify(out).length > WOD_RESULTAT_OCTETS) return null;
       return out;
     } catch (e) { return null; }
@@ -23203,8 +23211,21 @@
       courants: courants.length,
       entrants: entrants === null ? null : entrants.length,
       absents: entrants === null ? 0 : getMissingWodResultIds(courants, entrants).length,
+      modifies: entrants === null ? 0 : getChangedWodResultIds(courants, entrants).length,
       remplace: entrants !== null && courants.length > 0 && !memes
     };
+  }
+
+  /* LOT-25, L-2 : identifiants présents des deux côtés dont le contenu diffère (résultat modifié depuis). Lecture seule. */
+  function getChangedWodResultIds(courants, entrants) {
+    var parId = Object.create(null);
+    (Array.isArray(entrants) ? entrants : []).forEach(function (r) { if (r && r.id) parId[r.id] = JSON.stringify(r); });
+    return (Array.isArray(courants) ? courants : []).filter(function (r) {
+      return r && r.id && parId[r.id] !== undefined && parId[r.id] !== JSON.stringify(r);
+    }).map(function (r) { return r.id; });
+  }
+  function texteWodModifies(n, st) {
+    return n + (n > 1 ? ' résultats modifiés depuis seraient remplacés par leur version de ' : ' résultat modifié depuis serait remplacé par sa version de ') + restoreTargetLabel(st) + '.';
   }
 
   function parseRawSessions(raw) {
@@ -23372,7 +23393,7 @@
       if (v === null || v === undefined) continue;
       if (key === DB_KEYS.WOD_SETTINGS) continue;   /* lot 20 : filtres WOD jamais bloquants (lus avec repli sur les défauts) */
       if (key === DB_KEYS.WOD_RESULTS) continue;    /* lot C : résultats WOD jamais bloquants (ignorés à la lecture) */
-      if (typeof v !== 'string') return 'les ' + BACKUP_KEY_LABELS[key] + ' de la copie sont abîmés';
+      if (typeof v !== 'string') return 'données abîmées : ' + BACKUP_KEY_LABELS[key];   /* LOT-25 (B3) : accord juste quel que soit le genre du libellé */
       try { parsed[key] = JSON.parse(v); } catch (e) { return 'les ' + BACKUP_KEY_LABELS[key] + ' de la copie sont illisibles'; }
     }
     var data = {
@@ -23510,6 +23531,7 @@
     if (infoWod.courants > 0 || infoWod.entrants) {
       rows.push(['Résultats WOD', infoWod.courants, infoWod.entrants === null ? 'inchangés' : infoWod.entrants]);
     }
+    var wodModifies = infoWod.modifies;
     rows.forEach(function (r, i) {
       var row = document.createElement('div');
       row.className = 'restore-row' + (i === 0 ? ' is-head' : '');
@@ -23526,6 +23548,8 @@
       p.textContent = text;
       body.appendChild(p);
     }
+    /* LOT-25, L-2 : un résultat WOD modifié depuis la sauvegarde serait remplacé par son ancienne version */
+    if (wodModifies > 0) note(texteWodModifies(wodModifies, st), true);
     var lost = getRestoreLostIds(st).length;
     if (lost > 0) {
       note('Attention : ' + lost + (lost > 1 ? ' séances terminées de ce téléphone ne sont pas' : ' séance terminée de ce téléphone n’est pas') +
@@ -23613,6 +23637,7 @@
         'Remplacer tes ' + infoWod.courants + (infoWod.courants > 1 ? ' résultats WOD' : ' résultat WOD') + ' de ce téléphone par ' + infoWod.entrants +
         (infoWod.entrants > 1 ? ' résultats' : ' résultat') + ' de ' + restoreTargetLabel(st) + ' ?' +
         (infoWod.absents > 0 ? ' ' + infoWod.absents + (infoWod.absents > 1 ? ' ne sont pas' : ' n’est pas') + ' dans ' + restoreTargetLabel(st) + '.' : '') +
+        (infoWod.modifies > 0 ? ' ' + texteWodModifies(infoWod.modifies, st) : '') +
         ' Une copie de l’état actuel est gardée pour pouvoir revenir en arrière.',
         function () { confirmRestoreSuite(st); }, null, 'Remplacer mes résultats WOD', 'Annuler');
       return;
@@ -25379,6 +25404,7 @@
     var meta = metaResultatWod(w);
     if (!meta) { wodMessage('Enregistrement indisponible : la bibliothèque WOD n’est pas chargée. Recharge l’app avec une connexion.', true); return; }
     wodForm = { meta: meta, rx: true, fini: true, cap: false };
+    document.getElementById('wod-formulaire-titre').textContent = 'Mon résultat';
     document.getElementById('wod-formulaire-wod').textContent = meta.titre;
     construireChampsScoreWod(meta.format);
     var date = document.getElementById('wod-f-date');
@@ -25393,8 +25419,83 @@
     document.getElementById('wod-formulaire-fermer').focus();
   }
   function fermerFormulaireResultatWod() {
+    var retour = !!(wodForm && wodForm.editId);
     document.getElementById('wod-formulaire').hidden = true;
     wodForm = null;
+    if (retour) ouvrirResultatsWod();   /* LOT-25, L-2 : la modification s'ouvre depuis « Mes résultats » (lecture seule) */
+  }
+  /* LOT-25, L-2 : bouton « Time cap atteint » posé dans un état donné (même effet que l'appui) */
+  function poserCapWod(actif) {
+    wodForm.cap = actif;
+    var b = document.getElementById('wod-f-cap');
+    if (b) b.setAttribute('aria-pressed', actif ? 'true' : 'false');
+    var zone = document.getElementById('wod-f-reps-zone');
+    if (zone) zone.hidden = !actif;
+    document.getElementById('wod-f-min').disabled = actif;
+    document.getElementById('wod-f-sec').disabled = actif;
+  }
+  /* LOT-25, L-2 : formulaire prérempli avec un résultat existant. Titre, format, type, durée, cap, empreinte (et sig)
+     restent figés : seuls la date, le score, le niveau et la note se modifient. N'écrit rien. */
+  function ouvrirModificationResultatWod(id) {
+    var r = lireWodResultats().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    wodForm = { meta: { titre: r.titre, format: r.format }, rx: r.rx, fini: true, cap: false, editId: r.id };
+    document.getElementById('wod-formulaire-titre').textContent = 'Modifier mon résultat';
+    document.getElementById('wod-formulaire-wod').textContent = r.titre;
+    construireChampsScoreWod(r.format);
+    var sc = r.score;
+    var champ = function (cle, v) { var el = document.getElementById(cle); if (el) el.value = v === null || v === undefined ? '' : String(v); };
+    if (r.format === 'for_time') {
+      if (sc.cap) { poserCapWod(true); champ('wod-f-reps', sc.reps); }
+      else { champ('wod-f-min', Math.floor(sc.t / 60)); champ('wod-f-sec', sc.t % 60); }
+    } else if (r.format === 'amrap') {
+      champ('wod-f-rounds', sc.rounds); champ('wod-f-reps', sc.reps);
+    } else {
+      wodForm.fini = sc.fini;
+      document.getElementById('wod-f-fini-oui').setAttribute('aria-pressed', sc.fini ? 'true' : 'false');
+      document.getElementById('wod-f-fini-non').setAttribute('aria-pressed', sc.fini ? 'false' : 'true');
+      champ('wod-f-reps', sc.reps);
+    }
+    var date = document.getElementById('wod-f-date');
+    date.max = wodAujourdhui(0); date.value = r.date;
+    var note = document.getElementById('wod-f-note');
+    note.value = r.note;
+    document.getElementById('wod-f-note-compte').textContent = r.note.length + ' / ' + WOD_NOTE_MAX;
+    basculerRxWod(r.rx);
+    formulaireErreurWod(null);
+    document.getElementById('wod-resultats').hidden = true;
+    document.getElementById('wod-formulaire').hidden = false;
+    document.getElementById('wod-formulaire').scrollTop = 0;
+    document.getElementById('wod-formulaire-fermer').focus();
+  }
+  /* LOT-25, L-2 : enregistre la modification. Relit la liste au moment d'écrire ; résultat disparu (supprimé, restauré) :
+     rien n'est écrit ; rien de changé : rien n'est écrit. Une seule clé écrite (ovryk.wodResults). */
+  function modifierResultatWod() {
+    var f = wodForm;
+    var date = document.getElementById('wod-f-date').value;
+    if (!wodDateValide(date) || date > wodAujourdhui(0)) { formulaireErreurWod('Choisis une date valide, au plus tard aujourd’hui.'); return; }
+    var sc = lireScoreFormulaireWod(f.meta.format);
+    if (sc.erreur) { formulaireErreurWod(sc.erreur); return; }
+    var infos = lireWodResultatsInfos();
+    var ancien = infos.resultats.filter(function (x) { return x.id === f.editId; })[0];
+    if (!ancien) { formulaireErreurWod('Ce résultat n’est plus sur ce téléphone (supprimé ou remplacé par une restauration) : rien n’a été modifié.'); return; }
+    var brut = {};
+    Object.keys(ancien).forEach(function (k) { brut[k] = ancien[k]; });
+    brut.date = date; brut.score = sc.score; brut.rx = f.rx;
+    brut.note = nettoyerNoteWod(document.getElementById('wod-f-note').value);
+    var rec = normaliserWodResultat(brut);
+    if (!rec) { formulaireErreurWod('Ce résultat n’est pas valide : rien n’a été modifié.'); return; }
+    if (JSON.stringify(rec) === JSON.stringify(ancien)) { fermerFormulaireResultatWod(); return; }
+    var liste = normaliserWodResultats(infos.resultats.map(function (x) { return x.id === rec.id ? rec : x; })).resultats;
+    var ok = ecrireWodResultats(liste);
+    /* le formulaire est fermé dans tous les cas : un second appui ne peut pas réécrire */
+    document.getElementById('wod-formulaire').hidden = true;
+    wodForm = null;
+    if (!ok) {
+      wodAlerteResultats = 'Stockage plein : ta modification n’est PAS enregistrée sur ce téléphone. Elle est seulement affichée et serait perdue si l’app se ferme. Exporte tes données maintenant.';
+      wodMessage('Stockage plein : ta modification n’est pas encore enregistrée sur ce téléphone. Exporte tes données.', true);
+    }
+    ouvrirResultatsWod(!ok);
   }
   /* nombre saisi : entier décimal seulement ; '' = null ; hors plage ou autre texte = NaN */
   function wodLireNombre(id, max) {
@@ -25436,6 +25537,7 @@
   }
   function enregistrerResultatWod() {
     if (!wodForm) return;
+    if (wodForm.editId) { modifierResultatWod(); return; }   /* LOT-25, L-2 */
     var m = wodForm.meta;
     var date = document.getElementById('wod-f-date').value;
     if (!wodDateValide(date) || date > wodAujourdhui(0)) { formulaireErreurWod('Choisis une date valide, au plus tard aujourd’hui.'); return; }
@@ -25530,7 +25632,7 @@
      Affichage seulement : aucune écriture. Sans effet avant l'initialisation de l'onglet WOD. */
   function majStockageResultatsWod() {
     if (!wodEtat || wodResultatsEnAttente()) return;
-    if (wodEtat.message && /^Stockage plein : (ton résultat|la suppression)/.test(wodEtat.message.texte)) wodMessage(null);
+    if (wodEtat.message && /^Stockage plein : (ton résultat|la suppression|ta modification)/.test(wodEtat.message.texte)) wodMessage(null);
     var ecran = document.getElementById('wod-resultats');
     var alerte = document.getElementById('wod-resultats-alerte');
     if (ecran && !ecran.hidden && alerte && (!alerte.hidden || document.querySelector('#wod-resultats-liste .is-non-enregistre'))) afficherResultatsWod(false);
@@ -25558,10 +25660,17 @@
       li.appendChild(wodEl('p', 'wod-res-titre', r.titre));
       li.appendChild(wodEl('p', 'wod-res-score', texteScoreWod(r)));
       if (r.note) li.appendChild(wodEl('p', 'wod-res-note', r.note));
+      /* LOT-25, L-2 : Modifier (date, score, niveau, note) à côté de Supprimer */
+      var actions = wodEl('div', 'wod-res-actions');
+      var mod = wodEl('button', 'wod-bouton-sec', 'Modifier');
+      mod.type = 'button'; mod.setAttribute('data-modifier-id', r.id);
+      mod.setAttribute('aria-label', 'Modifier le résultat du ' + dateTexteWod(r.date));
+      actions.appendChild(mod);
       var sup = wodEl('button', 'wod-bouton-sec', 'Supprimer');
       sup.type = 'button'; sup.setAttribute('data-resultat-id', r.id);
       sup.setAttribute('aria-label', 'Supprimer le résultat du ' + dateTexteWod(r.date));
-      li.appendChild(sup);
+      actions.appendChild(sup);
+      li.appendChild(actions);
       ul.appendChild(li);
     });
     document.getElementById('wod-resultats-vide').hidden = liste.length > 0;
@@ -25619,6 +25728,8 @@
   });
   document.getElementById('wod-f-enregistrer').addEventListener('click', enregistrerResultatWod);
   document.getElementById('wod-resultats-liste').addEventListener('click', function (e) {
+    var m = e.target.closest ? e.target.closest('button[data-modifier-id]') : null;
+    if (m) { ouvrirModificationResultatWod(m.getAttribute('data-modifier-id')); return; }   /* LOT-25, L-2 */
     var b = e.target.closest ? e.target.closest('button[data-resultat-id]') : null;
     if (!b) return;
     var id = b.getAttribute('data-resultat-id');
@@ -25636,7 +25747,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v242';
+  var APP_VERSION = 'v243';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

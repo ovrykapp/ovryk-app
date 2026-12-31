@@ -63,3 +63,8 @@ Un autre site peut être visé avec la variable OVRYK_URL (c'est ce que fait mut
 * test_cycles_seance.py : ECHEC au lieu d'un plantage si la fenêtre du choix du test s'ouvre ; OVRYK_URL réglable.
 * mutations_lot25_l1.py : 6 témoins, tag absent, 1 robustesse, 8 mutations (environ 10 minutes). Dernière ligne « 16 / 16 ».
 
+## LOT-25, L-2 (v243) : modifier un résultat
+
+* test_wod_modifier.py <dossier de travail> (site servi sur OVRYK_URL ; OVRYK_HTML : index.html copié pour les contrôles U) : U1 à U4 (sig lu et gardé, valeurs hostiles, modifiés depuis, texte B3), M1 à M11 (liste, préremplissage par format, modification, rien de changé, saisies refusées, résultat disparu, stockage plein, 390 et 375 px, aucun sig écrit, export et ancienne sauvegarde, ligne « modifiés » à la restauration).
+* mutations_lot25_l2.py : 3 témoins (test_wod_modifier, test_wod_resultats, test_restore_resultats) et 15 mutations de index.html. Dernière ligne « 18 / 18 ».
+
