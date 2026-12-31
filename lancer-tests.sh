@@ -141,4 +141,10 @@ suite "progrès (avant / après)" $PY $T/test_progres.py index.html "$REF" "$E1"
 suite "séance (avant / après)" $PY $T/avant_apres_seance.py "$REF" index.html "$E1"
 custom "export de référence identique à main" "erreurs JS main/refonte: \[\] \[\]" "False" $PY $T/compare_export.py "$REF" index.html "$E1"
 
+# LOT-27 (design v2) : aucune requête externe, zéro écriture à l'ouverture des écrans, boutons de v245-stable présents,
+# aucune erreur JS, aucun débordement (390 et 375 px, clair et sombre) ; mutations ; contrôle du diff de la livraison
+suite "design v2" $PY $T/test_design_v2.py "$OUT" "$E1"
+suite "design v2 : mutations" $PY $T/mutations_design_v2.py
+custom "contrôle de livraison" "LIVRAISON_OK" "LIVRAISON_FAIL" bash outils/controle-livraison.sh
+
 resume; echo; echo "Tous les tests passent ($N suites)."
