@@ -255,4 +255,11 @@ Plan approuvé par Ruben le 2026-12-30 (inventaire complet et décisions dans LO
   * FAIT (L-3) R1 : plafond utile de 683 caractères par résultat avec sig (700 moins le champ sig) testé (U1, G2, G13) ; refus propre dans le formulaire (message « trop long »).
   * FAIT (L-3) R2 : ajoutés à la suite de tests (test_wod_groupes.py) : aller-retour de la sauvegarde en ligne avec sig (G9) ; ligne « modifiés » en mode annulation (G10) ; perte de sig par v242-stable et garde par v243-stable (G11) ; deux modifications de suite pendant un stockage plein (G12).
   * FAIT (L-3) R3 : la pastille « Non enregistré » apparaît aussi sur une modification pas encore écrite (G12).
-* L-3 (v244) faite en local (branche lot-25-l3), audit Opus avant tout push : voir LOT-25.md.
+* L-3 (v244) livrée : auditée par Opus (SÛR POUR PUSH, aucun important), fusionnée (6375936) et poussée, tag v244-stable : voir LOT-25.md.
+* Audit Opus de L-3 :
+  * FAIT M1 : sans catalogue (absent ou illisible), un ancien résultat sans sig et un nouveau avec sig du même WOD formaient deux groupes et deux badges Meilleur ; corrigé avant la fusion (clesGroupesWod rattache l'ancien au sig d'un résultat de même empreinte), tests U3 et U4 de test_wod_groupes.py, deux mutations.
+  * R1 (voulu) : deux WODs du catalogue au contenu identique et aux noms différents ont la même signature et forment un seul groupe (aucun cas dans le catalogue actuel de 460 WODs).
+  * R2 (voulu) : retoucher une charge (ou toute la structure) d'un WOD change sa signature : les nouveaux résultats forment un autre groupe, du même titre, l'historique est séparé.
+  * R3 (cosmétique) : l'en-tête d'un groupe affiche « Meilleur Rx » ou « Meilleur adapté » même quand ce niveau n'a qu'un résultat (la carte, elle, n'a pas de badge).
+  * R4 (limite connue) : un catalogue réexporté avec des accents décomposés (NFD au lieu de NFC) changerait la signature, même limite que l'empreinte.
+  * R5 (limite connue) : la pastille « Non enregistré » d'un résultat dans un groupe fermé ne se voit pas ; l'alerte de stockage plein reste affichée en haut du panneau.

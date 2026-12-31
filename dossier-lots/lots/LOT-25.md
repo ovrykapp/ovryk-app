@@ -44,7 +44,7 @@ v242 (et toute version sans la lecture tolérante) rejette un résultat qui port
 * Tests : test_wod_modifier.py (U1 à U4 sur une copie avec accès aux fonctions internes, M1 à M11 dans l'app servie) ; test_wod_resultats.py U7 vise le bouton Supprimer par data-resultat-id (Modifier est à côté) ; mutations_lot25_l2.py (3 témoins, 15 mutations).
 * Limite connue : après un stockage plein pendant une modification, la pastille « Non enregistré » n'apparaît pas sur ce résultat (son identifiant est déjà dans la clé, dans son ancienne version) ; l'alerte du panneau et le message de l'onglet, eux, apparaissent. Corrigée en L-3 (R3).
 
-## L-3 (v244, faite en local le 2026-12-31 sur la branche lot-25-l3, ni poussée ni fusionnée, audit Opus avant tout push)
+## L-3 (v244, livrée le 2026-12-31 : auditée par Opus, SÛR POUR PUSH, M1 corrigé, fusionnée 6375936, poussée, tag v244-stable)
 
 * signature(w) dans data/wod-bibliotheque.js : FNV-1a 32 bits (même boucle que l'empreinte, qui n'est pas touchée) d'un texte canonique du WOD sans id, nom ni catégorie, clés triées à chaque niveau (l'ordre des créneaux et de l'échelle compte). Ne lève jamais d'exception : null si le WOD n'est pas un objet ou ne se lit pas (objet cyclique, plus de 20 niveaux, getter qui lève). Valeurs figées dans test_wod_signature.js.
 * sig écrit à l'enregistrement d'un nouveau résultat seulement (metaResultatWod, enregistrerResultatWod), et seulement s'il se calcule : jamais de sig null, jamais ajouté à un ancien résultat (la modification copie les champs de l'ancien). Aucun mouvement ni charge stocké : sig est un hash.
