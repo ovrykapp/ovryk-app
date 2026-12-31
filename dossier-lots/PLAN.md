@@ -272,3 +272,8 @@ Demande de Ruben, sans plan, une seule livraison (v245) : bouton « Lancer » su
 * Choix pris sans question (interface) : la confirmation « Remplacer le WOD lancé par celui-ci ? » est demandée dès qu'un lancement valide existe, même si son WOD n'est plus affiché ; « Annuler le lancement » sans confirmation.
 * Limite connue : stockage plein à l'enregistrement, le lancement reste et le résultat reste enregistrable : un second enregistrement depuis la carte crée un second résultat (voulu par la décision 5).
 * Le graphique des résultats (L-4 du LOT-25) n'est pas commencé.
+
+## LOT-27 : design v2 (2026-12-31)
+
+Refonte du design (verre réservé à ce qui flotte, héros avec photo, panneau arrondi, barre d'onglets flottante, clair et sombre), livraisons D0 à D10 enchaînées, plan approuvé par Ruben. Voir LOT-27.md.
+* D0 (outils et tests, aucune version servie, pas de tag) : test_design_v2.py, mutations_design_v2.py, outils/fonctions-modifiees.py, outils/controle-livraison.sh, trois suites ajoutées à lancer-tests.sh. Suite complète verte (65 suites) après une relance : la première passe avait échoué sur un délai de rechargement (infrastructure, navigateur lancé en parallèle), code identique à v245. Fusionné (e012cb0) et poussé. Aucune fonction JS de index.html modifiée.
