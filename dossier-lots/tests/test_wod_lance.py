@@ -59,7 +59,11 @@ def cartes(page):
         [!!c.querySelector('.wod-lance-etat'), [...c.querySelectorAll('.wod-carte-actions button')].map(b => b.textContent)]]))""")
 NON = [False, ['Lancer']]
 OUI = [True, ['Enregistrer mon résultat', 'Annuler le lancement']]
-def clic(page, classe, wid): page.click('#wod-cartes .%s[data-wod-id="%s"]' % (classe, wid)); page.wait_for_timeout(200)
+def clic(page, classe, wid):
+    """clique le bouton s'il existe ; sinon ne fait rien (le contrôle qui suit échoue proprement, sans arrêter le test)"""
+    sel = '#wod-cartes .%s[data-wod-id="%s"]' % (classe, wid)
+    if not page.query_selector(sel): return False
+    page.click(sel); page.wait_for_timeout(200); return True
 def modal(page): return page.is_visible('#confirm-modal-overlay')
 def message(page): return page.inner_text('#wod-message') if page.is_visible('#wod-message') else ''
 def plein(page, cle, actif):
@@ -229,7 +233,7 @@ with sync_playwright() as p:
         # L7 résultat enregistré : lancement effacé
         clic(page, 'wod-lancer-btn', A['id'])
         clic(page, 'wod-resultat-btn', A['id'])
-        page.fill('#wod-f-min', '9'); page.fill('#wod-f-sec', '30'); page.click('#wod-f-enregistrer'); page.wait_for_timeout(300)
+        if page.is_visible('#wod-formulaire'): page.fill('#wod-f-min', '9'); page.fill('#wod-f-sec', '30'); page.click('#wod-f-enregistrer'); page.wait_for_timeout(300)
         neufs = [r for r in json.loads(brut(page, CLE) or '[]') if r['id'] not in ('rex00001', 'rex00002')]
         fermer_panneaux(page)
         check(len(neufs) == 1 and neufs[0].get('sig') == sA and neufs[0]['score'] == {'t': 570} and brut(page, LANCE) is None and cartes(page) == {A['id']: NON, B['id']: NON},
@@ -241,7 +245,7 @@ with sync_playwright() as p:
         res_avant = brut(page, CLE)
         plein(page, CLE, True)
         clic(page, 'wod-resultat-btn', A['id'])
-        page.fill('#wod-f-min', '8'); page.fill('#wod-f-sec', '0'); page.click('#wod-f-enregistrer'); page.wait_for_timeout(300)
+        if page.is_visible('#wod-formulaire'): page.fill('#wod-f-min', '8'); page.fill('#wod-f-sec', '0'); page.click('#wod-f-enregistrer'); page.wait_for_timeout(300)
         alerte = page.is_visible('#wod-resultats-alerte')
         fermer_panneaux(page)
         check(alerte and brut(page, CLE) == res_avant and brut(page, LANCE) == k_brut and cartes(page)[A['id']] == OUI,
