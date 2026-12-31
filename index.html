@@ -23225,7 +23225,7 @@
     }).map(function (r) { return r.id; });
   }
   function texteWodModifies(n, st) {
-    return n + (n > 1 ? ' résultats modifiés depuis seraient remplacés' : ' résultat modifié depuis serait remplacé') + ' par leur version de ' + restoreTargetLabel(st) + '.';
+    return n + (n > 1 ? ' résultats modifiés depuis seraient remplacés par leur version de ' : ' résultat modifié depuis serait remplacé par sa version de ') + restoreTargetLabel(st) + '.';
   }
 
   function parseRawSessions(raw) {

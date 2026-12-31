@@ -250,10 +250,23 @@ with sync_playwright() as p:
         if page.is_visible('#wod-resultats'): page.click('#wod-resultats-fermer'); page.wait_for_timeout(100)
         R.import_file(page, str(fichier), 800)
         txt = texte_ecran(page)
-        check('1 résultat modifié depuis serait remplacé par leur version de la sauvegarde.' in txt, 'M11 écran de restauration : « 1 résultat modifié depuis serait remplacé » (%s)' % txt[-160:])
+        check('1 résultat modifié depuis serait remplacé par sa version de la sauvegarde.' in txt and 'leur version' not in txt,
+              'M11 écran de restauration, singulier : « 1 résultat modifié depuis serait remplacé par sa version de la sauvegarde. » (%s)' % txt[-160:])
         page.click('#restore-confirm-btn'); page.wait_for_timeout(250)
         msg = page.inner_text('#confirm-modal-message') if page.is_visible('#confirm-modal-overlay') else ''
-        check('1 résultat modifié depuis serait remplacé' in msg, 'M11 confirmation des résultats : la même ligne (%s)' % msg[:120])
+        check('1 résultat modifié depuis serait remplacé par sa version de la sauvegarde.' in msg, 'M11 confirmation des résultats : la même ligne (%s)' % msg[:120])
+        page.click('#confirm-modal-cancel'); page.wait_for_timeout(200)
+        page.reload(); page.wait_for_timeout(400)
+        # pluriel : un second résultat modifié depuis l'export
+        vue_liste(page); modifier(page, S1['id']); page.fill('#wod-f-note', 'pluriel'); enregistrer(page)
+        if page.is_visible('#wod-resultats'): page.click('#wod-resultats-fermer'); page.wait_for_timeout(100)
+        R.import_file(page, str(fichier), 800)
+        txt = texte_ecran(page)
+        check('2 résultats modifiés depuis seraient remplacés par leur version de la sauvegarde.' in txt and 'sa version' not in txt,
+              'M11 écran de restauration, pluriel : « 2 résultats modifiés depuis seraient remplacés par leur version de la sauvegarde. » (%s)' % txt[-160:])
+        page.click('#restore-confirm-btn'); page.wait_for_timeout(250)
+        msg = page.inner_text('#confirm-modal-message') if page.is_visible('#confirm-modal-overlay') else ''
+        check('2 résultats modifiés depuis seraient remplacés par leur version de la sauvegarde.' in msg, 'M11 confirmation des résultats, pluriel (%s)' % msg[:120])
         page.click('#confirm-modal-cancel'); page.wait_for_timeout(200)
         page.reload(); page.wait_for_timeout(400)
         data_eq, f_eq = exporter(page, 'l2-export-egal.json')
