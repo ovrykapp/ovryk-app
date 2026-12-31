@@ -6399,6 +6399,13 @@
   .wod-res-actions { display: flex; gap: 8px; }
   .wod-res .wod-res-actions .wod-bouton-sec { flex: 1 1 0; min-height: 44px; }   /* plus spécifique que la règle de v238 (40 px) */
   .wod-res .wod-bouton-sec { align-self: flex-start; min-height: 40px; }
+  /* LOT-25, L-3 : vue « Par WOD » */
+  .wod-bascule[hidden] { display: none; }
+  .wod-groupe-meilleur { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .wod-res .wod-bouton-sec.wod-groupe-btn { align-self: stretch; min-height: 44px; }
+  .wod-groupe-liste { margin-top: 4px; }
+  .wod-groupe-liste[hidden] { display: none; }
+  .wod-groupe-liste .wod-res { background: var(--glass-2); }
 </style>
 </head>
 <body>
@@ -6748,6 +6755,10 @@
         </div>
         <p class="wod-form-erreur wod-resultats-alerte" id="wod-resultats-alerte" role="alert" hidden></p>
         <p class="wod-note" id="wod-resultats-compte"></p>
+        <div class="wod-bascule" id="wod-resultats-vue" role="group" aria-label="Affichage des résultats" hidden>
+          <button type="button" id="wod-vue-date" aria-pressed="true">Par date</button>
+          <button type="button" id="wod-vue-wod" aria-pressed="false">Par WOD</button>
+        </div>
         <p class="wod-note" id="wod-resultats-vide" hidden>Aucun résultat enregistré. Sur une carte WOD, touche « Enregistrer mon résultat ».</p>
         <ul class="wod-resultats-liste" id="wod-resultats-liste"></ul>
       </div>
@@ -25316,8 +25327,17 @@
     return {
       titre: titreResultatWod(w), format: w.format, type: /^[a-z_]{1,20}$/.test(w.type) ? w.type : 'autre',
       duree: Math.max(0, Math.min(21600, est)), cap: cap === null ? null : Math.max(1, Math.min(21600, Math.round(cap))),
-      empreinte: bib.empreinte(w)
+      empreinte: bib.empreinte(w),
+      /* LOT-25, L-3 (v244) : signature stable (sans id, nom ni catégorie) ; absente si la bibliothèque est ancienne
+         ou si elle ne se calcule pas : jamais de sig null */
+      sig: signatureWod(w)
     };
+  }
+  /* signature du WOD (8 caractères hexadécimaux) ou undefined. Lecture seule, jamais d'exception. */
+  function signatureWod(w) {
+    var bib = wodBib();
+    if (!bib || typeof bib.signature !== 'function') return undefined;
+    try { var s = bib.signature(w); return typeof s === 'string' && /^[0-9a-f]{8}$/.test(s) ? s : undefined; } catch (e) { return undefined; }
   }
   function wodAujourdhui(decalage) {
     var d = new Date();
@@ -25484,7 +25504,7 @@
     brut.date = date; brut.score = sc.score; brut.rx = f.rx;
     brut.note = nettoyerNoteWod(document.getElementById('wod-f-note').value);
     var rec = normaliserWodResultat(brut);
-    if (!rec) { formulaireErreurWod('Ce résultat n’est pas valide : rien n’a été modifié.'); return; }
+    if (!rec) { formulaireErreurWod(texteRefusResultatWod(brut, 'modifié')); return; }
     if (JSON.stringify(rec) === JSON.stringify(ancien)) { fermerFormulaireResultatWod(); return; }
     var liste = normaliserWodResultats(infos.resultats.map(function (x) { return x.id === rec.id ? rec : x; })).resultats;
     var ok = ecrireWodResultats(liste);
@@ -25496,6 +25516,18 @@
       wodMessage('Stockage plein : ta modification n’est pas encore enregistrée sur ce téléphone. Exporte tes données.', true);
     }
     ouvrirResultatsWod(!ok);
+  }
+  /* LOT-25, L-3 (R1) : message d'un résultat refusé. Un résultat fait au plus WOD_RESULTAT_OCTETS caractères une fois
+     enregistré (683 utiles avec sig) ; seule la note peut l'allonger autant (guillemets et barres obliques comptent
+     double). Lecture seule. */
+  function texteRefusResultatWod(brut, verbe) {
+    var essai = {};
+    Object.keys(brut).forEach(function (k) { essai[k] = brut[k]; });
+    essai.note = '';
+    if (brut.note && normaliserWodResultat(essai)) {
+      return 'Ce résultat est trop long pour être enregistré : raccourcis la note (les guillemets et les barres obliques comptent double). Rien n’a été ' + verbe + '.';
+    }
+    return 'Ce résultat n’est pas valide : rien n’a été ' + verbe + '.';
   }
   /* nombre saisi : entier décimal seulement ; '' = null ; hors plage ou autre texte = NaN */
   function wodLireNombre(id, max) {
@@ -25550,12 +25582,14 @@
     }
     var existants = Object.create(null);
     infos.resultats.forEach(function (r) { existants[r.id] = true; });
-    var rec = normaliserWodResultat({
+    var brut = {
       v: 1, id: nouvelIdResultatWod(existants), date: date, creeLe: Date.now(), titre: m.titre, format: m.format, type: m.type,
       duree: m.duree, cap: m.cap, empreinte: m.empreinte, rx: wodForm.rx, score: sc.score,
       note: nettoyerNoteWod(document.getElementById('wod-f-note').value)
-    });
-    if (!rec) { formulaireErreurWod('Ce résultat n’est pas valide : rien n’a été enregistré.'); return; }
+    };
+    if (m.sig !== undefined) brut.sig = m.sig;   /* LOT-25, L-3 : nouveaux résultats seulement, jamais ajouté aux anciens */
+    var rec = normaliserWodResultat(brut);
+    if (!rec) { formulaireErreurWod(texteRefusResultatWod(brut, 'enregistré')); return; }
     var liste = normaliserWodResultats(infos.resultats.concat([rec])).resultats;
     var ok = ecrireWodResultats(liste);
     /* le formulaire est fermé dans tous les cas : un second appui ne peut pas créer de doublon */
@@ -25586,16 +25620,59 @@
     if (r.format === 'amrap') return sc.rounds * 10000 + sc.reps;
     return (sc.fini ? 100000 : 0) + (sc.reps || 0);
   }
-  /* identifiants des meilleurs résultats : un par (empreinte, niveau), seulement s'il y en a au moins deux ;
-     à égalité, le plus ancien garde la marque */
-  function idsMeilleursWod(liste) {
+  /* LOT-25, L-3 (v244) : groupe d'un résultat (même WOD). sig s'il est écrit ; sinon (anciens résultats, jamais
+     réécrits) la signature du WOD du catalogue actuel de même empreinte, calculée ici pour l'affichage seulement ;
+     sinon l'empreinte. Lecture seule : rien n'est jamais écrit pour cela (cache en mémoire seulement). */
+  var wodSigCache = { de: null, table: null };
+  function sigParEmpreinteWod(liste) {
+    var vide = Object.create(null);
+    if (!liste.some(function (r) { return !r.sig; })) return vide;
+    var bib = wodBib();
+    if (!bib || typeof bib.signature !== 'function' || typeof bib.empreinte !== 'function') return vide;
+    var lu;
+    try { lu = lireCatalogueWod(); } catch (e) { return vide; }
+    if (!lu || lu.etat !== 'ok') return vide;
+    if (wodSigCache.de === lu && wodSigCache.table) return wodSigCache.table;
+    var table = Object.create(null);
+    try {
+      lu.catalogue.wods.forEach(function (w) {
+        var e = bib.empreinte(w), s = signatureWod(w);
+        if (s && table[e] === undefined) table[e] = s;
+      });
+    } catch (e) { return vide; }
+    wodSigCache = { de: lu, table: table };
+    return table;
+  }
+  /* identifiant de résultat -> clé de groupe ('s:' + signature ou 'e:' + empreinte).
+     LOT-25, L-3 (M1 de l'audit) : un ancien résultat sans sig prend d'abord le sig d'un résultat de même empreinte
+     (même empreinte = même WOD, id compris), puis seulement le catalogue : sans catalogue, un ancien et un nouveau
+     résultat du même WOD restent dans un seul groupe, comme en v243. Affichage seulement : rien n'est écrit,
+     aucun sig n'est ajouté à un résultat ; table refaite à chaque appel (jamais mise en cache). */
+  function clesGroupesWod(liste) {
+    var table = sigParEmpreinteWod(liste), cles = Object.create(null), propres = Object.create(null);
+    liste.forEach(function (r) { if (r.sig && propres[r.empreinte] === undefined) propres[r.empreinte] = r.sig; });
+    liste.forEach(function (r) {
+      var s = r.sig || propres[r.empreinte] || table[r.empreinte];
+      cles[r.id] = s ? 's:' + s : 'e:' + r.empreinte;
+    });
+    return cles;
+  }
+  /* meilleur par (groupe, niveau) : { n, meilleur } ; à égalité, le plus ancien garde la marque.
+     Sans clés de groupe : l'empreinte (règle de v243). */
+  function meilleursParGroupeWod(liste, cles) {
     var groupes = Object.create(null);
     liste.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.creeLe - b.creeLe; }).forEach(function (r) {
-      var k = r.empreinte + '|' + (r.rx ? 'rx' : 'adapte');
+      var k = (cles ? cles[r.id] : r.empreinte) + '|' + (r.rx ? 'rx' : 'adapte');
       var g = groupes[k] || (groupes[k] = { n: 0, meilleur: null });
       g.n++;
       if (!g.meilleur || valeurScoreWod(r) > valeurScoreWod(g.meilleur)) g.meilleur = r;
     });
+    return groupes;
+  }
+  /* identifiants des meilleurs résultats : un par (groupe, niveau), seulement s'il y en a au moins deux.
+     LOT-25, L-3 : groupe = même WOD (clesGroupesWod) au lieu de la seule empreinte. */
+  function idsMeilleursWod(liste, cles) {
+    var groupes = meilleursParGroupeWod(liste, cles);
     var ids = Object.create(null);
     Object.keys(groupes).forEach(function (k) { if (groupes[k].n >= 2) ids[groupes[k].meilleur.id] = true; });
     return ids;
@@ -25608,10 +25685,11 @@
      en attente) ou juste après un échec ; jamais d'écriture ici. */
   var wodAlerteResultats = null;
   function wodResultatsEnAttente() { return Object.prototype.hasOwnProperty.call(pendingWrites, DB_KEYS.WOD_RESULTS); }
-  /* identifiants réellement écrits sur le téléphone (sans les écritures en attente). Lecture seule. */
+  /* identifiants réellement écrits sur le téléphone (sans les écritures en attente), avec leur contenu écrit
+     (LOT-25, L-3, R3 de l'audit de L-2 : une modification pas encore écrite a aussi sa pastille). Lecture seule. */
   function wodIdsEcrits() {
     var ids = Object.create(null);
-    try { normaliserWodResultats(JSON.parse(localStorage.getItem(DB_KEYS.WOD_RESULTS))).resultats.forEach(function (r) { ids[r.id] = true; }); } catch (e) { /* aucun */ }
+    try { normaliserWodResultats(JSON.parse(localStorage.getItem(DB_KEYS.WOD_RESULTS))).resultats.forEach(function (r) { ids[r.id] = JSON.stringify(r); }); } catch (e) { /* aucun */ }
     return ids;
   }
   function afficherAlerteResultatsWod(echec) {
@@ -25637,6 +25715,9 @@
     var alerte = document.getElementById('wod-resultats-alerte');
     if (ecran && !ecran.hidden && alerte && (!alerte.hidden || document.querySelector('#wod-resultats-liste .is-non-enregistre'))) afficherResultatsWod(false);
   }
+  /* LOT-25, L-3 : vue de « Mes résultats » (« date » ou « wod ») et groupes ouverts : en mémoire seulement, jamais écrits */
+  var wodVueResultats = 'date';
+  var wodGroupesOuverts = Object.create(null);
   function afficherResultatsWod(echec) {
     var enAttente = afficherAlerteResultatsWod(echec === true);
     var ecrits = enAttente ? wodIdsEcrits() : null;
@@ -25644,8 +25725,60 @@
     var liste = infos.resultats;
     var ul = document.getElementById('wod-resultats-liste');
     ul.textContent = '';
-    var meilleurs = idsMeilleursWod(liste);
-    liste.forEach(function (r) {
+    var cles = clesGroupesWod(liste);
+    var meilleurs = idsMeilleursWod(liste, cles);
+    var vue = document.getElementById('wod-resultats-vue');
+    vue.hidden = liste.length === 0;
+    document.getElementById('wod-vue-date').setAttribute('aria-pressed', wodVueResultats === 'date' ? 'true' : 'false');
+    document.getElementById('wod-vue-wod').setAttribute('aria-pressed', wodVueResultats === 'wod' ? 'true' : 'false');
+    if (wodVueResultats === 'wod') afficherGroupesResultatsWod(ul, liste, cles, meilleurs, ecrits);
+    else liste.forEach(function (r) { ul.appendChild(construireResultatWod(r, meilleurs, ecrits)); });
+    document.getElementById('wod-resultats-vide').hidden = liste.length > 0;
+    var compte = document.getElementById('wod-resultats-compte');
+    compte.hidden = liste.length === 0;
+    compte.textContent = liste.length + (liste.length > 1 ? ' résultats' : ' résultat') + (liste.length >= WOD_RESULTATS_MAX ? '. Plafond atteint : supprime-en pour en ajouter.' : '');
+  }
+  /* LOT-25, L-3 : « Par WOD ». Groupes du plus récent au plus ancien ; un groupe d'au moins 2 résultats montre son
+     nombre et ses meilleurs Rx et adapté, et s'ouvre pour montrer ses résultats ; un résultat seul est montré tel quel. */
+  function afficherGroupesResultatsWod(ul, liste, cles, meilleurs, ecrits) {
+    var ordre = [], parCle = Object.create(null);
+    liste.forEach(function (r) {   /* liste déjà triée du plus récent au plus ancien */
+      var k = cles[r.id];
+      if (!parCle[k]) { parCle[k] = []; ordre.push(k); }
+      parCle[k].push(r);
+    });
+    var best = meilleursParGroupeWod(liste, cles);
+    ordre.forEach(function (k, i) {
+      var rs = parCle[k];
+      if (rs.length < 2) { ul.appendChild(construireResultatWod(rs[0], meilleurs, ecrits)); return; }
+      var li = wodEl('li', 'wod-res wod-groupe');
+      li.setAttribute('data-groupe', k);
+      var tete = wodEl('div', 'wod-res-tete');
+      tete.appendChild(wodEl('span', 'wod-res-date', rs.length + ' résultats'));
+      var puces = wodEl('span', 'wod-res-puces');
+      puces.appendChild(wodEl('span', 'wod-res-puce', WOD_FORMATS[rs[0].format] || rs[0].format));
+      tete.appendChild(puces);
+      li.appendChild(tete);
+      li.appendChild(wodEl('p', 'wod-res-titre', rs[0].titre));
+      [['rx', 'Meilleur Rx'], ['adapte', 'Meilleur adapté']].forEach(function (n) {
+        var g = best[k + '|' + n[0]];
+        if (g) li.appendChild(wodEl('p', 'wod-groupe-meilleur', n[1] + ' : ' + texteScoreWod(g.meilleur) + ', ' + dateTexteWod(g.meilleur.date)));
+      });
+      var ouvert = wodGroupesOuverts[k] === true;
+      var bt = wodEl('button', 'wod-bouton-sec wod-groupe-btn', ouvert ? 'Masquer les résultats' : 'Voir les ' + rs.length + ' résultats');
+      bt.type = 'button'; bt.setAttribute('data-groupe-btn', k); bt.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+      bt.setAttribute('aria-controls', 'wod-groupe-' + i);
+      li.appendChild(bt);
+      var sous = wodEl('ul', 'wod-resultats-liste wod-groupe-liste');
+      sous.id = 'wod-groupe-' + i;
+      sous.hidden = !ouvert;
+      if (ouvert) rs.forEach(function (r) { sous.appendChild(construireResultatWod(r, meilleurs, ecrits)); });
+      li.appendChild(sous);
+      ul.appendChild(li);
+    });
+  }
+  /* une carte de résultat (texte seulement, jamais du HTML) */
+  function construireResultatWod(r, meilleurs, ecrits) {
       var li = wodEl('li', 'wod-res');
       li.setAttribute('data-resultat-id', r.id);
       var tete = wodEl('div', 'wod-res-tete');
@@ -25654,7 +25787,7 @@
       puces.appendChild(wodEl('span', 'wod-res-puce', WOD_FORMATS[r.format] || r.format));
       puces.appendChild(wodEl('span', 'wod-res-puce', r.rx ? 'Rx' : 'Adapté'));
       if (meilleurs[r.id]) puces.appendChild(wodEl('span', 'wod-res-puce is-meilleur', 'Meilleur'));
-      if (ecrits && !ecrits[r.id]) puces.appendChild(wodEl('span', 'wod-res-puce is-non-enregistre', 'Non enregistré'));
+      if (ecrits && ecrits[r.id] !== JSON.stringify(r)) puces.appendChild(wodEl('span', 'wod-res-puce is-non-enregistre', 'Non enregistré'));
       tete.appendChild(puces);
       li.appendChild(tete);
       li.appendChild(wodEl('p', 'wod-res-titre', r.titre));
@@ -25671,12 +25804,7 @@
       sup.setAttribute('aria-label', 'Supprimer le résultat du ' + dateTexteWod(r.date));
       actions.appendChild(sup);
       li.appendChild(actions);
-      ul.appendChild(li);
-    });
-    document.getElementById('wod-resultats-vide').hidden = liste.length > 0;
-    var compte = document.getElementById('wod-resultats-compte');
-    compte.hidden = liste.length === 0;
-    compte.textContent = liste.length + (liste.length > 1 ? ' résultats' : ' résultat') + (liste.length >= WOD_RESULTATS_MAX ? '. Plafond atteint : supprime-en pour en ajouter.' : '');
+      return li;
   }
   function ouvrirResultatsWod(echec) {
     afficherResultatsWod(echec === true);
@@ -25727,7 +25855,25 @@
     }
   });
   document.getElementById('wod-f-enregistrer').addEventListener('click', enregistrerResultatWod);
+  /* LOT-25, L-3 : changer de vue ou ouvrir un groupe redessine la liste, sans rien écrire */
+  document.getElementById('wod-resultats-vue').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    var v = b.id === 'wod-vue-wod' ? 'wod' : b.id === 'wod-vue-date' ? 'date' : null;
+    if (!v || v === wodVueResultats) return;
+    wodVueResultats = v;
+    afficherResultatsWod(false);
+  });
   document.getElementById('wod-resultats-liste').addEventListener('click', function (e) {
+    var gb = e.target.closest ? e.target.closest('button[data-groupe-btn]') : null;
+    if (gb) {
+      var k = gb.getAttribute('data-groupe-btn');
+      if (wodGroupesOuverts[k] === true) delete wodGroupesOuverts[k]; else wodGroupesOuverts[k] = true;
+      afficherResultatsWod(false);
+      var nb = document.querySelector('#wod-resultats-liste button[data-groupe-btn="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+      if (nb) nb.focus();
+      return;
+    }
     var m = e.target.closest ? e.target.closest('button[data-modifier-id]') : null;
     if (m) { ouvrirModificationResultatWod(m.getAttribute('data-modifier-id')); return; }   /* LOT-25, L-2 */
     var b = e.target.closest ? e.target.closest('button[data-resultat-id]') : null;
@@ -25747,7 +25893,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v243';
+  var APP_VERSION = 'v244';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

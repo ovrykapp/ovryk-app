@@ -14,7 +14,7 @@ texte B3. Données FABRIQUÉES (titres génériques, catalogue fictif), aucun vr
   M6 résultat disparu entre l'ouverture et l'enregistrement : message, rien n'est écrit
   M7 stockage plein : alerte « ta modification n'est PAS enregistrée », réessai réussi, alerte retirée
   M8 390 et 375 px : Modifier et Supprimer côte à côte, 44 px de haut au moins, aucun débordement
-  M9 nouveau résultat enregistré depuis une carte : jamais de champ sig
+  M9 nouveau résultat enregistré depuis une carte : sig = signature du WOD (v244, L-3 ; L-2 ne l'écrivait pas), anciens sans sig ajouté
   M10 aller-retour d'export avec sig : restauré à l'identique sur un autre appareil fabriqué ; ancienne sauvegarde sans
       sig : restaurée à l'identique, sans sig ajouté
   M11 restauration : ligne « N résultats modifiés depuis seraient remplacés », dans l'écran et dans la confirmation ;
@@ -221,7 +221,9 @@ with sync_playwright() as p:
         page.click('.wod-resultat-btn'); page.wait_for_timeout(200); page.fill('#wod-f-min', '11'); page.fill('#wod-f-sec', '0'); enregistrer(page)
         neufs = [r for r in res(page) if r['id'] not in ids0]
         if page.is_visible('#wod-resultats'): page.click('#wod-resultats-fermer'); page.wait_for_timeout(100)
-        check(len(neufs) == 1 and 'sig' not in neufs[0] and list(neufs[0].keys()) == ORDRE, 'M9 nouveau résultat : aucun champ sig (L-2 ne l’écrit jamais)')
+        sig_w = page.evaluate("(w) => window.OVRYK_WOD_BIBLIOTHEQUE.signature(w)", cat['wods'][0])
+        check(len(neufs) == 1 and neufs[0].get('sig') == sig_w and list(neufs[0].keys()) == ORDRE_SIG and all(r.get('sig') == x.get('sig') for r in res(page) for x in SEED if x['id'] == r['id']),
+              'M9 nouveau résultat (v244, L-3) : sig égal à la signature du WOD, ordre des clés fixe ; aucun sig ajouté aux anciens (%s)' % (neufs[0].get('sig') if neufs else None))
 
         # M10 aller-retour d'export avec sig, puis ancienne sauvegarde sans sig
         data_exp, fichier = exporter(page, 'l2-export-sig.json')

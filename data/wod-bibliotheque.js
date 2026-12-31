@@ -379,6 +379,50 @@
     return ('0000000' + h.toString(16)).slice(-8);
   }
 
+  /* LOT-25, L-3 (v244) : signature stable d'un WOD, écrite dans les nouveaux résultats (champ sig) pour reconnaître
+     un même WOD après un réimport qui renumérote les identifiants ou renomme un WOD. FNV-1a 32 bits (même calcul
+     que l'empreinte, qui reste inchangée) du WOD du catalogue SANS id, nom ni catégorie, clés triées à chaque
+     niveau (l'ordre des clés du fichier ne compte pas ; l'ordre des créneaux et de l'échelle, si). Ne jamais
+     modifier cette fonction : les signatures déjà enregistrées ne se compareraient plus (valeurs figées dans
+     dossier-lots/tests/test_wod_signature.js). Ne lève jamais d'exception : null si le WOD n'est pas un objet ou
+     ne se lit pas (le résultat est alors enregistré sans sig, jamais avec sig null). */
+  var SIG_SANS = { id: true, nom: true, categorie: true };
+  function texteCanonique(v, profondeur) {
+    if (profondeur > 20) throw new Error('trop profond');
+    if (Array.isArray(v)) {
+      var t = [];
+      for (var i = 0; i < v.length; i++) {
+        var e = v[i];
+        t.push(e === undefined || typeof e === 'function' ? 'null' : texteCanonique(e, profondeur + 1));
+      }
+      return '[' + t.join(',') + ']';
+    }
+    if (v !== null && typeof v === 'object') {
+      var ks = Object.keys(v).sort(), parts = [];
+      for (var j = 0; j < ks.length; j++) {
+        var x = v[ks[j]];
+        if (x === undefined || typeof x === 'function') continue;
+        if (profondeur === 0 && SIG_SANS[ks[j]] === true) continue;
+        parts.push(JSON.stringify(ks[j]) + ':' + texteCanonique(x, profondeur + 1));
+      }
+      return '{' + parts.join(',') + '}';
+    }
+    var s = JSON.stringify(v);
+    return s === undefined ? 'null' : s;
+  }
+  function signature(w) {
+    try {
+      if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
+      var s = texteCanonique(w, 0), h = 0x811c9dc5;
+      for (var i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+      }
+      var r = ('0000000' + h.toString(16)).slice(-8);
+      return /^[0-9a-f]{8}$/.test(r) ? r : null;
+    } catch (e) { return null; }
+  }
+
   /* cap en secondes d'un for time : cap écrit, sinon horloge, sinon la règle de la carte
      (estimation + 25 %, arrondie aux 5 minutes, au moins 5 minutes) */
   function capSecondes(w) {
@@ -396,6 +440,7 @@
     parNom: function (nom) { return Object.prototype.hasOwnProperty.call(PAR_NOM, nom) ? PAR_NOM[nom] : null; },
     estimer: estimer,
     empreinte: empreinte,
+    signature: signature,
     capSecondes: capSecondes,
     reposEntreRounds: reposEntreRounds,
     reposFinal: reposFinal,

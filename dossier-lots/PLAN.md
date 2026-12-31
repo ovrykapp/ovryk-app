@@ -251,7 +251,8 @@ Plan approuvé par Ruben le 2026-12-30 (inventaire complet et décisions dans LO
 * L-1 fait : voir LOT-25.md.
 * L-2 (v243) livrée : auditée par Opus (SÛR POUR PUSH), M1 corrigé (singulier de la ligne « modifiés »), fusionnée (0c48e77) et poussée, tag v243-stable : voir LOT-25.md.
 * ÉCARTÉ (audit de L-2, M2) : double tap sur « Modifier » (même cas que le constat 5 : le second tap tombe sur le formulaire ouvert, aucune écriture sans « Enregistrer »).
-* À ne pas oublier pour L-3 (audit de L-2) :
-  * R1 : plafond utile de 683 caractères par résultat avec sig (700 moins le champ sig), à tester.
-  * R2 : à ajouter à la suite de tests : aller-retour de la sauvegarde en ligne avec sig ; ligne « modifiés » en mode annulation ; perte de sig par v242 ; deux modifications de suite pendant un stockage plein.
-  * R3 : limite de la pastille pendant un stockage plein.
+* Points de l'audit de L-2, traités en L-3 (v244) :
+  * FAIT (L-3) R1 : plafond utile de 683 caractères par résultat avec sig (700 moins le champ sig) testé (U1, G2, G13) ; refus propre dans le formulaire (message « trop long »).
+  * FAIT (L-3) R2 : ajoutés à la suite de tests (test_wod_groupes.py) : aller-retour de la sauvegarde en ligne avec sig (G9) ; ligne « modifiés » en mode annulation (G10) ; perte de sig par v242-stable et garde par v243-stable (G11) ; deux modifications de suite pendant un stockage plein (G12).
+  * FAIT (L-3) R3 : la pastille « Non enregistré » apparaît aussi sur une modification pas encore écrite (G12).
+* L-3 (v244) faite en local (branche lot-25-l3), audit Opus avant tout push : voir LOT-25.md.

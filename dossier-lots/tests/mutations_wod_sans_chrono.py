@@ -22,7 +22,8 @@ MINUTEUR = "    if (hasPendingWrites() && !storageRetryTimer) {\n      storageRe
 # (nom, cible, fichier, [(ancre, remplacement), ...])
 MUTATIONS = [
     ('empreinte : graine FNV changée', 'empreinte', BIB, [("var s = JSON.stringify(w), h = 0x811c9dc5;", "var s = JSON.stringify(w), h = 0x811c9dc4;")]),
-    ('empreinte : un décalage changé', 'empreinte', BIB, [("(h << 8) + (h << 24))) >>> 0;", "(h << 8) + (h << 23))) >>> 0;")]),
+    ('empreinte : un décalage changé', 'empreinte', BIB, [("var s = JSON.stringify(w), h = 0x811c9dc5;\n    for (var i = 0; i < s.length; i++) {\n      h ^= s.charCodeAt(i);\n      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;",
+       "var s = JSON.stringify(w), h = 0x811c9dc5;\n    for (var i = 0; i < s.length; i++) {\n      h ^= s.charCodeAt(i);\n      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 23))) >>> 0;")]),   # LOT-25, L-3 : ancre allongée (la signature reprend la même boucle)
     ('empreinte : retirée de la bibliothèque', 'empreinte', BIB, [("    empreinte: empreinte,\n", "")]),
     ('cap : arrondi changé', 'empreinte', BIB, [("    var e = estimer(w);\n    return Math.max(300, Math.ceil(e * 1.25 / 300) * 300);",
                                                  "    var e = estimer(w);\n    return Math.max(300, Math.round(e * 1.25 / 300) * 300);")]),
@@ -32,7 +33,7 @@ MUTATIONS = [
     ('ovryk.wodRun effacée au démarrage', 'navigateur', 'index.html', [("  setActiveView(initialTarget);\n",
         "  setActiveView(initialTarget);\n  try { localStorage.removeItem('ovryk.wodRun'); } catch (e) {}\n")]),
     ('ovryk.wodRun oubliée par la réinitialisation', 'navigateur', 'index.html', [("    localStorage.removeItem('ovryk.wodRun');\n", "")]),
-    ('résultat : empreinte calculée sur autre chose', 'navigateur', 'index.html', [("      empreinte: bib.empreinte(w)\n", "      empreinte: bib.empreinte({ id: w.id, creneaux: w.creneaux })\n")]),
+    ('résultat : empreinte calculée sur autre chose', 'navigateur', 'index.html', [("      empreinte: bib.empreinte(w),\n", "      empreinte: bib.empreinte({ id: w.id, creneaux: w.creneaux }),\n")]),   # LOT-25, L-3 : sig suit l'empreinte
     ('résultat : cap calculé autrement', 'navigateur', 'index.html', [("var cap = w.format === 'for_time' ? bib.capSecondes(w) : null;",
         "var cap = w.format === 'for_time' ? Math.round(bib.estimer(w) * 1.25) : null;")]),
     ('écriture à l’ouverture de « Mes résultats »', 'navigateur', 'index.html', [("  function afficherResultatsWod(echec) {\n",

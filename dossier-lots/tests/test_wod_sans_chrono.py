@@ -92,6 +92,7 @@ def poser(page, ids):
 
 VUE = """() => { const v = document.getElementById('view-wod').cloneNode(true);
   v.querySelectorAll('.wod-start, .wod-chrono-indispo, .wod-start-refus').forEach(e => e.remove());
+  v.querySelectorAll('#wod-resultats-vue').forEach(e => e.remove());   /* LOT-25, L-3 (v244) : bascule de « Mes résultats », panneau caché */
   const cartes = [...v.querySelectorAll('.wod-carte')].map(c => [c.getAttribute('data-wod-id'),
     [...c.children].map(x => x.tagName + '.' + x.className + ':' + x.textContent)]);
   return { cartes: cartes, texte: v.textContent.replace(/\\s+/g, ' ').trim() }; }"""
