@@ -76,3 +76,8 @@ Un autre site peut être visé avec la variable OVRYK_URL (c'est ce que fait mut
 * mutations_lot25_l3.py : 3 témoins (test_wod_groupes, test_wod_signature, test_wod_modifier) et 20 mutations de index.html et de data/wod-bibliotheque.js (dont M1 et le cache périmé). Dernière ligne « 23 / 23 ».
 * mutations_wod_sans_chrono.py : deux ancres allongées ou mises à jour en v244 (la signature reprend la boucle FNV de l'empreinte ; une virgule après l'empreinte dans metaResultatWod), mêmes mutations. test_wod_sans_chrono.py, S2 : la bascule « Par date / Par WOD » (panneau « Mes résultats », caché) est retirée avant la comparaison avec v240.
 
+## LOT-26 (v245) : lancement d'un WOD
+
+* test_wod_lance.py <dossier de travail> (site servi sur OVRYK_URL ; tag v244-stable requis) : L1 valeurs hostiles sur ovryk.wodLance, L2 sans lancement (pas de bouton Enregistrer, rien n'est écrit à l'ouverture), L3 Lancer, L4 rechargement, L5 second lancement avec confirmation, L6 Annuler le lancement, L7 résultat enregistré, L8 stockage plein à l'enregistrement, L9 stockage plein au lancement, L10 réimport qui renumérote, L11 catalogue absent ou illisible, L12 même signature, L13 export, L14 sauvegarde en ligne, L15 restauration, L16 réinitialisation, L17 390 et 375 px, L18 identique à v244-stable, L19 bouton périmé.
+* mutations_lot26.py : 2 témoins (test_wod_lance, test_wod_resultats) et 16 mutations de index.html. Dernière ligne « 18 / 18 ».
+* restore_commun.py : lancer_wod(page, id) et ouvrir_resultat_wod(page, id), pour les tests qui enregistrent un résultat depuis une carte.

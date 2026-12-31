@@ -28,8 +28,8 @@ MUTATIONS = [
     ('cap : arrondi changé', 'empreinte', BIB, [("    var e = estimer(w);\n    return Math.max(300, Math.ceil(e * 1.25 / 300) * 300);",
                                                  "    var e = estimer(w);\n    return Math.max(300, Math.round(e * 1.25 / 300) * 300);")]),
     ('précache : data/wod-chrono.js remis sans le fichier', 'precache', 'sw.js', [("  './data/wod-bibliotheque.js',\n", "  './data/wod-bibliotheque.js',\n  './data/wod-chrono.js',\n")]),
-    ('carte : bouton Start remis', 'navigateur', 'index.html', [("    carte.appendChild(resultat);\n",
-        "    carte.appendChild(resultat);\n    var st = wodEl('button', 'btn-primary wod-start', 'Start'); st.type = 'button'; carte.appendChild(st);\n")]),
+    ('carte : bouton Start remis', 'navigateur', 'index.html', [("    carte.appendChild(zone);\n",
+        "    carte.appendChild(zone);\n    var st = wodEl('button', 'btn-primary wod-start', 'Start'); st.type = 'button'; carte.appendChild(st);\n")]),   # LOT-26 (v245) : ancre de la zone d'actions
     ('ovryk.wodRun effacée au démarrage', 'navigateur', 'index.html', [("  setActiveView(initialTarget);\n",
         "  setActiveView(initialTarget);\n  try { localStorage.removeItem('ovryk.wodRun'); } catch (e) {}\n")]),
     ('ovryk.wodRun oubliée par la réinitialisation', 'navigateur', 'index.html', [("    localStorage.removeItem('ovryk.wodRun');\n", "")]),

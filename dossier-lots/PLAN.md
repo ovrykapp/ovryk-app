@@ -263,3 +263,10 @@ Plan approuvé par Ruben le 2026-12-30 (inventaire complet et décisions dans LO
   * R3 (cosmétique) : l'en-tête d'un groupe affiche « Meilleur Rx » ou « Meilleur adapté » même quand ce niveau n'a qu'un résultat (la carte, elle, n'a pas de badge).
   * R4 (limite connue) : un catalogue réexporté avec des accents décomposés (NFD au lieu de NFC) changerait la signature, même limite que l'empreinte.
   * R5 (limite connue) : la pastille « Non enregistré » d'un résultat dans un groupe fermé ne se voit pas ; l'alerte de stockage plein reste affichée en haut du panneau.
+
+## LOT-26 : lancement d'un WOD (2026-12-31)
+
+Demande de Ruben, sans plan, une seule livraison (v245) : bouton « Lancer » sur chaque carte, « Enregistrer mon résultat » seulement après le lancement, clé temporaire ovryk.wodLance hors DB_KEYS. Voir LOT-26.md.
+* Choix pris sans question (interface) : la confirmation « Remplacer le WOD lancé par celui-ci ? » est demandée dès qu'un lancement valide existe, même si son WOD n'est plus affiché ; « Annuler le lancement » sans confirmation.
+* Limite connue : stockage plein à l'enregistrement, le lancement reste et le résultat reste enregistrable : un second enregistrement depuis la carte crée un second résultat (voulu par la décision 5).
+* Le graphique des résultats (L-4 du LOT-25) n'est pas commencé.

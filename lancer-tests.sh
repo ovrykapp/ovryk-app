@@ -92,6 +92,8 @@ suite "WOD : modifier un résultat" $PY $T/test_wod_modifier.py "$OUT"
 if [ -n "$WOD_JSON" ]; then suite "WOD : signature" node $T/test_wod_signature.js --catalogue "$WOD_JSON"
 else suite "WOD : signature" node $T/test_wod_signature.js; fi
 suite "WOD : groupes et signature" env OVRYK_WOD_CATALOGUE="$WOD_JSON" $PY $T/test_wod_groupes.py "$OUT"
+# LOT-26 (v245) : lancement d'un WOD (clé ovryk.wodLance hors DB_KEYS), Enregistrer seulement après Lancer
+suite "WOD : lancement" $PY $T/test_wod_lance.py "$OUT"
 # retouches-3 (v240) : mutations de la validation du catalogue et de l'interface (catalogue illisible, stockage plein)
 suite "WOD : mutations de la validation" $PY $T/mutations_wod_validation.py
 suite "WOD : mutations de l'interface" $PY $T/mutations_wod_interface.py
@@ -105,6 +107,7 @@ suite "WOD : mutations sans chrono" $PY $T/mutations_wod_sans_chrono.py
 suite "LOT-25 : mutations de L-1" $PY $T/mutations_lot25_l1.py
 suite "LOT-25 : mutations de L-2" $PY $T/mutations_lot25_l2.py
 suite "LOT-25 : mutations de L-3" $PY $T/mutations_lot25_l3.py
+suite "LOT-26 : mutations du lancement" $PY $T/mutations_lot26.py
 if [ -n "$WOD_TXT" ] && [ -n "$WOD_JSON" ]; then
   custom "WOD : anti-recopie" "ANTI_RECOPIE_OK" "ANTI_RECOPIE_FAIL" node outils/anti-recopie-wod.js "$WOD_TXT" "$WOD_JSON"
 fi

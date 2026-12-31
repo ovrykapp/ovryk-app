@@ -103,6 +103,20 @@ def jget(page, key):
     v = page.evaluate("(k) => localStorage.getItem(k)", key); return json.loads(v) if v is not None else None
 def jset(page, key, value): page.evaluate("([k, v]) => localStorage.setItem(k, v)", [key, json.dumps(value)])
 def rawset(page, key, value): page.evaluate("([k, v]) => localStorage.setItem(k, v)", [key, value])
+def lancer_wod(page, wod_id=None):
+    """LOT-26 (v245) : « Enregistrer mon résultat » n'apparaît qu'après « Lancer ». Lance la carte du WOD wod_id (sinon la
+    première carte), en acceptant la confirmation si un autre WOD est lancé. Renvoie l'identifiant de la carte."""
+    sel = '#wod-cartes .wod-carte' + ('[data-wod-id="%s"]' % wod_id if wod_id else '')
+    wid = page.get_attribute(sel, 'data-wod-id')
+    l = '#wod-cartes .wod-lancer-btn[data-wod-id="%s"]' % wid
+    if page.query_selector(l):
+        page.click(l); page.wait_for_timeout(150)
+        if page.is_visible('#confirm-modal-overlay'): page.click('#confirm-modal-confirm'); page.wait_for_timeout(150)
+    return wid
+def ouvrir_resultat_wod(page, wod_id=None):
+    """LOT-26 : lance la carte puis ouvre son formulaire « Enregistrer mon résultat »"""
+    wid = lancer_wod(page, wod_id)
+    page.click('#wod-cartes .wod-resultat-btn[data-wod-id="%s"]' % wid); page.wait_for_timeout(200)
 def settings(page):
     page.click('.nav-btn[data-target="dashboard"]'); page.wait_for_timeout(150); page.click('#dash-settings-btn'); page.wait_for_timeout(400)
 def home(page): page.click('.nav-btn[data-target="dashboard"]'); page.wait_for_timeout(300)
