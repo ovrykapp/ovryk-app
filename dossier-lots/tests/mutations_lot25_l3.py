@@ -34,9 +34,13 @@ MUTATIONS = [
      [("      if (wodGroupesOuverts[k] === true) delete wodGroupesOuverts[k]; else wodGroupesOuverts[k] = true;",
        "      if (wodGroupesOuverts[k] === true) delete wodGroupesOuverts[k]; else wodGroupesOuverts[k] = true; try { localStorage.setItem('ovryk.wodSettings', localStorage.getItem('ovryk.wodSettings') || '{}'); } catch (e2) {}")], 'G4'),
     ('groupes par empreinte seulement (sig ignoré)', 'groupes', HTML,
-     [("      var s = r.sig || table[r.empreinte];", "      var s = table[r.empreinte];")], 'G6 les deux résultats avec sig'),
+     [("      var s = r.sig || propres[r.empreinte] || table[r.empreinte];", "      var s = table[r.empreinte];")], 'G6 les deux résultats avec sig'),   # ancre mise à jour avec M1
     ('anciens résultats : pas de recherche dans le catalogue', 'groupes', HTML,
-     [("        if (s && table[e] === undefined) table[e] = s;", "        void s;")], 'G3 un groupe pour le WOD'),
+     [("        if (s && table[e] === undefined) table[e] = s;", "        void s;")], 'U2 groupe'),   # M1 : G3 réunit désormais par le voisin avec sig
+    ('M1 : anciens sans sig, pas de recherche parmi les résultats avec sig', 'groupes', HTML,
+     [("      var s = r.sig || propres[r.empreinte] || table[r.empreinte];", "      var s = r.sig || table[r.empreinte];")], 'U3 M1 catalogue absent'),
+    ('cache du catalogue jamais renouvelé après un réimport', 'groupes', HTML,
+     [("    if (wodSigCache.de === lu && wodSigCache.table) return wodSigCache.table;", "    if (wodSigCache.table) return wodSigCache.table;")], 'U4 cache'),
     ('badge Meilleur par empreinte (groupes ignorés)', 'groupes', HTML,
      [("      var k = (cles ? cles[r.id] : r.empreinte) + '|' + (r.rx ? 'rx' : 'adapte');", "      var k = r.empreinte + '|' + (r.rx ? 'rx' : 'adapte');")], 'G6 badge Meilleur'),
     ('badge Meilleur même pour un résultat seul', 'groupes', HTML,

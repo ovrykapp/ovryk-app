@@ -25643,11 +25643,16 @@
     wodSigCache = { de: lu, table: table };
     return table;
   }
-  /* identifiant de résultat -> clé de groupe ('s:' + signature ou 'e:' + empreinte) */
+  /* identifiant de résultat -> clé de groupe ('s:' + signature ou 'e:' + empreinte).
+     LOT-25, L-3 (M1 de l'audit) : un ancien résultat sans sig prend d'abord le sig d'un résultat de même empreinte
+     (même empreinte = même WOD, id compris), puis seulement le catalogue : sans catalogue, un ancien et un nouveau
+     résultat du même WOD restent dans un seul groupe, comme en v243. Affichage seulement : rien n'est écrit,
+     aucun sig n'est ajouté à un résultat ; table refaite à chaque appel (jamais mise en cache). */
   function clesGroupesWod(liste) {
-    var table = sigParEmpreinteWod(liste), cles = Object.create(null);
+    var table = sigParEmpreinteWod(liste), cles = Object.create(null), propres = Object.create(null);
+    liste.forEach(function (r) { if (r.sig && propres[r.empreinte] === undefined) propres[r.empreinte] = r.sig; });
     liste.forEach(function (r) {
-      var s = r.sig || table[r.empreinte];
+      var s = r.sig || propres[r.empreinte] || table[r.empreinte];
       cles[r.id] = s ? 's:' + s : 'e:' + r.empreinte;
     });
     return cles;

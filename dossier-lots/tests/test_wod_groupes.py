@@ -4,14 +4,18 @@ génériques, catalogue fictif), sauvegarde en ligne simulée (routes Playwright
   U1 R1 plafond : 700 caractères sans sig acceptés ; le même avec sig (717) refusé ; 683 utiles avec sig (700) acceptés, 701 refusés
   U2 groupe d'un résultat : sig s'il est écrit ; sinon signature du WOD du catalogue de même empreinte ; sinon l'empreinte ;
      ces lectures n'écrivent rien
+  U3 M1 de l'audit : catalogue absent ou illisible, anciens sans sig et nouveau avec sig du même WOD (même empreinte) :
+     un seul groupe, un seul badge Meilleur comme en v243, aucun sig ajouté, rien n'est écrit (fonctions et écran)
+  U4 cache du catalogue : réimport renuméroté puis retour, relus dans la même page sans rechargement (jamais de table périmée)
   G1 nouveau résultat : sig = signature du WOD, ordre des clés fixe ; ancien résultat modifié : aucun sig ajouté
   G2 R1 dans le formulaire : note trop longue avec sig, refus propre (message « trop long », rien n'est écrit, formulaire ouvert)
   G3 « Par WOD » : un groupe par WOD (ancien sans sig et nouveau avec sig réunis), nombre, meilleurs Rx et adapté,
      résultat seul montré tel quel, empreinte inconnue groupée à part, groupes du plus récent au plus ancien
   G4 rien n'est écrit : ouvrir la liste, changer de vue, ouvrir et fermer un groupe, fermer le panneau
   G5 modifier et supprimer depuis un groupe ouvert : la vue et le groupe restent
-  G6 réimport qui renumérote les identifiants : les résultats avec sig restent groupés, l'ancien sans sig retombe sur
-     son empreinte (groupe à part, jamais mélangé à tort), badge Meilleur par groupe
+  G6 réimport qui renumérote les identifiants : les résultats avec sig restent groupés, les anciens sans sig de même
+     empreinte qu'un résultat avec sig les rejoignent (M1), l'ancien sans voisin avec sig retombe sur son empreinte
+     (à part, jamais mélangé à tort), badge Meilleur par groupe
   G7 390 et 375 px : bascule, bouton du groupe, Modifier et Supprimer d'au moins 44 px, aucun débordement
   G8 mêmes badges Meilleur qu'en v243 (code de v243-stable lu par git show) quand le catalogue est inchangé : catalogue
      fictif, et catalogue privé si OVRYK_WOD_CATALOGUE est donné (comptes seulement)
@@ -202,6 +206,37 @@ with sync_playwright() as p:
         check(cles == {'ru000001': 's:a1b2c3d4', 'ru000002': 's:' + sA, 'ru000003': 'e:ffff0001'},
               'U2 groupe : sig écrit, sinon signature du WOD de même empreinte, sinon empreinte (%s)' % cles)
         check(pg.evaluate("() => JSON.stringify(Object.assign({}, localStorage))") == avant, 'U2 calcul des groupes : aucune écriture')
+        # U3 M1 de l'audit : catalogue absent ou illisible, anciens sans sig et nouveau avec sig du même WOD (même empreinte) :
+        #    un seul groupe, un seul badge Meilleur par niveau, comme la règle de v243 (empreinte seule) ; rien n'est écrit
+        M1 = [rec('rm1old01', 1, empreinte=eA, score={'t': 700}), rec('rm1old02', 2, empreinte=eA, score={'t': 650}),
+              rec('rm1new01', 3, empreinte=eA, sig=sA, score={'t': 600})]
+        bruts_m1 = [json.dumps(r, separators=(',', ':'), ensure_ascii=False) for r in M1]
+        for nom_cat, val in (('absent', None), ('illisible', '{"version":1,"wods":[{"x":1}]}')):
+            pg.evaluate("([k, v]) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }", [CAT, val])
+            avant = pg.evaluate("() => JSON.stringify(Object.assign({}, localStorage))")
+            r3 = pg.evaluate("""(l) => { const n = l.map(window.__t.norm), c = window.__t.cles(n);
+                return { cles: Object.values(c), v243: Object.keys(window.__t.ids(n, null)).sort(), v244: Object.keys(window.__t.ids(n, c)).sort(),
+                         apres: n.map(r => JSON.stringify(r)) }; }""", M1)
+            check(r3['cles'] == ['s:' + sA] * 3 and r3['v244'] == r3['v243'] == ['rm1new01'] and r3['apres'] == bruts_m1,
+                  'U3 M1 catalogue %s : un seul groupe (%s), un seul badge comme en v243 (%s / %s), aucun sig ajouté' % (nom_cat, sorted(set(r3['cles'])), r3['v244'], r3['v243']))
+            check(pg.evaluate("() => JSON.stringify(Object.assign({}, localStorage))") == avant, 'U3 M1 catalogue %s : aucune écriture' % nom_cat)
+        # U3 à l'écran, catalogue absent : « Par WOD » montre un seul groupe de 3 résultats, un seul badge Meilleur
+        pg.evaluate("(k) => localStorage.removeItem(k)", CAT); R.jset(pg, CLE, M1); pg.reload(); pg.wait_for_timeout(400)
+        avant_cle = brut(pg)
+        vue_liste(pg); par_wod(pg); gs = groupes(pg)
+        if len(gs) == 1 and gs[0].get('groupe'): basculer_groupe(pg, gs[0]['groupe'])
+        check(len(gs) == 1 and gs[0].get('groupe') == 's:' + sA and '3 résultats' in gs[0]['texte'] and badges(pg) == ['rm1new01'] and brut(pg) == avant_cle,
+              'U3 M1 écran sans catalogue : un seul groupe de 3 résultats, un seul badge Meilleur, clé inchangée (%s, %s)' % ([g.get('groupe') or g.get('seul') for g in gs], badges(pg)))
+        fermer_liste(pg)
+        # U4 cache du catalogue : un réimport (même page, sans rechargement) est relu ; un ancien résultat sans voisin avec sig
+        #    suit le catalogue courant, jamais une table périmée
+        seul = [pg.evaluate("(r) => window.__t.norm(r)", rec('ru000002', 2, empreinte=eA))]
+        cle_seul = lambda: pg.evaluate("(l) => window.__t.cles(l)['ru000002']", seul)
+        poser_catalogue(pg, [A, Bw]); k1 = cle_seul()
+        poser_catalogue(pg, [dict(A, id='w0999'), Bw]); k2 = cle_seul()
+        poser_catalogue(pg, [A, Bw]); k3 = cle_seul()
+        check(k1 == 's:' + sA and k2 == 'e:' + eA and k3 == 's:' + sA,
+              'U4 cache : catalogue d’origine, puis réimport renuméroté, puis retour, relus sans rechargement (%s, %s, %s)' % (k1, k2, k3))
         check(not u_err, 'U aucune erreur JavaScript (%s)' % u_err[:1])
         ctx.close()
 
@@ -302,14 +337,19 @@ with sync_playwright() as p:
         gs = groupes(page)
         gS = [g for g in gs if g.get('groupe') == 's:' + sA]
         gE = [g for g in gs if g.get('groupe') == 'e:' + eA]
-        check(gS and '2 résultats' in gS[0]['texte'] and 'Meilleur Rx : 9:00' in gS[0]['texte'], 'G6 les deux résultats avec sig restent groupés malgré la renumérotation (%s)' % (gS[0]['texte'][:100] if gS else gs))
-        check(gE and '2 résultats' in gE[0]['texte'], 'G6 les anciens sans sig retombent sur leur empreinte : groupe à part, jamais mélangés à tort (%s)' % [g.get('groupe') or g.get('seul') for g in gs])
+        gI = [g for g in gs if g.get('seul') == 'rinco001']   # rinco002 supprimé en G5 : rinco001 reste seul, sur son empreinte
+        # M1 de l'audit : les 2 anciens sans sig ont l'empreinte du résultat avec sig enregistré avant le réimport (même WOD) :
+        # ils rejoignent son groupe, comme en v243 ; les 2 résultats avec sig restent groupés malgré la renumérotation
+        check(gS and '4 résultats' in gS[0]['texte'] and 'Meilleur Rx : 9:00' in gS[0]['texte'] and 'Meilleur adapté : 13:20' in gS[0]['texte'] and not gE,
+              'G6 les deux résultats avec sig restent groupés malgré la renumérotation, avec les anciens de même empreinte (M1) (%s)' % (gS[0]['texte'][:100] if gS else gs))
+        check(len(gI) == 1 and 'rinco001' not in json.dumps(gS),
+              'G6 les anciens sans sig ni voisin avec sig retombent sur leur empreinte : groupe à part, jamais mélangés à tort (%s)' % [g.get('groupe') or g.get('seul') for g in gs])
         par_date(page)
         check(N2 in badges(page) and NEUF not in badges(page), 'G6 badge Meilleur par signature : 9:00 bat 10:00 (%s)' % badges(page))
         check(ecrit(page) == [], 'G6 réimport puis lecture : rien n’est écrit (%s)' % ecrit(page))
 
         # G7 390 et 375 px
-        par_wod(page); basculer_groupe(page, 's:' + sA); basculer_groupe(page, 'e:' + eA)
+        par_wod(page); basculer_groupe(page, 's:' + sA)   # M1 : plus de groupe e:eA (les anciens ont rejoint le groupe signé)
         for w, h in ((390, 844), (375, 667)):
             page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(200)
             mes = page.evaluate("""() => {
