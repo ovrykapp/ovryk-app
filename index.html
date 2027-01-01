@@ -6990,6 +6990,43 @@
     box-shadow: inset 0 0 0 1.5px var(--v2-plein);
   }
   .cycle-rest-line { color: var(--v2-sec); }
+  /* SKIN V2, D5 : Séance. Carte opaque, barre du haut en verre ; séries d'échauffement
+     en bleu (classe is-warmup posée à l'affichage), série en cours en orange. */
+  #seance-active-view .live-card { background: var(--v2-carte); border: 0; box-shadow: 0 1px 2px var(--v2-ombre); }
+  #seance-active-view .live-card .haltero-set-row.is-warmup .haltero-set-name,
+  #seance-active-view .live-card .haltero-set-row.is-warmup .haltero-set-kg { color: var(--v2-chaud); }
+  #seance-active-view .live-card .haltero-set-row.is-warmup .haltero-rep-dot.is-pending { border-color: color-mix(in srgb, var(--v2-chaud) 55%, transparent); }
+  #seance-active-view .live-card .haltero-set-row.is-warmup .haltero-rep-dot.is-done { background: var(--v2-chaud); border-color: var(--v2-chaud); }
+  /* onglet Séance actif : une ancienne règle plus précise (.nav-btn[data-target="seance"].active)
+     le rendait carré, large de 72 px et haut de 100 % ; même lentille que les autres onglets. */
+  .bottom-nav .nav-btn[data-target="seance"].active {
+    width: auto;
+    height: auto;
+    border-radius: 30px;
+  }
+  /* séance en cours : barre d'onglets et barre du haut en verre, comme ailleurs (l'ancienne
+     règle de séance posait un fond opaque et un cadre) */
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav {
+    left: var(--nav-margin);
+    right: var(--nav-margin);
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    height: auto;
+    min-height: var(--nav-height);
+    border-radius: var(--r-dock);
+    background: var(--v2-verre);
+    border: 0;
+  }
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav .nav-btn span { font-size: 12px; }
+  body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav .nav-btn.active { color: var(--v2-teinte); }
+  body.session-active #seance-sticky-topbar.seance-topbar {
+    background: var(--v2-verre);
+    border-bottom: 0;
+    box-shadow: 0 0.5px 0 var(--v2-trait);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav,
+    body.session-active #seance-sticky-topbar.seance-topbar { background: var(--v2-carte); }
+  }
 </style>
 </head>
 <body>
@@ -18302,7 +18339,7 @@
   function buildHalteroSetRow(sex, set, setIndex, isCurrent, index) {
     var row = document.createElement('div');
     var isUpcoming = !set.done && !isCurrent;
-    row.className = 'haltero-set-row' + (isCurrent ? ' is-current' : '') + (set.done ? ' is-done' : '') + (isUpcoming ? ' is-upcoming' : '');
+    row.className = 'haltero-set-row' + (isCurrent ? ' is-current' : '') + (set.done ? ' is-done' : '') + (isUpcoming ? ' is-upcoming' : '') + (set.warmup ? ' is-warmup' : '');
 
     var label = document.createElement('div');
     label.className = 'haltero-set-label';
@@ -26602,7 +26639,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v249';
+  var APP_VERSION = 'v250';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
