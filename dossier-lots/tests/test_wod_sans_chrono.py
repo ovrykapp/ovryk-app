@@ -100,6 +100,7 @@ VUE = """() => { const v = document.getElementById('view-wod').cloneNode(true);
   const tirage = v.querySelectorAll('#wod-regenerer-btn').length;
   v.querySelectorAll('#wod-regenerer-btn, .v2-wod-seg-actif').forEach(e => e.remove());
   v.appendChild(document.createTextNode(' [tirage:' + tirage + ']'));
+  v.querySelectorAll('#wod-catalogue').forEach(e => e.remove());   /* LOT-27, D7 (v252) : liste du bas nouvelle, contrôlée par test_wod_liste.py */
   const cartes = [...v.querySelectorAll('.wod-carte')].map(c => [c.getAttribute('data-wod-id'),
     [...c.children].map(x => x.tagName + '.' + x.className + ':' + x.textContent)]);
   return { cartes: cartes, texte: v.textContent.replace(/\\s+/g, ' ').trim() }; }"""
