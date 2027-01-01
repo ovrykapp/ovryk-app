@@ -103,6 +103,9 @@ else suite "WOD : empreinte et cap (v240)" node $T/test_wod_empreinte.js; fi
 # LOT-24 (v242) : chrono intégré retiré (point de retour v240-stable) ; rien n'en reste, empreinte et cap inchangés
 suite "WOD : sans chrono" $PY $T/test_wod_sans_chrono.py
 suite "WOD : mutations sans chrono" $PY $T/mutations_wod_sans_chrono.py
+# LOT-27, D7 (v252) : liste du bas de l'onglet WOD (catalogue privé filtré, lecture seule) et preuve que le test sait échouer
+suite "WOD : liste du catalogue" $PY $T/test_wod_liste.py "$OUT"
+suite "WOD : mutations de la liste" $PY $T/mutations_wod_liste.py
 # LOT-25, L-1 : les contrôles ajoutés en L-1 savent échouer (témoins, robustesse, mutations)
 suite "LOT-25 : mutations de L-1" $PY $T/mutations_lot25_l1.py
 suite "LOT-25 : mutations de L-2" $PY $T/mutations_lot25_l2.py
