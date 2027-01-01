@@ -6743,7 +6743,6 @@
   body:not(:has(#seance-sticky-topbar:not([hidden]), #storage-banner:not([hidden]))) { padding-top: 0; --v2-haut: env(safe-area-inset-top, 0px); }
   body:not(:has(#seance-sticky-topbar:not([hidden]), #storage-banner:not([hidden]))) main { padding-top: calc(20px + var(--v2-haut)); }
 
-  #view-dashboard .dash-top-row,
   #view-routine > .view-header,
   body:not(.session-active) #view-seance > .view-header,
   #view-wod > .view-header,
@@ -6761,12 +6760,10 @@
     color: var(--v2-sur-photo);
     background: var(--v2-photo-voile), var(--v2-photo, none) center 40% / cover no-repeat, var(--v2-photo-degrade);
   }
-  #view-dashboard .dash-top-row { --v2-photo: url('assets/img/squat.jpg'); flex-direction: row; align-items: flex-start; justify-content: space-between; }
   #view-routine > .view-header { --v2-photo: url('assets/img/disques.jpg'); }
   #view-seance > .view-header { --v2-photo: url('assets/img/seance.jpg'); }
   #view-wod > .view-header { --v2-photo: url('assets/img/wod.jpg'); }
   #view-progression > .view-header { --v2-photo: url('assets/img/progres.jpg'); }
-  #view-dashboard .dash-top-row::after,
   #view-routine > .view-header::after,
   body:not(.session-active) #view-seance > .view-header::after,
   #view-wod > .view-header::after,
@@ -6817,6 +6814,93 @@
   #view-dashboard .dash-top-row #dash-settings-btn svg,
   #view-routine > .view-header #cycle-new-btn svg { stroke: currentColor; }
   .v2-credits { margin-top: 18px; }
+  /* SKIN V2, D3 : Accueil. L'en-tête, les bandeaux et la carte du jour (ou la carte
+     de reprise de séance, ou « Lance ton premier cycle ») sont posés sur la photo,
+     dans un panneau de verre sombre ; la liste remonte ensuite sur le fond. Photo fixe
+     (CSS seul, aucune fonction JS touchée). */
+  :root {
+    --v2-teinte-photo: #ffad70;
+  }
+  #view-dashboard .v2-tete-accueil {
+    --v2-photo: url('assets/img/squat.jpg');
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    min-height: min(73dvh, calc(590px + var(--v2-haut)));
+    margin: calc(-20px - var(--v2-haut)) calc(-1 * max(20px, env(safe-area-inset-right, 0px))) 6px calc(-1 * max(20px, env(safe-area-inset-left, 0px)));
+    padding: calc(14px + var(--v2-haut)) max(16px, env(safe-area-inset-right, 0px)) 46px max(16px, env(safe-area-inset-left, 0px));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--v2-sur-photo);
+    background: var(--v2-photo-voile), var(--v2-photo) center 40% / cover no-repeat, var(--v2-photo-degrade);
+    /* tout ce qui est posé sur la photo lit les couleurs claires */
+    --text: var(--v2-sur-photo);
+    --text-2: var(--v2-sur-photo-2);
+    --home-text: var(--v2-sur-photo);
+    --home-text-2: var(--v2-sur-photo-2);
+    --accent-text: var(--v2-teinte-photo);
+  }
+  #view-dashboard .v2-tete-accueil::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 28px;
+    border-radius: 28px 28px 0 0;
+    background: var(--v2-fond);
+    pointer-events: none;
+  }
+  #view-dashboard .v2-tete-accueil .dash-top-row { margin: 0; padding: 4px 4px 0; align-items: flex-start; }
+  #view-dashboard .v2-tete-accueil .dash-top-row h1,
+  #view-dashboard .v2-tete-accueil .dash-header-title {
+    color: var(--v2-sur-photo);
+    font-size: 38px;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    text-shadow: var(--v2-photo-ombre);
+  }
+  #view-dashboard .v2-tete-accueil #dash-header-date { color: var(--v2-sur-photo-2); text-shadow: var(--v2-photo-ombre); }
+  #view-dashboard .v2-tete-accueil #dash-settings-btn {
+    background: var(--v2-verre-photo);
+    color: var(--v2-sur-photo);
+    -webkit-backdrop-filter: blur(11px) saturate(1.8);
+    backdrop-filter: blur(11px) saturate(1.8);
+    border: 0;
+    box-shadow: inset 0 0 0 0.7px var(--v2-bord-photo);
+  }
+  #view-dashboard .v2-tete-accueil #dash-settings-btn svg { stroke: currentColor; }
+  /* panneau de verre sombre : carte du jour, carte de reprise, premier cycle */
+  #view-dashboard .v2-tete-accueil .today-card,
+  #view-dashboard .v2-tete-accueil .dash-session-card,
+  #view-dashboard .v2-tete-accueil .dash-hero {
+    margin: 0;
+    padding: 18px;
+    border-radius: 34px;
+    border: 0;
+    background: var(--v2-verre-photo);
+    -webkit-backdrop-filter: blur(11px) saturate(1.8);
+    backdrop-filter: blur(11px) saturate(1.8);
+    box-shadow: inset 0 0 0 0.7px var(--v2-bord-photo), inset 0 1px 10px var(--v2-reflet), 0 10px 34px var(--v2-ombre);
+    color: var(--v2-sur-photo);
+  }
+  #view-dashboard .v2-tete-accueil .today-chip { background: transparent; padding: 0; color: var(--v2-sur-photo); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  #view-dashboard .v2-tete-accueil .today-load { color: var(--v2-sur-photo); font-size: 60px; }
+  #view-dashboard .v2-tete-accueil .dash-hero-title,
+  #view-dashboard .v2-tete-accueil .dash-session-title { color: var(--v2-sur-photo); }
+  #view-dashboard .v2-tete-accueil .dash-hero-sub,
+  #view-dashboard .v2-tete-accueil .dash-hero-eyebrow,
+  #view-dashboard .v2-tete-accueil .dash-session-meta { color: var(--v2-sur-photo-2); }
+  #view-dashboard .v2-tete-accueil .cycle-alert-banner,
+  #view-dashboard .v2-tete-accueil .cloud-home-line,
+  #view-dashboard .v2-tete-accueil .restore-interrupted-banner { margin: 0; }
+  #view-dashboard .v2-tete-accueil .restore-interrupted-banner { background: var(--v2-carte); color: var(--v2-texte); --text: var(--v2-texte); --text-2: var(--v2-sec); --accent-text: var(--v2-teinte); }
+  #view-dashboard .v2-tete-accueil .cycle-alert-banner,
+  #view-dashboard .v2-tete-accueil .cloud-home-line { background: var(--v2-verre-photo); color: var(--v2-sur-photo); }
+  /* sous la photo, sur le fond : couleurs du thème */
+  #view-dashboard .movements-title { color: var(--v2-texte); }
 </style>
 </head>
 <body>
@@ -6848,6 +6932,8 @@
 
     <section class="view" data-view="dashboard" id="view-dashboard">
 
+      <!-- lot design-v2 (D3) : tête de l'accueil posée sur la photo -->
+      <div class="v2-tete-accueil" id="v2-tete-accueil">
       <div class="dash-top-row">
         <div>
           <span class="dash-header-sub" id="dash-header-date"></span>
@@ -6896,20 +6982,12 @@
         <div class="today-ramp" id="today-ramp"></div>
         <button type="button" class="btn-primary today-cta" id="today-cta">Démarrer la séance</button>
       </div>
-
-      <h2 class="movements-title" id="movements-title" hidden>Mes mouvements</h2>
-      <div class="movements-list" id="movements-list" hidden></div>
-
       <div class="dash-hero" id="dash-hero" hidden>
         <span class="dash-hero-eyebrow">Commence ici</span>
         <h1 class="dash-hero-title">Lance ton premier cycle</h1>
         <p class="dash-hero-sub">Choisis un mouvement : l'app tire un cycle et prépare tes séances.</p>
         <button type="button" class="btn-primary" id="dash-hero-cta">Nouveau cycle</button>
       </div>
-
-      <!-- refonte de l'accueil : la carte du jour devient le hero (état
-           cycle haltéro ou Lifting sans cycle, renderDashboardSessionCardPlan),
-           la liste des exercices passe dans "Au programme" en dessous. -->
       <div class="dash-session-card" id="dash-session-card" hidden>
         <div class="dash-hero-head">
           <div class="dash-session-badges" id="dash-session-badges"></div>
@@ -6925,6 +7003,15 @@
         <button type="button" class="btn-primary" id="dash-session-cta"></button>
         <button type="button" class="routine-action-btn dash-session-secondary" id="dash-session-secondary-cta" hidden>Autre séance</button>
       </div>
+      </div>
+
+      <h2 class="movements-title" id="movements-title" hidden>Mes mouvements</h2>
+      <div class="movements-list" id="movements-list" hidden></div>
+
+
+      <!-- refonte de l'accueil : la carte du jour devient le hero (état
+           cycle haltéro ou Lifting sans cycle, renderDashboardSessionCardPlan),
+           la liste des exercices passe dans "Au programme" en dessous. -->
 
       <section class="dash-programme" id="dash-programme" hidden>
         <div class="dash-programme-head">
@@ -26426,7 +26513,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v247';
+  var APP_VERSION = 'v248';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
