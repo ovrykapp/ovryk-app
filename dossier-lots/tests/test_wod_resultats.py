@@ -38,8 +38,12 @@ def poser(page, ids):
 def cle(page): return page.evaluate("(k) => localStorage.getItem(k)", CLE)
 def liste(page): v = cle(page); return json.loads(v) if v else []
 def texte(page, sel): return (page.text_content(sel) or '').strip()
-def ouvrir_form(page):
-    R.ouvrir_resultat_wod(page)   # LOT-26 (v245) : lancer d'abord
+COURANT = {'wid': None}   # carte visée par ouvrir_form : posée par carte_du_wod (un seul WOD affiché)
+def ouvrir_form(page, wid=None):
+    # LOT-26 (v245) : lancer d'abord. La carte est désignée par son identifiant (jamais « la première carte
+    # du tirage ») ; sans identifiant : la carte du lot d'un seul WOD posée par carte_du_wod, sinon la
+    # première carte (U1 seulement : n'importe quelle carte du lot, aucune autre carte n'en dépend).
+    R.ouvrir_resultat_wod(page, wid or COURANT['wid'])
 def remplir(page, valeurs):
     for sel, v in valeurs.items(): page.fill(sel, str(v))
 def enregistrer(page):
@@ -91,6 +95,11 @@ with sync_playwright() as p:
     def format_de_la_carte(): return texte(page, '#wod-formulaire-wod')
 
     def carte_du_wod(wid):
+        # LOT-27 : le lancement laissé par un contrôle précédent (U1 lance une carte tirée au hasard) est effacé
+        # AVANT l'espion : chaque contrôle part d'une carte non lancée et voit toujours ses trois écritures
+        # (lancement, résultat, lancement effacé). Sans cela, U2 échouait quand le tirage de U1 donnait w0001.
+        page.evaluate("() => localStorage.removeItem('ovryk.wodLance')")
+        COURANT['wid'] = wid
         poser(page, [wid]); espion(page)
 
     # U2 un enregistrement par format
@@ -203,7 +212,7 @@ with sync_playwright() as p:
     page.click('#wod-formulaire-fermer')
 
     # U6 liste : tri et meilleur résultat par empreinte et niveau
-    poser(page, ['w0001', 'w0003'])
+    poser(page, ['w0001', 'w0003']); COURANT['wid'] = 'w0001'   # U8 et U9 : carte w0001 désignée, jamais la première du tirage
     page.evaluate("(k) => localStorage.removeItem(k)", CLE)
     e_a = json.loads(page.evaluate("(w) => JSON.stringify(window.OVRYK_WOD_BIBLIOTHEQUE.empreinte(w))", PAR_ID['w0001']))
     e_b = json.loads(page.evaluate("(w) => JSON.stringify(window.OVRYK_WOD_BIBLIOTHEQUE.empreinte(w))", PAR_ID['w0003']))

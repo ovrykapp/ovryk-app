@@ -218,7 +218,7 @@ with sync_playwright() as p:
         page.evaluate("(v) => localStorage.setItem('ovryk.wodCatalog', v)", json.dumps({'version': cat.get('version', 1), 'wods': [cat['wods'][0]]}, ensure_ascii=False))
         page.reload(); page.wait_for_timeout(400); page.click('.nav-btn[data-target="wod"]'); page.wait_for_timeout(250)
         ids0 = {r['id'] for r in res(page)}
-        R.ouvrir_resultat_wod(page); page.fill('#wod-f-min', '11'); page.fill('#wod-f-sec', '0'); enregistrer(page)
+        R.ouvrir_resultat_wod(page, cat['wods'][0]['id']); page.fill('#wod-f-min', '11'); page.fill('#wod-f-sec', '0'); enregistrer(page)
         neufs = [r for r in res(page) if r['id'] not in ids0]
         if page.is_visible('#wod-resultats'): page.click('#wod-resultats-fermer'); page.wait_for_timeout(100)
         sig_w = page.evaluate("(w) => window.OVRYK_WOD_BIBLIOTHEQUE.signature(w)", cat['wods'][0])
