@@ -6901,6 +6901,95 @@
   #view-dashboard .v2-tete-accueil .cloud-home-line { background: var(--v2-verre-photo); color: var(--v2-sur-photo); }
   /* sous la photo, sur le fond : couleurs du thème */
   #view-dashboard .movements-title { color: var(--v2-texte); }
+  /* SKIN V2, D4 : Cycles et ses pages. Sélecteur de mouvement en commande
+     segmentée, semaines en une liste groupée opaque (séparateurs fins, semaine
+     en cours teintée), cartes de test, de charge de la semaine et de tirage
+     opaques. Couleurs, formes et matière seulement : aucune hauteur, aucune
+     casse de texte, aucune fonction JS touchée. */
+  #view-routine .cycles-picker {
+    background: var(--v2-creux);
+    border: 0;
+    border-radius: 14px;
+    padding: 3px;
+  }
+  #view-routine .cycles-picker-tab {
+    border-radius: 11px;
+    color: var(--v2-texte);
+    font-family: var(--v2-police);
+    font-weight: 550;
+  }
+  #view-routine .cycles-picker-tab.is-active {
+    background: var(--v2-carte);
+    color: var(--v2-texte);
+    font-weight: 650;
+    box-shadow: 0 1px 4px var(--v2-ombre), 0 0 0 0.5px var(--v2-lentille);
+  }
+  #view-routine .cycles-weeks {
+    gap: 0;
+    background: var(--v2-carte);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  #view-routine .cycle-week-row {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: inset 0 -0.5px 0 var(--v2-trait);
+  }
+  #view-routine .cycle-week-row:last-child { box-shadow: none; }
+  #view-routine .cycle-week-badge {
+    background: var(--v2-creux);
+    color: var(--v2-sec);
+    font-family: var(--v2-rond);
+  }
+  #view-routine .cycle-week-title { color: var(--v2-texte); font-family: var(--v2-police); }
+  #view-routine .cycle-week-detail { color: var(--v2-sec); }
+  #view-routine .cycle-week-kg { color: var(--v2-texte); font-family: var(--v2-rond); }
+  #view-routine .cycle-week-row.is-done { background: transparent; border: 0; }
+  #view-routine .cycle-week-row.is-done .cycle-week-badge {
+    background: color-mix(in srgb, var(--v2-plein) 14%, var(--v2-carte));
+    color: var(--v2-teinte);
+  }
+  #view-routine .cycle-week-row.is-done .cycle-week-kg { color: var(--v2-sec); }
+  #view-routine .cycle-week-row.is-current {
+    background: color-mix(in srgb, var(--v2-plein) 9%, var(--v2-carte));
+    border: 0;
+  }
+  #view-routine .cycle-week-row.is-current .cycle-week-badge { background: var(--v2-plein); color: var(--v2-sur-plein); }
+  #view-routine .cycle-week-row.is-current .cycle-week-detail,
+  #view-routine .cycle-week-row.is-current .cycle-week-kg { color: var(--v2-teinte); }
+  #view-routine .cycles-note { color: var(--v2-sec); }
+  #view-routine .cycles-test-card,
+  #view-routine .week-load-entry,
+  .cycles-drawn-card {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 20px;
+    box-shadow: none;
+  }
+  #view-routine .cycles-test-card h2 { color: var(--v2-texte); font-family: var(--v2-police); }
+  #view-routine .cycles-test-card p,
+  #view-routine .week-load-entry-eyebrow { color: var(--v2-sec); }
+  #view-routine .week-load-entry-sub { color: var(--v2-texte); }
+  #view-routine .week-load-entry.is-alert { background: color-mix(in srgb, var(--v2-plein) 12%, var(--v2-carte)); }
+  #view-routine .week-load-entry.is-alert .week-load-entry-eyebrow { color: var(--v2-teinte); }
+  #view-routine .settings-row-chevron { stroke: var(--v2-sec); }
+  .cycles-drawn-card-name,
+  .cycles-drawn-card-orm { color: var(--v2-texte); }
+  .cycles-drawn-card-week1 { color: var(--v2-sec); }
+
+  /* page de détail d'un cycle : semaines en cartes opaques, semaine en cours cernée */
+  .cycle-full-week {
+    margin: 0 0 10px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--v2-carte);
+  }
+  .cycle-full-week.is-current {
+    background: var(--v2-carte);
+    box-shadow: inset 0 0 0 1.5px var(--v2-plein);
+  }
+  .cycle-rest-line { color: var(--v2-sec); }
 </style>
 </head>
 <body>
@@ -26513,7 +26602,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v248';
+  var APP_VERSION = 'v249';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
