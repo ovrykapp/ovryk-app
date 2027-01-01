@@ -7155,6 +7155,209 @@
     background: transparent; color: var(--v2-teinte); font: 600 16px var(--v2-police); cursor: pointer;
   }
   @media (prefers-reduced-motion: reduce) { #view-wod summary.v2-wod-section-tete::after { transition: none; } }
+  /* SKIN V2, D8 : Progrès, historique, détail d'une séance, fiche exercice. Cartes de 1RM
+     opaques, dernières séances, mouvements, séances d'une semaine et historique d'un
+     mouvement en listes groupées opaques (séparateurs fins). Couleurs, formes et matière
+     seulement : aucune hauteur de contrôle, aucune casse de texte, aucune fonction JS. */
+  #view-progression .progress-rm-card {
+    background: var(--v2-carte);
+    border: 0;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #view-progression .progress-rm-card.is-active {
+    background: color-mix(in srgb, var(--v2-plein) 10%, var(--v2-carte));
+    box-shadow: inset 0 0 0 1.5px var(--v2-plein);
+  }
+  #view-progression .progress-rm-name { color: var(--v2-sec); font-family: var(--v2-police); }
+  #view-progression .progress-rm-card.is-active .progress-rm-name { color: var(--v2-teinte); }
+  #view-progression .progress-rm-value { color: var(--v2-texte); font-family: var(--v2-rond); }
+  #view-progression .progress-chart-card {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #view-progression .progress-chart-card h2,
+  #view-progression .progress-section-head h2 { color: var(--v2-texte); font-family: var(--v2-police); letter-spacing: -0.01em; }
+  #view-progression .progress-section-head h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  #view-progression .progress-chart-status { color: var(--v2-teinte); }
+  #view-progression .progress-grid { stroke: var(--v2-trait); }
+  #view-progression .progress-axis { fill: var(--v2-sec); }
+  #view-progression .progress-line { stroke: var(--v2-barre); }
+  #view-progression .progress-dot { fill: var(--v2-carte); stroke: var(--v2-barre); }
+  #view-progression .progress-dot.is-last { fill: var(--v2-barre); }
+  #view-progression .progress-value { fill: var(--v2-teinte); }
+  #view-progression .progress-link-btn { color: var(--v2-teinte); font-family: var(--v2-police); }
+
+  /* dernières séances et tous les mouvements : une liste groupée opaque */
+  #view-progression .progress-recent,
+  #view-progression #progression-lifting-list {
+    gap: 0;
+    background: var(--v2-carte);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #view-progression #progression-lifting-list { margin-bottom: 24px; }
+  #view-progression #progression-lifting-list:empty,
+  #view-progression .progress-recent:not(:has(.progress-recent-row)) { background: transparent; box-shadow: none; }
+  #view-progression .progress-recent-row,
+  #view-progression #progression-lifting-list .picker-row {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: inset 0 -0.5px 0 var(--v2-trait);
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  #view-progression .progress-recent-row:last-child,
+  #view-progression #progression-lifting-list .picker-row:last-child { box-shadow: none; }
+  #view-progression .progress-recent-row:active,
+  #view-progression #progression-lifting-list .picker-row:active { background: var(--v2-creux); }
+  #view-progression .progress-recent-name,
+  #view-progression #progression-lifting-list .picker-row-name { color: var(--v2-texte); font-family: var(--v2-police); }
+  #view-progression .progress-recent-sub,
+  #view-progression #progression-lifting-list .picker-row-meta { color: var(--v2-sec); }
+  #view-progression .progress-recent-kg { color: var(--v2-texte); font-family: var(--v2-rond); }
+
+  /* fiche exercice : bouton retour en bouton secondaire, 1RM estimé et graphiques en cartes opaques */
+  #progression-exercise-detail-view .btn-back {
+    background: color-mix(in srgb, var(--v2-plein) 12%, var(--v2-carte));
+    border: 0;
+    color: var(--v2-teinte);
+    font-family: var(--v2-police);
+  }
+  #progression-exercise-detail-view .btn-back svg { stroke: var(--v2-teinte); }
+  #progression-exercise-detail-view #exercise-detail-name { color: var(--v2-texte); font-family: var(--v2-police); letter-spacing: -0.02em; }
+  #progression-exercise-detail-view #exercise-detail-meta { color: var(--v2-sec); }
+  #exercise-detail-fiche-extra .rex-summary-row {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+    margin-bottom: 14px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  #exercise-detail-fiche-extra .rex-summary-text { color: var(--v2-texte); font-family: var(--v2-police); }
+  #exercise-detail-fiche-extra .rex-summary-chevron svg { stroke: var(--v2-sec); }
+  #progression-exercise-detail-view .exercise-detail-hero {
+    padding: 16px;
+    background: var(--v2-carte);
+    border-radius: 20px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #progression-exercise-detail-view .exercise-detail-hero-label { color: var(--v2-sec); }
+  #progression-exercise-detail-view .exercise-detail-hero-value { color: var(--v2-teinte); font-family: var(--v2-rond); }
+  #progression-exercise-detail-view .exercise-detail-hero-delta { color: var(--v2-sec); }
+  #progression-exercise-detail-view .exercise-detail-hero polyline { stroke: var(--v2-barre); }
+  #progression-exercise-detail-view .exercise-detail-hero circle { fill: var(--v2-barre); }
+  #progression-exercise-detail-view .exercise-detail-hero-dates { color: var(--v2-sec); }
+  #progression-exercise-detail-view .dash-section-eyebrow { color: var(--v2-sec); }
+  #exercise-detail-history {
+    margin-bottom: 22px;
+    background: var(--v2-carte);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #exercise-detail-history:empty { background: transparent; box-shadow: none; }
+  #exercise-detail-history .history-row {
+    margin: 0;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: inset 0 -0.5px 0 var(--v2-trait);
+  }
+  #exercise-detail-history .history-row:last-child { box-shadow: none; }
+  #exercise-detail-history .history-date { color: var(--v2-texte); font-family: var(--v2-police); }
+  #exercise-detail-history .history-summary,
+  #exercise-detail-history .history-volume { color: var(--v2-sec); font-family: var(--v2-police); }
+  #exercise-detail-history .history-row.is-pr .history-volume,
+  #exercise-detail-history .history-pr-tag { color: var(--v2-teinte); }
+  #exercise-detail-extra .chart-block {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #exercise-detail-extra .chart-block-title { color: var(--v2-texte); font-family: var(--v2-police); }
+
+  /* historique : barre de filtres en pastilles v2, séances d'une semaine en liste groupée */
+  #history-page .history-title,
+  #history-detail-page .history-title { color: var(--v2-texte); font-family: var(--v2-police); letter-spacing: -0.02em; }
+  #history-detail-page .history-subtitle { color: var(--v2-sec); }
+  #history-page .view-header-back,
+  #history-detail-page .view-header-back {
+    background: var(--v2-carte);
+    border: 0;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #history-page .view-header-back svg,
+  #history-detail-page .view-header-back svg { stroke: var(--v2-texte); }
+  #history-page .filter-chip {
+    background: var(--v2-creux);
+    border: 0;
+    color: var(--v2-texte);
+    font-family: var(--v2-police);
+  }
+  #history-page .filter-chip.active { background: var(--v2-plein); color: var(--v2-sur-plein); }
+  #history-page .history-week-label,
+  #history-page .history-week-totals { color: var(--v2-sec); }
+  #history-list .history-row {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--v2-carte);
+    box-shadow: inset 0 -0.5px 0 var(--v2-trait);
+  }
+  #history-list .history-week-header + .history-row,
+  #history-list > .history-row:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+  #history-list .history-row:has(+ .history-week-header),
+  #history-list .history-row:has(+ .history-more-btn),
+  #history-list .history-row:last-child {
+    margin-bottom: 14px;
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #history-list .history-row:active { background: var(--v2-creux); }
+  #history-list .history-row-weekday,
+  #history-list .history-row-stats,
+  #history-list .history-gym-tag { color: var(--v2-sec); }
+  #history-list .history-row-day { color: var(--v2-texte); font-family: var(--v2-rond); }
+  #history-list .history-row-name { color: var(--v2-texte); font-family: var(--v2-police); }
+  #history-list .history-row-chevron { stroke: var(--v2-sec); }
+  #history-list .history-more-btn {
+    background: var(--v2-carte);
+    border: 0;
+    color: var(--v2-teinte);
+    font-family: var(--v2-police);
+  }
+
+  /* détail d'une séance : tuiles et exercices en cartes opaques, tuile de cycle en bleu */
+  #history-detail-page .history-tile {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #history-detail-page .history-tile.is-cycle { background: color-mix(in srgb, var(--v2-chaud) 14%, var(--v2-carte)); }
+  #history-detail-page .history-tile-label { color: var(--v2-sec); }
+  #history-detail-page .history-tile.is-cycle .history-tile-label { color: var(--v2-chaud); }
+  #history-detail-page .history-tile-value { color: var(--v2-texte); font-family: var(--v2-rond); }
+  #history-detail-page .history-ex-card {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 18px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #history-detail-page .history-ex-name { color: var(--v2-texte); font-family: var(--v2-police); }
+  #history-detail-page .history-ex-load,
+  #history-detail-page .history-ex-results { color: var(--v2-sec); }
+  #history-detail-page .history-record-tag { border-color: var(--v2-teinte); color: var(--v2-teinte); }
+  #history-detail-page .history-detail-note { color: var(--v2-sec); }
 </style>
 </head>
 <body>
@@ -26853,7 +27056,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v252';
+  var APP_VERSION = 'v253';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
