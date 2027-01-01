@@ -94,6 +94,12 @@ VUE = """() => { const v = document.getElementById('view-wod').cloneNode(true);
   v.querySelectorAll('.wod-start, .wod-chrono-indispo, .wod-start-refus').forEach(e => e.remove());
   v.querySelectorAll('#wod-resultats-vue').forEach(e => e.remove());   /* LOT-25, L-3 (v244) : bascule de « Mes résultats », panneau caché */
   v.querySelectorAll('.wod-carte-actions, .wod-carte > .wod-resultat-btn').forEach(e => e.remove());   /* LOT-26 (v245) : actions de la carte (Lancer) nouvelles, contrôlées par test_wod_lance.py */
+  /* LOT-27, D6 (v251) : bouton du tirage renommé (« Régénérer » puis « Tirer un WOD au sort ») et déplacé en tête de la
+     carte de verre, pastille « WODs » (simple libellé de l'onglet actif) : le bouton reste exigé des deux côtés (repère
+     « [tirage:n] » ajouté en fin de texte, n = nombre de boutons), seuls son libellé et sa place ne sont plus comparés */
+  const tirage = v.querySelectorAll('#wod-regenerer-btn').length;
+  v.querySelectorAll('#wod-regenerer-btn, .v2-wod-seg-actif').forEach(e => e.remove());
+  v.appendChild(document.createTextNode(' [tirage:' + tirage + ']'));
   const cartes = [...v.querySelectorAll('.wod-carte')].map(c => [c.getAttribute('data-wod-id'),
     [...c.children].map(x => x.tagName + '.' + x.className + ':' + x.textContent)]);
   return { cartes: cartes, texte: v.textContent.replace(/\\s+/g, ' ').trim() }; }"""
