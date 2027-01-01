@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111110">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ovryk">
@@ -6414,6 +6415,315 @@
   .wod-groupe-liste { margin-top: 4px; }
   .wod-groupe-liste[hidden] { display: none; }
   .wod-groupe-liste .wod-res { background: var(--glass-2); }
+  /* ============================================================
+     SKIN V2 (lot design-v2). Placée en dernier : elle l'emporte sur
+     les skins précédentes sans les modifier (identifiants, classes et
+     structure inchangés, les tests et les mutations s'y appuient).
+     Clair et sombre suivent le réglage de l'iPhone. Verre réservé à
+     ce qui flotte (barre d'onglets, barres de séance et de repos,
+     feuilles, modales) ; listes, cartes et séries opaques. Une seule
+     teinte d'action (orange) ; bleu = échauffement, orange = barre,
+     indigo = WOD. Police système proche d'Inter, rien d'externe.
+     Règle : couleurs, formes et matière seulement ; aucune hauteur
+     ni largeur de bouton ici (les contrôles de 44 px et leurs
+     mutations visent les règles d'origine).
+  ============================================================ */
+  :root {
+    color-scheme: light dark;
+    --v2-fond: #f2f2f7;
+    --v2-carte: #ffffff;
+    --v2-creux: #e9e9ee;
+    --v2-pastille: #e3e3e9;
+    --v2-texte: #000000;
+    --v2-sec: #5e5e63;
+    --v2-trait: #d9d9de;
+    --v2-teinte: #ad3e00;
+    --v2-plein: #c44600;
+    --v2-sur-plein: #ffffff;
+    --v2-chaud: #0570a8;
+    --v2-barre: #f05a00;
+    --v2-wod: #5452d1;
+    --v2-vert: #1a7f37;
+    --v2-rouge: #d3261b;
+    --v2-verre: rgba(255, 255, 255, 0.64);
+    --v2-verre-fort: rgba(244, 244, 248, 0.9);
+    --v2-bord: rgba(255, 255, 255, 0.85);
+    --v2-reflet: rgba(255, 255, 255, 0.5);
+    --v2-ombre: rgba(0, 0, 0, 0.14);
+    --v2-lentille: rgba(0, 0, 0, 0.07);
+    --v2-voile: rgba(0, 0, 0, 0.2);
+    --v2-focus: rgba(10, 132, 255, 0.6);
+    --v2-police: -apple-system, 'SF Pro Text', system-ui, Inter, 'Segoe UI', Roboto, sans-serif;
+    --v2-rond: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --v2-fond: #000000;
+      --v2-carte: #1c1c1e;
+      --v2-creux: #2c2c2e;
+      --v2-pastille: #3a3a3c;
+      --v2-texte: #ffffff;
+      --v2-sec: #a0a0a7;
+      --v2-trait: #38383a;
+      --v2-teinte: #ff9d55;
+      --v2-plein: #c44600;
+      --v2-sur-plein: #ffffff;
+      --v2-chaud: #4cc2f5;
+      --v2-barre: #ff7a2e;
+      --v2-wod: #8a88ff;
+      --v2-vert: #30c558;
+      --v2-rouge: #ff6259;
+      --v2-verre: rgba(37, 37, 41, 0.64);
+      --v2-verre-fort: rgba(30, 30, 33, 0.9);
+      --v2-bord: rgba(255, 255, 255, 0.28);
+      --v2-reflet: rgba(255, 255, 255, 0.08);
+      --v2-ombre: rgba(0, 0, 0, 0.5);
+      --v2-lentille: rgba(255, 255, 255, 0.14);
+      --v2-voile: rgba(0, 0, 0, 0.45);
+      --v2-focus: rgba(64, 156, 255, 0.7);
+    }
+  }
+  /* les tokens des skins précédentes, repointés : tous les écrans en héritent */
+  :root {
+    --bg: var(--v2-fond);
+    --text: var(--v2-texte);
+    --text-2: var(--v2-sec);
+    --accent: var(--v2-plein);
+    --accent-text: var(--v2-teinte);
+    --accent-soft: var(--v2-teinte);
+    --on-accent: var(--v2-sur-plein);
+    --glass: var(--v2-carte);
+    --glass-2: var(--v2-carte);
+    --glass-faint: var(--v2-creux);
+    --glass-border: transparent;
+    --glass-border-2: var(--v2-trait);
+    --glass-border-faint: var(--v2-trait);
+    --accent-fill: color-mix(in srgb, var(--v2-plein) 13%, transparent);
+    --accent-fill-2: color-mix(in srgb, var(--v2-plein) 15%, transparent);
+    --accent-line: color-mix(in srgb, var(--v2-plein) 55%, transparent);
+    --dock-bg: var(--v2-verre);
+    --glow: none;
+    --page-bg: var(--v2-fond);
+    --graphite: var(--v2-sur-plein);
+    --neutral-100: var(--v2-carte);
+    --neutral-200: var(--v2-creux);
+    --neutral-300: var(--v2-trait);
+    --neutral-400: var(--v2-trait);
+    --neutral-500: var(--v2-sec);
+    --neutral-600: var(--v2-sec);
+    --neutral-700: var(--v2-sec);
+    --neutral-800: var(--v2-creux);
+    --neutral-900: var(--v2-trait);
+    --accent-100: var(--v2-teinte);
+    --accent-200: var(--accent-fill);
+    --accent-300: var(--accent-fill-2);
+    --accent-400: var(--v2-plein);
+    --accent-500: var(--v2-plein);
+    --accent-600: var(--v2-plein);
+    --accent-700: var(--v2-plein);
+    --accent-800: var(--v2-teinte);
+    --accent-900: var(--v2-plein);
+    --rust: var(--v2-plein);
+    --orange-soft: var(--v2-teinte);
+    --orange-fill: var(--accent-fill-2);
+    --blue: var(--v2-teinte);
+    --blue-fill: var(--accent-fill-2);
+    --valid-green: var(--v2-vert);
+    --steel-on-dark: var(--v2-sec);
+    --font-ui: var(--v2-police);
+    --font-num: var(--v2-rond);
+    --font-session: var(--v2-police);
+    --font-session-title: var(--v2-police);
+    --font-display: var(--v2-police);
+    --font-mono: var(--v2-police);
+    --font-title: var(--v2-police);
+    --shadow-sm: 0 6px 18px -12px var(--v2-ombre);
+    --shadow-lg: 0 18px 40px -18px var(--v2-ombre);
+    --r-card: 26px;
+    --r-row: 22px;
+    --r-dock: 34px;
+    --radius-card: 22px;
+    --nav-height: 60px;
+    --nav-margin: 12px;
+    /* séance (skin S) : tokens sombres d'origine repointés */
+    --s-bg: var(--v2-fond);
+    --s-card: var(--v2-carte);
+    --s-active: var(--v2-creux);
+    --s-nav: var(--v2-carte);
+    --s-seg: var(--v2-creux);
+    --s-line: var(--v2-trait);
+    --s-line-2: var(--v2-trait);
+    --s-dash-off: var(--v2-trait);
+    --s-dash-on: var(--v2-sec);
+    --s-gray: var(--v2-sec);
+    --s-text: var(--v2-texte);
+    --s-text-2: var(--v2-sec);
+    --s-orange: var(--v2-teinte);
+  }
+  /* accueil : ses tokens sont redéfinis sur #view-dashboard et body:has(...) ; mêmes sélecteurs, placés après */
+  :root,
+  #view-dashboard,
+  body:has(#view-dashboard.view-active) {
+    --home-bg-base: var(--v2-fond);
+    --home-bg: var(--v2-fond);
+    --home-text: var(--v2-texte);
+    --home-text-2: var(--v2-sec);
+    --home-nav-inactive: var(--v2-sec);
+    --home-accent: var(--v2-plein);
+    --home-on-accent: var(--v2-sur-plein);
+    --home-glass: var(--v2-carte);
+    --home-glass-solid: var(--v2-carte);
+    --home-glass-strong: var(--v2-creux);
+    --home-glass-faint: var(--v2-creux);
+    --home-glass-border: transparent;
+    --home-card-in-hero: var(--v2-creux);
+    --home-card-in-hero-border: transparent;
+    --home-done-fill: var(--v2-pastille);
+    --home-hero-inset: none;
+    --home-hero-shadow: 0 10px 30px -14px var(--v2-ombre);
+    --home-cta-shadow: 0 6px 20px color-mix(in srgb, var(--v2-plein) 30%, transparent);
+    --home-today-halo: none;
+  }
+  html, body { background: var(--v2-fond); color: var(--v2-texte); }
+  body { font-family: var(--v2-police); letter-spacing: -0.012em; }
+
+  /* verre : une seule recette, réservée à ce qui flotte */
+  .bottom-nav,
+  .seance-topbar,
+  .rest-timer-bar,
+  .modal-box,
+  .rest-picker-sheet {
+    background: var(--v2-verre);
+    -webkit-backdrop-filter: blur(16px) saturate(1.8);
+    backdrop-filter: blur(16px) saturate(1.8);
+    border: 0;
+    box-shadow: inset 0 0 0 0.7px var(--v2-bord), inset 0 1px 10px var(--v2-reflet), 0 10px 34px var(--v2-ombre), 0 1px 3px var(--v2-ombre);
+  }
+  .modal-box,
+  .rest-picker-sheet {
+    background: var(--v2-verre-fort);
+    -webkit-backdrop-filter: blur(26px) saturate(1.8);
+    backdrop-filter: blur(26px) saturate(1.8);
+  }
+  .modal-box { border-radius: 28px; }
+  .rest-picker-sheet { border-radius: 34px 34px 0 0; }
+  .modal-overlay,
+  .rest-picker-overlay { background: var(--v2-voile); }
+
+  /* barre d'onglets flottante : 5 colonnes égales, lentille sur l'onglet actif */
+  .bottom-nav {
+    left: var(--nav-margin);
+    right: var(--nav-margin);
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    max-width: 440px;
+    margin: 0 auto;
+    height: auto;
+    min-height: var(--nav-height);
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: stretch;
+    border-radius: var(--r-dock);
+    overflow: visible;
+  }
+  .nav-btn,
+  .nav-btn[data-target="seance"],
+  .nav-btn[data-target="seance"]:active {
+    flex: none;
+    width: auto;
+    height: auto;
+    min-height: 52px;
+    margin: 0;
+    padding: 6px 0 5px;
+    border-radius: 30px;
+    background: transparent;
+    color: var(--v2-texte);
+    transition: background-color 0.25s, color 0.2s;
+  }
+  .nav-btn.active,
+  .nav-btn[data-target="seance"].active {
+    background: var(--v2-lentille);
+    color: var(--v2-teinte);
+    box-shadow: inset 0 0 0 0.7px var(--v2-bord);
+  }
+  .nav-btn span,
+  .nav-btn[data-target="seance"] span { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0; }
+  .nav-btn svg,
+  .nav-btn[data-target="seance"] svg { width: 25px; height: 25px; stroke: currentColor; }
+
+  /* boutons : orange plein pour l'action, creux pour le reste */
+  .btn-primary,
+  .btn-add {
+    background: var(--v2-plein);
+    color: var(--v2-sur-plein);
+    border: 0;
+    border-radius: 26px;
+    font-family: var(--v2-police);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    box-shadow: inset 0 1px 10px var(--v2-reflet), 0 6px 20px color-mix(in srgb, var(--v2-plein) 30%, transparent);
+  }
+  .btn-primary.is-blue,
+  .btn-primary.is-under { background: var(--v2-plein); color: var(--v2-sur-plein); }
+  .btn-add-outline,
+  .btn-add.btn-add-outline,
+  .routine-action-btn,
+  .wod-bouton-sec,
+  .btn-back,
+  .week-load-alert-btn-outline {
+    background: var(--v2-creux);
+    color: var(--v2-teinte);
+    border-color: transparent;
+    border-radius: 25px;
+    box-shadow: none;
+    font-family: var(--v2-police);
+    letter-spacing: -0.01em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-add:hover, .btn-primary:hover { background: var(--v2-plein); filter: brightness(1.08); }
+  }
+
+  /* surfaces opaques */
+  .plate-calc-bar,
+  .rex-header,
+  .gym-switch { background: var(--v2-carte); }
+  .dash-week-day.is-today .dash-week-day-dot { background: var(--v2-sur-plein); }
+  .fullscreen-page { background: var(--v2-fond); }
+  /* textes orange sur fond clair ou noir : la teinte de texte (contraste 4,5), jamais l'orange plein des boutons */
+  .bar-card-eyebrow.is-jump,
+  .empty-tag.is-record { color: var(--v2-teinte); }
+  .form-input,
+  .session-notes-textarea { background: var(--v2-creux); color: var(--v2-texte); border-color: transparent; }
+
+  /* carte de séance : traits blancs d'origine remplacés par le trait du thème (lisibles en clair) */
+  .live-card-tag,
+  .live-card-tag.is-cycle { background: var(--accent-fill-2); }
+  .live-card.is-open .haltero-set-row.is-current { background: var(--v2-creux); }
+  .live-card .haltero-rep-dot.is-pending { border-color: var(--v2-trait); }
+  .live-card .haltero-set-row.is-current .haltero-rep-dot.is-pending { border-color: var(--v2-sec); }
+  .live-card .haltero-rep-dot.is-skipped,
+  .live-card .live-set-circle.is-upcoming .live-set-circle-dot,
+  .live-card .cycle-test-attempt-row { border-color: var(--v2-trait); }
+  .live-card .plate { border-color: var(--v2-trait); }
+  .live-card .haltero-charge-toggle,
+  .live-card .live-add-set-btn,
+  .live-card .haltero-note-toggle,
+  .live-card .haltero-percent-pill,
+  .live-card .cycle-pending-notice .btn-back { border-color: var(--v2-trait); }
+  .exercise-group.is-dragging { box-shadow: var(--shadow-lg); }
+
+  /* accessibilité */
+  :focus-visible { outline: 3px solid var(--v2-focus); outline-offset: 2px; }
+  @media (prefers-reduced-transparency: reduce) {
+    .bottom-nav, .seance-topbar, .rest-timer-bar, .modal-box, .rest-picker-sheet {
+      background: var(--v2-carte);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-btn, .btn-primary, .btn-add { transition: none; }
+  }
 </style>
 </head>
 <body>
@@ -26022,7 +26332,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v245';
+  var APP_VERSION = 'v246';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
