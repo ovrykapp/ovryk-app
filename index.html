@@ -6724,6 +6724,99 @@
   @media (prefers-reduced-motion: reduce) {
     .nav-btn, .btn-primary, .btn-add { transition: none; }
   }
+  /* SKIN V2, D2 : héros en photo en tête des cinq onglets, panneau qui remonte.
+     Photos chargées par le CSS (une vue masquée ne charge rien), mises en cache
+     à la première vue par le cache existant de sw.js, jamais précachées ;
+     dégradé si la photo manque. L'encoche passe du body au haut de main, sauf pendant une
+     séance ou du bandeau de stockage plein (tous deux hors de main). */
+  :root {
+    --v2-sur-photo: #ffffff;
+    --v2-sur-photo-2: rgba(255, 255, 255, 0.86);
+    --v2-photo-voile: linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.12) 42%, rgba(0, 0, 0, 0.05) 62%, rgba(0, 0, 0, 0.4));
+    --v2-photo-ombre: 0 1px 14px rgba(0, 0, 0, 0.4);
+    --v2-photo-degrade: linear-gradient(160deg, #3a2a20, #1a1a1e 60%, #101014);
+    --v2-verre-photo: rgba(26, 26, 30, 0.38);
+    --v2-bord-photo: rgba(255, 255, 255, 0.7);
+  }
+  /* --v2-haut : hauteur de l'encoche portée par le haut de main (0 quand le body la garde) */
+  :root { --v2-haut: 0px; }
+  body:not(:has(#seance-sticky-topbar:not([hidden]), #storage-banner:not([hidden]))) { padding-top: 0; --v2-haut: env(safe-area-inset-top, 0px); }
+  body:not(:has(#seance-sticky-topbar:not([hidden]), #storage-banner:not([hidden]))) main { padding-top: calc(20px + var(--v2-haut)); }
+
+  #view-dashboard .dash-top-row,
+  #view-routine > .view-header,
+  body:not(.session-active) #view-seance > .view-header,
+  #view-wod > .view-header,
+  #view-progression > .view-header {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    min-height: calc(200px + var(--v2-haut));
+    margin: calc(-20px - var(--v2-haut)) calc(-1 * max(20px, env(safe-area-inset-right, 0px))) 6px calc(-1 * max(20px, env(safe-area-inset-left, 0px)));
+    padding: calc(14px + var(--v2-haut)) max(20px, env(safe-area-inset-right, 0px)) 44px max(20px, env(safe-area-inset-left, 0px));
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    border: 0;
+    color: var(--v2-sur-photo);
+    background: var(--v2-photo-voile), var(--v2-photo, none) center 40% / cover no-repeat, var(--v2-photo-degrade);
+  }
+  #view-dashboard .dash-top-row { --v2-photo: url('assets/img/squat.jpg'); flex-direction: row; align-items: flex-start; justify-content: space-between; }
+  #view-routine > .view-header { --v2-photo: url('assets/img/disques.jpg'); }
+  #view-seance > .view-header { --v2-photo: url('assets/img/seance.jpg'); }
+  #view-wod > .view-header { --v2-photo: url('assets/img/wod.jpg'); }
+  #view-progression > .view-header { --v2-photo: url('assets/img/progres.jpg'); }
+  #view-dashboard .dash-top-row::after,
+  #view-routine > .view-header::after,
+  body:not(.session-active) #view-seance > .view-header::after,
+  #view-wod > .view-header::after,
+  #view-progression > .view-header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 28px;
+    border-radius: 28px 28px 0 0;
+    background: var(--v2-fond);
+    pointer-events: none;
+  }
+  #view-dashboard .dash-top-row h1,
+  #view-dashboard .dash-top-row .dash-header-title,
+  #view-routine > .view-header h1,
+  #view-seance > .view-header h1,
+  #view-wod > .view-header h1,
+  #view-progression > .view-header h1 {
+    color: var(--v2-sur-photo);
+    font-size: 38px;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    text-shadow: var(--v2-photo-ombre);
+  }
+  #view-dashboard .dash-top-row p,
+  #view-dashboard .dash-top-row .dash-header-sub,
+  #view-dashboard .dash-top-row #dash-header-date,
+  #view-routine > .view-header p,
+  #view-routine > .view-header #cycles-sub,
+  #view-seance > .view-header p,
+  #view-wod > .view-header p,
+  #view-progression > .view-header p {
+    color: var(--v2-sur-photo-2);
+    text-shadow: var(--v2-photo-ombre);
+  }
+  /* boutons ronds posés sur la photo : verre sombre */
+  #view-dashboard .dash-top-row #dash-settings-btn,
+  #view-routine > .view-header #cycle-new-btn {
+    background: var(--v2-verre-photo);
+    color: var(--v2-sur-photo);
+    -webkit-backdrop-filter: blur(11px) saturate(1.8);
+    backdrop-filter: blur(11px) saturate(1.8);
+    border: 0;
+    box-shadow: inset 0 0 0 0.7px var(--v2-bord-photo);
+  }
+  #view-dashboard .dash-top-row #dash-settings-btn svg,
+  #view-routine > .view-header #cycle-new-btn svg { stroke: currentColor; }
+  .v2-credits { margin-top: 18px; }
 </style>
 </head>
 <body>
@@ -7335,6 +7428,7 @@
           </button>
         </div>
         <p class="settings-note" id="app-update-note">Recharge la dernière version en ligne. Tes données restent sur ce téléphone, elles ne sont pas touchées.</p>
+        <p class="settings-note v2-credits">Photos sous licence Unsplash : Victor Freitas, Tyler Raye, Rodrigo Rodrigues, Redd Francisco, Eduardo Cano Photo Co., Benjamin Brunner, Ambitious Studio (Rick Barrett).</p>
       </div>
     </section>
 
@@ -26332,7 +26426,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v246';
+  var APP_VERSION = 'v247';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
