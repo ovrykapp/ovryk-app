@@ -7027,6 +7027,100 @@
     body:has(#view-seance.view-active #seance-active-view:not([hidden])) .bottom-nav,
     body.session-active #seance-sticky-topbar.seance-topbar { background: var(--v2-carte); }
   }
+  /* SKIN V2, D6 : WOD. Carte de verre posée sur la photo (compte, « Tirer un WOD au sort »,
+     onglets WODs / Résultats, Filtres) ; cartes du tirage opaques, format en indigo.
+     La carte ne remonte sur la photo que si le catalogue est affiché et qu'aucun message
+     n'est visible (sinon elle reste sous le message, à sa place). */
+  #view-wod:has(> #wod-liste:not([hidden])):has(> #wod-message[hidden]) > .view-header { min-height: calc(330px + var(--v2-haut)); }
+  #view-wod:has(> #wod-message[hidden]) > #wod-liste > .wod-barre { margin-top: -206px; margin-bottom: 60px; }
+  /* les cartes passent devant le bord arrondi du panneau si la carte de verre grandit (texte agrandi) */
+  #view-wod .wod-cartes { position: relative; z-index: 1; }
+  #view-wod .wod-barre {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 16px;
+    border-radius: 26px;
+    color: var(--v2-sur-photo);
+    background: var(--v2-verre-photo);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: inset 0 0 0 0.7px var(--v2-bord-photo), 0 10px 30px var(--v2-ombre);
+  }
+  #view-wod .wod-barre .wod-compte {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--v2-sur-photo-2);
+  }
+  /* boutons Terminé et Fermer des panneaux : bouton secondaire v2 (creux, teinte), sans contour */
+  #view-wod .wod-regenerer { background: var(--v2-creux); border: 0; color: var(--v2-teinte); border-radius: 25px; font-family: var(--v2-police); }
+  #view-wod .wod-barre .wod-regenerer {
+    width: 100%;
+    min-height: 50px;
+    border: 0;
+    border-radius: 25px;
+    background: var(--v2-plein);
+    color: var(--v2-sur-plein);
+    font: 650 17px var(--v2-police);
+    letter-spacing: -0.01em;
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--v2-plein) 30%, transparent);
+  }
+  #view-wod .wod-barre .wod-regenerer:disabled { opacity: 0.45; box-shadow: none; cursor: default; }
+  #view-wod .wod-barre .wod-barre-boutons { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; min-width: 0; }
+  #view-wod .v2-wod-seg {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--v2-sur-photo) 14%, transparent);
+  }
+  #view-wod .v2-wod-seg > * {
+    min-width: 0;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 19px;
+    background: transparent;
+    color: var(--v2-sur-photo);
+    font: 600 15px var(--v2-police);
+    box-shadow: none;
+  }
+  #view-wod .v2-wod-seg > .v2-wod-seg-actif { background: color-mix(in srgb, var(--v2-sur-photo) 30%, transparent); font-weight: 700; }
+  #view-wod .wod-barre-boutons > #wod-filtres-btn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--v2-sur-photo) 14%, transparent);
+    color: var(--v2-sur-photo);
+    box-shadow: none;
+  }
+  #view-wod .wod-barre-boutons > #wod-filtres-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--v2-sur-photo) 30%, transparent); }
+  @media (prefers-reduced-transparency: reduce) {
+    #view-wod .wod-barre { background: var(--v2-photo-degrade); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+
+  /* cartes du tirage : opaques, format en indigo (teinte du WOD) */
+  #view-wod .wod-carte { background: var(--v2-carte); border: 0; border-radius: 26px; box-shadow: 0 1px 2px var(--v2-ombre); }
+  #view-wod .wod-etiquette { background: var(--v2-creux); border: 0; color: var(--v2-sec); }
+  #view-wod .wod-etiquette.is-format { background: color-mix(in srgb, var(--v2-wod) 14%, transparent); color: var(--v2-wod); }
+  #view-wod .wod-icone { background: var(--v2-creux); border: 0; color: var(--v2-texte); }
+  #view-wod .wod-point { background: var(--v2-trait); }
+  #view-wod .wod-point.is-actif { background: var(--v2-wod); }
 </style>
 </head>
 <body>
@@ -7317,10 +7411,13 @@
       <div class="wod-liste" id="wod-liste" hidden>
         <div class="wod-barre">
           <span class="wod-compte" id="wod-compte"></span>
+          <button type="button" class="wod-regenerer" id="wod-regenerer-btn">Tirer un WOD au sort</button>
           <div class="wod-barre-boutons">
-            <button type="button" class="wod-bouton-sec" id="wod-resultats-btn">Résultats</button>
+            <div class="v2-wod-seg" role="group" aria-label="Affichage">
+              <span class="v2-wod-seg-actif" aria-current="true">WODs</span>
+              <button type="button" class="wod-bouton-sec" id="wod-resultats-btn">Résultats</button>
+            </div>
             <button type="button" class="wod-bouton-sec" id="wod-filtres-btn" aria-expanded="false" aria-controls="wod-filtres">Filtres</button>
-            <button type="button" class="wod-regenerer" id="wod-regenerer-btn">Régénérer</button>
           </div>
         </div>
         <div class="wod-filtres" id="wod-filtres" hidden>
@@ -26639,7 +26736,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v250';
+  var APP_VERSION = 'v251';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
