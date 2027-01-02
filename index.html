@@ -7358,6 +7358,109 @@
   #history-detail-page .history-ex-results { color: var(--v2-sec); }
   #history-detail-page .history-record-tag { border-color: var(--v2-teinte); color: var(--v2-teinte); }
   #history-detail-page .history-detail-note { color: var(--v2-sec); }
+  /* SKIN V2, D9 : Réglages et pages plein écran (barre et disques, restauration, charge de la
+     semaine, ajout d'exercice), pastilles de filtre WOD et bouton Lancer. Groupes de réglages
+     en listes groupées opaques, choix actifs en teinte plutôt qu'en aplat. Couleurs, formes et
+     matière seulement : aucune hauteur de contrôle, aucune casse de texte, aucune fonction JS. */
+  #view-profil .view-header-back,
+  .fullscreen-page .history-topbar .view-header-back {
+    background: var(--v2-carte);
+    border: 0;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #view-profil .view-header-back svg,
+  .fullscreen-page .history-topbar .view-header-back svg { stroke: var(--v2-texte); }
+  .fullscreen-page .history-title { color: var(--v2-texte); font-family: var(--v2-police); letter-spacing: -0.02em; }
+  .fullscreen-page .history-subtitle { color: var(--v2-sec); }
+  #view-profil .view-header h1 { letter-spacing: -0.02em; }
+  .settings-eyebrow { color: var(--v2-sec); }
+  .settings-group {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  .settings-row, .settings-group .profile-toggle-row, .settings-group .profile-stepper-row { border-bottom: 0.5px solid var(--v2-trait); }
+  .settings-group > :last-child, .settings-group > :last-child > :last-child { border-bottom: none; }
+  .settings-row.is-button:active { background: var(--v2-creux); }
+  .settings-row-label, .settings-group .profile-row-label { color: var(--v2-texte); font-family: var(--v2-police); }
+  .settings-row-value { color: var(--v2-sec); }
+  .settings-row-chevron { stroke: var(--v2-sec); }
+  .settings-row.is-danger .settings-row-label { color: var(--v2-rouge); }
+  .settings-row-body { border-top: 0.5px solid var(--v2-trait); }
+  .settings-note { color: var(--v2-sec); }
+
+  /* barre et disques : barre choisie en aplat orange (commande), disques disponibles en teinte */
+  #bar-plates-page .bar-choice {
+    background: var(--v2-carte);
+    border: 0;
+    color: var(--v2-texte);
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #bar-plates-page .bar-choice.is-active { background: var(--v2-plein); color: var(--v2-sur-plein); }
+  #bar-plates-page .plate-toggle.is-active {
+    background: color-mix(in srgb, var(--v2-barre) 16%, var(--v2-carte));
+    border: 0;
+    color: var(--v2-teinte);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v2-barre) 40%, transparent);
+  }
+  #bar-plates-page .plate-toggle:not(.is-active) {
+    background: transparent;
+    border: 1.5px dashed var(--v2-trait);
+    color: var(--v2-sec);
+  }
+  #bar-plates-page .bar-preview-card {
+    background: var(--v2-carte);
+    border: 0;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  #bar-plates-page .bar-jump-card { background: color-mix(in srgb, var(--v2-plein) 11%, var(--v2-carte)); }
+  #bar-plates-page .bar-preview-total,
+  #bar-plates-page .bar-jump-value { color: var(--v2-texte); font-family: var(--v2-rond); }
+  #bar-plates-page .bar-preview-sub { color: var(--v2-sec); }
+  #bar-plates-page .bar-jump-text { color: var(--v2-texte); }
+
+  /* restauration : tableau en liste groupée opaque */
+  .restore-table {
+    background: var(--v2-carte);
+    border: 0;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px var(--v2-ombre);
+  }
+  .restore-row { border-bottom: 0.5px solid var(--v2-trait); }
+  .restore-row:last-child { border-bottom: none; }
+  .restore-row.is-head .restore-cell,
+  .restore-row.is-head .restore-cell-label { color: var(--v2-sec); }
+  .restore-cell-label, .restore-cell { color: var(--v2-texte); }
+  .restore-cell.is-incoming { color: var(--v2-teinte); }
+  .restore-note { color: var(--v2-sec); }
+  .restore-note.is-warn { color: var(--v2-rouge); }
+  .restore-footer .restore-cancel-btn { color: var(--v2-sec); font-family: var(--v2-police); }
+  .restore-interrupted-banner { background: color-mix(in srgb, var(--v2-plein) 11%, var(--v2-carte)); }
+  .restore-interrupted-title { color: var(--v2-teinte); }
+  .restore-interrupted-text { color: var(--v2-texte); }
+  .restore-interrupted-error { color: var(--v2-rouge); }
+
+  /* onglet WOD : pastilles de filtre en teinte (cochées) ou en creux (décochées), sans contour ;
+     Lancer en bouton secondaire v2, l'aplat orange reste au tirage au sort */
+  #view-wod .wod-choix {
+    background: var(--v2-creux);
+    border: 0;
+    color: var(--v2-sec);
+    font-family: var(--v2-police);
+  }
+  #view-wod .wod-choix[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--v2-plein) 13%, var(--v2-carte));
+    color: var(--v2-teinte);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v2-plein) 35%, transparent);
+  }
+  #view-wod .wod-carte-actions .wod-lancer-btn {
+    background: color-mix(in srgb, var(--v2-plein) 13%, var(--v2-carte));
+    border: 0;
+    color: var(--v2-teinte);
+    font-family: var(--v2-police);
+    font-weight: 650;
+  }
 </style>
 </head>
 <body>
@@ -27056,7 +27159,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v253';
+  var APP_VERSION = 'v254';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis
