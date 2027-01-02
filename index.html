@@ -14,18 +14,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.png" type="image/png">
 <style>
-  /* polices embarquées (assets/fonts, précachées par sw.js) : plus aucune
-     requête vers Google Fonts. Sous-ensemble latin, accents français
-     compris. Inter et Space Grotesk sont des polices variables. */
-  @font-face { font-family: 'Inter'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('assets/fonts/inter-var.woff2') format('woff2'); }
-  @font-face { font-family: 'Space Grotesk'; font-weight: 600 700; font-style: normal; font-display: swap; src: url('assets/fonts/space-grotesk-var.woff2') format('woff2'); }
-  @font-face { font-family: 'Barlow'; font-weight: 400; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-400.woff2') format('woff2'); }
-  @font-face { font-family: 'Barlow'; font-weight: 500; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-500.woff2') format('woff2'); }
-  @font-face { font-family: 'Barlow'; font-weight: 600; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-600.woff2') format('woff2'); }
-  @font-face { font-family: 'Barlow'; font-weight: 700; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-700.woff2') format('woff2'); }
-  @font-face { font-family: 'Barlow'; font-weight: 800; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-800.woff2') format('woff2'); }
-  @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-condensed-600.woff2') format('woff2'); }
-  @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-style: normal; font-display: swap; src: url('assets/fonts/barlow-condensed-700.woff2') format('woff2'); }
+  /* LOT-27, D10 (v255) : polices embarquées retirées (assets/fonts et leur précache) ; police
+     système (SF Pro sur iPhone), aucune requête externe. */
   /* ============================================================
      DESIGN TOKENS
   ============================================================ */
@@ -7460,6 +7450,18 @@
     color: var(--v2-teinte);
     font-family: var(--v2-police);
     font-weight: 650;
+  }
+  /* SKIN V2, D10 : finitions. En clair, verre de la barre d'onglets plus épais (plus opaque,
+     flou plus fort) pour rester lisible sur les photos claires ; sombre inchangé. */
+  @media (prefers-color-scheme: light) {
+    .bottom-nav {
+      background: color-mix(in srgb, var(--v2-carte) 80%, transparent);
+      -webkit-backdrop-filter: blur(24px) saturate(1.9);
+      backdrop-filter: blur(24px) saturate(1.9);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .bottom-nav { background: var(--v2-carte); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
 </style>
 </head>
@@ -21486,7 +21488,7 @@
 
     var note = document.getElementById('profile-notifications-note');
     if (prefs.repos && 'Notification' in window && Notification.permission === 'denied') {
-      note.textContent = 'Notifications bloquées pour Ovryk dans les réglages iOS — active-les dans Réglages > Ovryk > Notifications pour être prévenu quand le repos est terminé.';
+      note.textContent = 'Notifications bloquées pour Ovryk dans les réglages iOS : active-les dans Réglages > Ovryk > Notifications pour être prévenu quand le repos est terminé.';
       note.hidden = false;
     } else if (prefs.repos && !('Notification' in window)) {
       note.textContent = 'Les notifications ne sont disponibles que depuis l’app installée sur l’écran d’accueil.';
@@ -27159,7 +27161,7 @@
 </script>
 <script>
   /* v164 : à garder égal à CACHE_VERSION dans sw.js (contrôlé par smoke.py) */
-  var APP_VERSION = 'v254';
+  var APP_VERSION = 'v255';
   document.getElementById('app-version-value').textContent = 'Version ' + APP_VERSION;
 
   /* Désinscrit le service worker et vide ses caches (ovryk-static-*), puis

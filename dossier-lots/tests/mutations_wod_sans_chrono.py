@@ -27,7 +27,7 @@ MUTATIONS = [
     ('empreinte : retirée de la bibliothèque', 'empreinte', BIB, [("    empreinte: empreinte,\n", "")]),
     ('cap : arrondi changé', 'empreinte', BIB, [("    var e = estimer(w);\n    return Math.max(300, Math.ceil(e * 1.25 / 300) * 300);",
                                                  "    var e = estimer(w);\n    return Math.max(300, Math.round(e * 1.25 / 300) * 300);")]),
-    ('précache : data/wod-chrono.js remis sans le fichier', 'precache', 'sw.js', [("  './data/wod-bibliotheque.js',\n", "  './data/wod-bibliotheque.js',\n  './data/wod-chrono.js',\n")]),
+    ('précache : data/wod-chrono.js remis sans le fichier', 'precache', 'sw.js', [("  './data/wod-bibliotheque.js'\n];", "  './data/wod-bibliotheque.js',\n  './data/wod-chrono.js'\n];")]),   # LOT-27, D10 (v255) : wod-bibliotheque.js est la dernière entrée depuis le retrait des polices
     ('carte : bouton Start remis', 'navigateur', 'index.html', [("    carte.appendChild(zone);\n",
         "    carte.appendChild(zone);\n    var st = wodEl('button', 'btn-primary wod-start', 'Start'); st.type = 'button'; carte.appendChild(st);\n")]),   # LOT-26 (v245) : ancre de la zone d'actions
     ('ovryk.wodRun effacée au démarrage', 'navigateur', 'index.html', [("  setActiveView(initialTarget);\n",
